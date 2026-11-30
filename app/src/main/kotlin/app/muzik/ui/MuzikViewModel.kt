@@ -3,6 +3,8 @@ package app.muzik.ui
 import android.app.Application
 import android.content.Context
 import android.content.ComponentName
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,11 +22,14 @@ import app.muzik.data.Playlist
 import app.muzik.data.SearchResults
 import app.muzik.data.Track
 import app.muzik.data.YouTube
+import app.muzik.data.decodeBackup
+import app.muzik.data.encode
 import app.muzik.playback.toMediaItem
 import app.muzik.playback.toTrack
 import app.muzik.playback.PlaybackService
 import app.muzik.playback.Sleep
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +41,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 
@@ -134,6 +140,43 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap<String, DownloadState>())
     val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val follows = dao.follows().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _backup = MutableStateFlow<Loadable<String>>(Loadable.Idle)
+    val backup = _backup.asStateFlow()
+
+    fun clearBackupStatus() {
+        if (_backup.value != Loadable.Loading) _backup.value = Loadable.Idle
+    }
+
+    fun saveBackup(uri: Uri) = runBackup(uri, "Could not save the backup.") {
+        val bytes = dao.backupLibrary().encode()
+        checkNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+        "Backup saved."
+    }
+
+    fun restoreBackup(uri: Uri) = runBackup(uri, "Could not restore this backup.") {
+        val backup = checkNotNull(app.contentResolver.openInputStream(uri)).decodeBackup()
+        dao.restoreLibrary(backup.library)
+        when (backup.skipped) {
+            0 -> "Backup merged into your library."
+            1 -> "Backup merged. Skipped one invalid or duplicate entry."
+            else -> "Backup merged. Skipped ${backup.skipped} invalid or duplicate entries."
+        }
+    }
+
+    private fun runBackup(uri: Uri, error: String, action: suspend () -> String) {
+        if (_backup.value == Loadable.Loading) return
+        _backup.value = Loadable.Loading
+        viewModelScope.launch {
+            _backup.value = try {
+                require(uri.scheme == ContentResolver.SCHEME_CONTENT)
+                Loadable.Ready(withContext(Dispatchers.IO) { action() })
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (_: Exception) {
+                Loadable.Failed(error)
+            }
+        }
+    }
     val recentlyPlayed = dao.recentlyPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val mostPlayed = dao.mostPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 

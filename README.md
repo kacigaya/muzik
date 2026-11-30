@@ -94,6 +94,7 @@ The debug APK is in `app/build/outputs/apk/debug/`.
 - Muzik has no server. Your phone talks to YouTube directly, so YouTube sees your own IP address, as it does in its own app.
 - Likes, playlists, follows, and downloads stay on your phone. Downloads are private to Muzik. Uninstalling Muzik deletes them.
 - Android cloud backup is off for the app data. On Android 12 and later, a device-to-device transfer copies your likes, playlists, and follows, but not your downloads.
+- In Library, tap **Backup** to save liked songs, playlists, follows, and play history as a JSON file. Restore adds missing entries and keeps existing data. Two playlists with the same name and different songs stay separate. Backup files can be up to 4 MiB and exclude downloaded audio.
 - When you follow an album or playlist, Muzik checks it in the background every 12 hours.
 
 The app sends requests to these services only:

@@ -436,7 +436,7 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit) {
     val playlists by model.playlists.collectAsState()
     val follows by model.follows.collectAsState()
     var creating by rememberSaveable { mutableStateOf(false) }
-    Screen("Library", null) { modifier ->
+    Screen("Library", null, actions = { LibraryBackupAction(model) }) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
             item(key = "liked") {
                 ListItem(

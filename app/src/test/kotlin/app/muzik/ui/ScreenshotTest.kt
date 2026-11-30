@@ -184,6 +184,14 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun libraryBackup() {
+        show()
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Backup").performClick()
+        capture("library_backup", wholeScreen = true)
+    }
+
+    @Test
     fun nowPlaying() {
         ApplicationProvider.getApplicationContext<MuzikApp>().sleep.value = Sleep.EndOfTrack
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))

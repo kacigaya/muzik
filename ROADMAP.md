@@ -57,8 +57,8 @@ From PixelMusic, Koda, and Metrolist. `android.icu.text.Transliterator` romanize
 
 ### Backup and restore
 
-- [ ] Save likes, playlists, follows, and play history to a JSON file that you pick with the system file picker.
-- [ ] Load a backup file and merge it into the library.
+- [x] Save likes, playlists, follows, and play history to a JSON file that you pick with the system file picker.
+- [x] Load a backup file and merge it into the library.
 
 From Koda, ArchiveTune, and Metrolist. Muzik already uses kotlinx.serialization. Validate every ID in a backup and skip bad rows. Backups do not include downloaded audio.
 

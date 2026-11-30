@@ -47,6 +47,7 @@ data class MusicCollection(
     val thumbnail: String?,
 )
 
+@Serializable
 @Entity(
     tableName = "likes",
     foreignKeys = [ForeignKey(Track::class, ["id"], ["trackId"], onDelete = ForeignKey.CASCADE)],
@@ -223,6 +224,64 @@ interface MusicDao {
         upsertTracks(tracks.distinctBy { it.id })
         clearQueue()
         insertQueue(tracks.mapIndexed { index, track -> QueueItem(index, track.id) })
+    }
+
+    @Query("SELECT * FROM tracks WHERE id IN (SELECT trackId FROM likes UNION SELECT trackId FROM playlist_tracks UNION SELECT trackId FROM plays) ORDER BY id")
+    suspend fun backupTracks(): List<Track>
+
+    @Query("SELECT * FROM likes ORDER BY trackId")
+    suspend fun backupLikes(): List<Like>
+
+    @Query("SELECT * FROM playlists ORDER BY id")
+    suspend fun backupPlaylists(): List<Playlist>
+
+    @Query("SELECT * FROM playlist_tracks ORDER BY playlistId, position, trackId")
+    suspend fun backupPlaylistTracks(): List<PlaylistTrack>
+
+    @Query("SELECT trackId, playedAt FROM plays ORDER BY id")
+    suspend fun backupPlays(): List<BackupPlay>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreTracks(tracks: List<Track>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreLikes(likes: List<Like>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreFollows(follows: List<MusicCollection>)
+
+    @Insert
+    suspend fun restorePlays(plays: List<Play>)
+
+    suspend fun backupPlaylistContents(): List<BackupPlaylist> {
+        val tracks = backupPlaylistTracks().groupBy { it.playlistId }
+        return backupPlaylists().map { playlist ->
+            BackupPlaylist(playlist.name, tracks[playlist.id].orEmpty().map { it.trackId })
+        }
+    }
+
+    @Transaction
+    suspend fun backupLibrary(): LibraryBackup = LibraryBackup(
+        version = BACKUP_VERSION,
+        tracks = backupTracks(),
+        likes = backupLikes(),
+        playlists = backupPlaylistContents(),
+        follows = followList(),
+        plays = backupPlays(),
+    )
+
+    @Transaction
+    suspend fun restoreLibrary(backup: LibraryBackup) {
+        restoreTracks(backup.tracks)
+        restoreLikes(backup.likes)
+        restoreFollows(backup.follows)
+        for (playlist in backup.playlists.missingFrom(backupPlaylistContents())) {
+            val id = createPlaylist(Playlist(name = playlist.name))
+            insertPlaylistTracks(playlist.trackIds.mapIndexed { position, trackId ->
+                PlaylistTrack(id, trackId, position)
+            })
+        }
+        restorePlays(backup.plays.missingFrom(backupPlays()).map { Play(trackId = it.trackId, playedAt = it.playedAt) })
     }
 }
 

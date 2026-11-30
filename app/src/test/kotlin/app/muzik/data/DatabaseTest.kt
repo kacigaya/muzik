@@ -1,5 +1,6 @@
 package app.muzik.data
 
+import android.content.Context
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
@@ -81,5 +82,47 @@ class DatabaseTest {
         dao.saveQueue(emptyList())
         assertEquals(emptyList<Track>(), dao.queue())
         db.close()
+    }
+
+    @Test
+    fun mergesTheLibraryAndKeepsExistingDataWhenRetried() = runBlocking {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val follow = MusicCollection("PLplaylist000001", CollectionKind.PLAYLIST, "Mix", "", null)
+        val source = Room.inMemoryDatabaseBuilder(context, MuzikDatabase::class.java).build()
+        val backup = try {
+            val dao = source.music()
+            dao.like(a)
+            val playlist = dao.createPlaylist(Playlist(name = "Mix"))
+            dao.addToPlaylist(playlist, listOf(b, a))
+            dao.follow(follow)
+            dao.recordPlay(b, 1)
+            dao.recordPlay(b, 1)
+            dao.setDownload(Download(a.id, DownloadState.DONE, 1))
+            dao.saveQueue(listOf(c))
+            dao.backupLibrary().encode().inputStream().decodeBackup().library
+        } finally {
+            source.close()
+        }
+        val dest = Room.inMemoryDatabaseBuilder(context, MuzikDatabase::class.java).build()
+        try {
+            val dao = dest.music()
+            val original = a.copy(title = "Existing title")
+            dao.like(original)
+            dao.follow(follow.copy(title = "Existing follow"))
+            val existing = dao.createPlaylist(Playlist(name = "Mix"))
+            dao.addToPlaylist(existing, listOf(c))
+            dao.recordPlay(b, 1)
+            val likeTime = dao.backupLikes().single().likedAt
+            repeat(2) { dao.restoreLibrary(backup) }
+            assertEquals(listOf(original), dao.likes().first())
+            assertEquals(likeTime, dao.backupLikes().single().likedAt)
+            assertEquals(listOf(BackupPlaylist("Mix", listOf(c.id)), BackupPlaylist("Mix", listOf(b.id, a.id))), dao.backupPlaylistContents())
+            assertEquals(listOf(follow.copy(title = "Existing follow")), dao.followList())
+            assertEquals(List(2) { BackupPlay(b.id, 1) }, dao.backupPlays())
+            assertEquals(emptyList<Download>(), dao.downloads().first())
+            assertEquals(emptyList<Track>(), dao.queue())
+        } finally {
+            dest.close()
+        }
     }
 }
