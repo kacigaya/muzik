@@ -100,6 +100,14 @@ interface MusicDao {
     @Query("SELECT * FROM tracks WHERE id = :id")
     suspend fun track(id: String): Track?
 
+    @Query(
+        "SELECT * FROM tracks WHERE id IN (SELECT trackId FROM likes UNION SELECT trackId FROM playlist_tracks " +
+            "UNION SELECT trackId FROM downloads WHERE state = 'DONE') " +
+            "AND instr(lower(title || ' ' || artist || ' ' || COALESCE(album, '')), lower(:query)) > 0 " +
+            "ORDER BY title COLLATE NOCASE, id LIMIT 50",
+    )
+    suspend fun searchLibrary(query: String): List<Track>
+
     @Query("SELECT tracks.* FROM tracks JOIN likes ON likes.trackId = tracks.id ORDER BY likes.likedAt DESC")
     fun likes(): Flow<List<Track>>
 

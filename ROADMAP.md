@@ -89,10 +89,10 @@ From Koda. The tile uses the platform `TileService`. The home-screen widget uses
 
 ### Android Auto
 
-- [ ] Browse likes, playlists, and downloads on the car screen.
-- [ ] Play and control music from the car.
+- [x] Browse likes, playlists, and downloads on the car screen.
+- [x] Play and control music from the car.
 
-From PixelMusic, Koda, ArchiveTune, and Metrolist. `PlaybackService` must change from `MediaSessionService` to `MediaLibraryService` and serve a browse tree.
+From PixelMusic, Koda, ArchiveTune, and Metrolist. `PlaybackService` uses Media3's `MediaLibraryService` to serve the library and playback commands.
 
 ### Cast
 

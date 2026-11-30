@@ -19,16 +19,14 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import app.muzik.MainActivity
 import app.muzik.MuzikApp
 import app.muzik.data.AudioSource
 import app.muzik.data.Track
 import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
-import com.google.common.util.concurrent.Futures
-import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,7 +35,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -119,8 +116,8 @@ class AudioResolver(private val downloadFile: (String) -> File) {
 }
 
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = MutableStateFlow<List<Track>?>(null)
     private val saved by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
@@ -185,25 +182,8 @@ class PlaybackService : MediaSessionService() {
             }
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        session = MediaSession.Builder(this, player)
+        session = MediaLibrarySession.Builder(this, player, LibraryCallback(app, scope) { savedItems(app) })
             .setSessionActivity(open)
-            .setCallback(object : MediaSession.Callback {
-                override fun onAddMediaItems(
-                    mediaSession: MediaSession,
-                    controller: MediaSession.ControllerInfo,
-                    mediaItems: MutableList<MediaItem>,
-                ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(
-                    mediaItems.filter { VIDEO_ID.matches(it.mediaId) }.map { it.toTrack().toMediaItem() }.toMutableList(),
-                )
-
-                override fun onPlaybackResumption(
-                    mediaSession: MediaSession,
-                    controller: MediaSession.ControllerInfo,
-                    isForPlayback: Boolean,
-                ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
-                    if (controller.uid == applicationInfo.uid) scope.future { savedItems(app) }
-                    else Futures.immediateFailedFuture(UnsupportedOperationException())
-            })
             .build()
     }
 

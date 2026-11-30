@@ -28,6 +28,7 @@
 - The queue, the current song, and the position stay when Android stops Muzik.
 - Set a sleep timer that pauses after 15 to 60 minutes or at the end of the song.
 - Add the Muzik widget to your home screen or the Muzik tile to Quick Settings. Both can play and pause your queue.
+- Browse liked songs, playlists, and downloads in Android Auto. Use the car controls to play and pause.
 - Like songs and build playlists. They stay on your phone.
 - Download songs, albums, and playlists for offline play.
 - Export a downloaded song as an M4A with title and artist. Muzik adds the album and cover art when available. On Android 10 and later, the copy goes to `Music/Muzik`. On Android 8 and 9, the file picker lets you choose where to save it.
@@ -42,12 +43,6 @@
 <h2 id="install"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-install.svg"><img src="assets/readme/light/h-install.svg" alt="Install"></picture></h2>
 
 Download `muzik-<version>.apk` from the [newest release](https://github.com/kacigaya/muzik/releases), then open it on your phone. The app needs Android 8.0 or later. Alpha releases are pre-releases.
-
-To check a download, compare it with `SHA256SUMS.txt` of the release, or run `apksigner verify --print-certs` on the APK. The SHA-256 of the release certificate is:
-
-```text
-4583a987938443a2c93bbcd93dfbc766464d380c4de068fcb1ae68d6212018f9
-```
 
 <h2 id="build"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-build.svg"><img src="assets/readme/light/h-build.svg" alt="Build from source"></picture></h2>
 
