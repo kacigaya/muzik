@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
+Muzik now keeps your queue and adds a sleep timer.
+
+- Drag a song in the queue to move it. Press and hold a song first. With TalkBack, use the Move up and Move down actions.
+- Repeat the whole queue or one song.
+- The queue, the current song, and the position stay when Android stops Muzik. Press play to continue.
+- Set a sleep timer that pauses after 15, 30, 45, or 60 minutes, or at the end of the song.
+
+Known limits:
+
+- Downloads stay private to Muzik and have no tags.
+- If YouTube blocks your network, try another network, such as mobile data.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.2.apk` over the previous version, and check it against `SHA256SUMS.txt`.
+
 ## 0.1.0-alpha.1
 
 First alpha of Muzik for Android. Muzik now runs on the phone, so YouTube sees your own IP address. It replaces the old self-hosted web app and needs no server.
