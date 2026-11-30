@@ -133,7 +133,7 @@ export default async function Home() {
         <div className="bar">
           <a className="brand" href={`${base}/`}>
             <img src={`${base}/logo.svg`} alt="" width={40} height={40} />
-            muzik
+            Muzik
           </a>
           <a className="nav-cta" href={repoUrl}>
             Source code
