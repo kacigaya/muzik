@@ -100,7 +100,7 @@ The app sends requests to these services only:
 
 | Service | Use | Data sent |
 |---|---|---|
-| YouTube | Search, album and playlist pages, audio streams, downloads, cover images | Search text, the IDs of the songs, albums, and playlists you open, play, download, or follow. The User-Agents are generic and carry no personal data. |
+| YouTube | Search, artist, album, and playlist pages, Home suggestions, audio streams, downloads, cover images | Search text, the names of the artists you open, the IDs of the songs, albums, and playlists you open, play, download, or follow, and the ID of your last played song for suggestions. The User-Agents are generic and carry no personal data. |
 | [LRCLIB](https://lrclib.net) | Synced lyrics | The title, artist, album, and duration of the song, and the User-Agent `Muzik/<version> ( https://github.com/kacigaya/muzik )` |
 
 <h2 id="faq"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-faq.svg"><img src="assets/readme/light/h-faq.svg" alt="FAQ"></picture></h2>
