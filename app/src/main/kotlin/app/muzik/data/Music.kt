@@ -1,5 +1,6 @@
 package app.muzik.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -71,6 +72,13 @@ enum class DownloadState { QUEUED, DONE, FAILED }
     foreignKeys = [ForeignKey(Track::class, ["id"], ["trackId"], onDelete = ForeignKey.CASCADE)],
 )
 data class Download(@PrimaryKey val trackId: String, val state: DownloadState, val createdAt: Long)
+
+@Entity(
+    tableName = "queue",
+    foreignKeys = [ForeignKey(Track::class, ["id"], ["trackId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("trackId")],
+)
+data class QueueItem(@PrimaryKey val position: Int, val trackId: String)
 
 @Dao
 interface MusicDao {
@@ -168,11 +176,28 @@ interface MusicDao {
 
     @Query("DELETE FROM follows WHERE id = :id")
     suspend fun unfollow(id: String)
+
+    @Query("SELECT tracks.* FROM tracks JOIN queue ON queue.trackId = tracks.id ORDER BY queue.position")
+    suspend fun queue(): List<Track>
+
+    @Query("DELETE FROM queue")
+    suspend fun clearQueue()
+
+    @Insert
+    suspend fun insertQueue(rows: List<QueueItem>)
+
+    @Transaction
+    suspend fun saveQueue(tracks: List<Track>) {
+        upsertTracks(tracks.distinctBy { it.id })
+        clearQueue()
+        insertQueue(tracks.mapIndexed { index, track -> QueueItem(index, track.id) })
+    }
 }
 
 @Database(
-    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class],
-    version = 1,
+    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class MuzikDatabase : RoomDatabase() {
     abstract fun music(): MusicDao

@@ -28,6 +28,14 @@ import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -82,6 +90,9 @@ class AudioResolver(private val downloadFile: (String) -> File) {
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val queue = MutableStateFlow<List<Track>?>(null)
+    private val saved by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
 
     override fun onCreate() {
         super.onCreate()
@@ -99,7 +110,30 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
+
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
+                    queue.value = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
+                }
+                if (events.containsAny(
+                        Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_POSITION_DISCONTINUITY,
+                        Player.EVENT_IS_PLAYING_CHANGED,
+                    )
+                ) savePosition(player)
+            }
         })
+        scope.launch {
+            restoreQueue(player, app)
+            queue.filterNotNull().collect { app.dao.saveQueue(it) }
+        }
+        scope.launch {
+            while (true) {
+                delay(15_000)
+                if (player.isPlaying) savePosition(player)
+            }
+        }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         session = MediaSession.Builder(this, player)
             .setSessionActivity(open)
@@ -117,12 +151,25 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
+    private suspend fun restoreQueue(player: Player, app: MuzikApp) {
+        val tracks = app.dao.queue().filter { VIDEO_ID.matches(it.id) }
+        if (tracks.isEmpty() || player.mediaItemCount > 0) return
+        val index = saved.getInt("index", 0).coerceIn(tracks.indices)
+        player.setMediaItems(tracks.map { it.toMediaItem() }, index, saved.getLong("position", 0).coerceAtLeast(0))
+    }
+
+    private fun savePosition(player: Player) {
+        saved.edit().putInt("index", player.currentMediaItemIndex).putLong("position", player.currentPosition.coerceAtLeast(0)).apply()
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
     }
 
     override fun onDestroy() {
+        session?.player?.let(::savePosition)
+        scope.cancel()
         session?.run {
             player.release()
             release()

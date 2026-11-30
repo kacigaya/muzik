@@ -22,7 +22,8 @@
 
 - Search YouTube Music for songs, albums, and playlists.
 - Stream with background playback, lock-screen controls, and Bluetooth controls.
-- Play or shuffle an album or playlist. Add songs to the queue, remove them, or clear the queue.
+- Play or shuffle an album or playlist. Add songs to the queue, play one next, drag to reorder, remove them, or clear the queue. Repeat the queue or one song.
+- The queue, the current song, and the position stay when Android stops Muzik.
 - Like songs and build playlists. They stay on your phone.
 - Download songs, albums, and playlists for offline play.
 - Follow an album or playlist. Muzik checks it every 12 hours and downloads new tracks.
@@ -104,7 +105,6 @@ The app sends requests to these services only:
 - **Do I need a Google account?** No. Muzik does not sign in to YouTube.
 - **Why does playback fail with "Sign in to confirm you're not a bot"?** YouTube blocks some networks. Try another network, such as mobile data.
 - **Can other music apps play my downloads?** No. Downloads are private to Muzik and have no tags. The [roadmap](ROADMAP.md) plans tagged exports.
-- **Why is my queue gone?** Android can stop Muzik in the background, and Muzik does not save the queue yet. The [roadmap](ROADMAP.md) plans to fix this.
 - **How do I verify a download?** Compare it with `SHA256SUMS.txt` of the release, or run `apksigner verify --print-certs` and check the certificate SHA-256 in [Install](#install).
 
 <h2 id="credits"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-credits.svg"><img src="assets/readme/light/h-credits.svg" alt="Credits"></picture></h2>

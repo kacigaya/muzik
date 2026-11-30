@@ -148,7 +148,7 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun nowPlaying() {
-        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000))
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
         show()
         compose.onNodeWithText("Morning Light").performClick()
         capture("now_playing", wholeScreen = true)
@@ -156,13 +156,22 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun lyrics() {
-        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000))
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
         show()
         compose.onNodeWithText("Morning Light").performClick()
         compose.onNodeWithText("Lyrics").performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.lyrics.value is Loadable.Ready }
         capture("lyrics", wholeScreen = true)
+    }
+
+    @Test
+    fun queue() {
+        model.showPlayer(PlayerState(queue = tracks, index = 1, playing = true, positionMs = 62_000, durationMs = 187_000, hasNext = true))
+        show()
+        compose.onNodeWithText("Slow Tide").performClick()
+        compose.onNodeWithText("Queue").performClick()
+        capture("queue", wholeScreen = true)
     }
 }
 

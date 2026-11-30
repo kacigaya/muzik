@@ -5,7 +5,10 @@ import app.muzik.data.bestAudio
 import app.muzik.data.currentLine
 import app.muzik.data.parseLrc
 import app.muzik.download.contentRangeTotal
+import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
+import app.muzik.ui.queueTarget
+import androidx.media3.common.Player
 import java.io.IOException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.junit.Assert.assertEquals
@@ -69,5 +72,20 @@ class MuzikTest {
         val blocked = IOException("wrapped", SignInConfirmNotBotException("bot"))
         assertEquals("YouTube blocked this network. Try another network, such as mobile data.", playbackMessage(RuntimeException(blocked)))
         assertEquals("Could not play this track. Check your connection and try again.", playbackMessage(IOException("offline")))
+    }
+
+    @Test
+    fun cyclesRepeatModes() {
+        assertEquals(Player.REPEAT_MODE_ALL, nextRepeatMode(Player.REPEAT_MODE_OFF))
+        assertEquals(Player.REPEAT_MODE_ONE, nextRepeatMode(Player.REPEAT_MODE_ALL))
+        assertEquals(Player.REPEAT_MODE_OFF, nextRepeatMode(Player.REPEAT_MODE_ONE))
+    }
+
+    @Test
+    fun dropsADraggedQueueItemOnTheNearestSlot() {
+        assertEquals(3, queueTarget(1, 130f, 64, 5))
+        assertEquals(1, queueTarget(1, 20f, 64, 5))
+        assertEquals(0, queueTarget(2, -500f, 64, 5))
+        assertEquals(4, queueTarget(2, 900f, 64, 5))
     }
 }

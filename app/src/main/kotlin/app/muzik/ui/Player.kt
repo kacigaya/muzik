@@ -1,6 +1,7 @@
 package app.muzik.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
@@ -41,6 +43,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
+import androidx.media3.common.Player
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
@@ -81,7 +91,7 @@ fun MiniPlayer(state: PlayerState, model: MuzikViewModel, onOpen: () -> Unit) {
                     )
                 }
                 PlayPause(state, model)
-                IconButton(model::next, enabled = state.index < state.queue.lastIndex) {
+                IconButton(model::next, enabled = state.hasNext) {
                     Icon(painterResource(R.drawable.ic_skip_next), "Next track")
                 }
             }
@@ -166,15 +176,32 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
                 Text(if (state.durationMs > 0) formatTime(state.durationMs) else "--:--", style = MaterialTheme.typography.labelMedium)
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            RepeatButton(state.repeatMode, model::cycleRepeat)
             IconButton(model::previous) { Icon(painterResource(R.drawable.ic_skip_previous), "Previous track") }
             PlayPause(state, model, large = true)
-            IconButton(model::next, enabled = state.index < state.queue.lastIndex) { Icon(painterResource(R.drawable.ic_skip_next), "Next track") }
+            IconButton(model::next, enabled = state.hasNext) { Icon(painterResource(R.drawable.ic_skip_next), "Next track") }
         }
         state.error?.let { error ->
             Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             TextButton(model::retry) { Text("Retry") }
         }
+    }
+}
+
+@Composable
+private fun RepeatButton(mode: Int, onClick: () -> Unit) {
+    val (icon, label) = when (mode) {
+        Player.REPEAT_MODE_ALL -> R.drawable.ic_repeat to "All"
+        Player.REPEAT_MODE_ONE -> R.drawable.ic_repeat_one to "One"
+        else -> R.drawable.ic_repeat to "Off"
+    }
+    IconButton(onClick, Modifier.semantics { stateDescription = label }) {
+        Icon(
+            painterResource(icon),
+            "Repeat",
+            tint = if (mode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -210,6 +237,8 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
 
 @Composable
 private fun QueueView(model: MuzikViewModel, state: PlayerState) {
+    var dragged by remember { mutableStateOf<Int?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${state.queue.size} in queue", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
@@ -218,6 +247,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
         LazyColumn {
             itemsIndexed(state.queue, key = { index, track -> "$index-${track.id}" }) { index, track ->
                 val playing = index == state.index
+                val moving = dragged == index
                 ListItem(
                     headlineContent = {
                         Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
@@ -225,11 +255,50 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
                     supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingContent = { Artwork(track.thumbnail, 40.dp) },
                     trailingContent = {
-                        if (!playing) IconButton({ model.removeFromQueue(index) }) { Icon(painterResource(R.drawable.ic_close), "Remove ${track.title} from queue") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (!playing) IconButton({ model.removeFromQueue(index) }) { Icon(painterResource(R.drawable.ic_close), "Remove ${track.title} from queue") }
+                            Icon(painterResource(R.drawable.ic_drag_handle), null, Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     },
-                    modifier = Modifier.clickable(role = Role.Button) { model.select(index) },
+                    colors = ListItemDefaults.colors(containerColor = if (moving) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent),
+                    shadowElevation = if (moving) 6.dp else 0.dp,
+                    modifier = Modifier
+                        .pointerInput(index, state.queue.size) {
+                            val count = state.queue.size
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    dragged = index
+                                    offset = 0f
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    offset += amount.y
+                                },
+                                onDragEnd = {
+                                    model.moveInQueue(index, queueTarget(index, offset, size.height, count))
+                                    dragged = null
+                                    offset = 0f
+                                },
+                                onDragCancel = {
+                                    dragged = null
+                                    offset = 0f
+                                },
+                            )
+                        }
+                        .zIndex(if (moving) 1f else 0f)
+                        .graphicsLayer { translationY = if (moving) offset else 0f }
+                        .semantics {
+                            customActions = listOfNotNull(
+                                if (index > 0) CustomAccessibilityAction("Move up") { model.moveInQueue(index, index - 1); true } else null,
+                                if (index < state.queue.lastIndex) CustomAccessibilityAction("Move down") { model.moveInQueue(index, index + 1); true } else null,
+                            )
+                        }
+                        .clickable(role = Role.Button, onClickLabel = "Play") { model.select(index) },
                 )
             }
         }
     }
 }
+
+fun queueTarget(from: Int, offset: Float, itemSize: Int, count: Int): Int =
+    (from + (offset / itemSize.coerceAtLeast(1)).roundToInt()).coerceIn(0, count - 1)

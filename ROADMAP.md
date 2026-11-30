@@ -16,8 +16,8 @@ The ideas come from four other open-source Android clients: [PixelMusic](https:/
 
 ### Better queue
 
-- [ ] Play next, drag to reorder, and repeat (off, all, one).
-- [ ] Save the queue, the current track, and the position, so the queue survives when Android stops the app. This removes a known limit from the README.
+- [x] Play next, drag to reorder, and repeat (off, all, one).
+- [x] Save the queue, the current track, and the position, so the queue survives when Android stops the app. This removes a known limit from the README.
 
 From Koda. Media3 already has `moveMediaItem` and `repeatMode`. Saving the queue needs a new Room table.
 

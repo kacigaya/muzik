@@ -50,6 +50,8 @@ data class PlayerState(
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val error: String? = null,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val hasNext: Boolean = false,
 ) {
     val current: Track? get() = queue.getOrNull(index)
 }
@@ -70,6 +72,12 @@ fun playbackMessage(error: Throwable): String {
         causes.any { it is ContentNotAvailableException } -> "This track is not available."
         else -> "Could not play this track. Check your connection and try again."
     }
+}
+
+fun nextRepeatMode(mode: Int): Int = when (mode) {
+    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+    else -> Player.REPEAT_MODE_OFF
 }
 
 class MuzikViewModel(application: Application) : AndroidViewModel(application) {
@@ -146,8 +154,10 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             playing = player.isPlaying,
             buffering = player.playbackState == Player.STATE_BUFFERING,
             positionMs = player.currentPosition,
-            durationMs = player.duration.takeIf { it > 0 } ?: 0,
+            durationMs = player.duration.takeIf { it > 0 } ?: (queue.getOrNull(player.currentMediaItemIndex)?.durationSeconds ?: 0) * 1000,
             error = if (player.playerError == null) null else _player.value.error,
+            repeatMode = player.repeatMode,
+            hasNext = player.hasNextMediaItem(),
         )
     }
 
@@ -219,6 +229,11 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     fun seek(positionMs: Long) = controller?.seekTo(positionMs)
     fun select(index: Int) = controller?.run { seekTo(index, 0); prepare(); play() }
     fun removeFromQueue(index: Int) = controller?.removeMediaItem(index)
+    fun moveInQueue(from: Int, to: Int) = controller?.run {
+        if (from in 0 until mediaItemCount && to in 0 until mediaItemCount && from != to) moveMediaItem(from, to)
+    }
+
+    fun cycleRepeat() = controller?.run { repeatMode = nextRepeatMode(repeatMode) }
     fun clearQueue() = controller?.run { stop(); clearMediaItems() }
 
     fun toggleLike(track: Track) = viewModelScope.launch {
