@@ -11,6 +11,7 @@ import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
@@ -27,7 +28,14 @@ import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
-data class SearchResults(val songs: List<Track>, val albums: List<MusicCollection>, val playlists: List<MusicCollection>)
+data class SearchResults(
+    val songs: List<Track>,
+    val albums: List<MusicCollection>,
+    val playlists: List<MusicCollection>,
+    val artists: List<Artist> = emptyList(),
+)
+
+data class ArtistPage(val songs: List<Track>, val albums: List<MusicCollection>)
 
 data class AudioSource(val url: String, val expiresAt: Long)
 
@@ -43,10 +51,23 @@ object YouTube {
         val songs = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
         val albums = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS) }
         val playlists = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS) }
+        val artists = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS) }
         SearchResults(
             songs.await().filterIsInstance<StreamInfoItem>().mapNotNull { it.toTrack(null) },
             albums.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.ALBUM) },
             playlists.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.PLAYLIST) },
+            artists.await().filterIsInstance<ChannelInfoItem>().mapNotNull { it.toArtist() },
+        )
+    }
+
+    suspend fun artist(artist: Artist): ArtistPage = coroutineScope {
+        require(CHANNEL_ID.matches(artist.id)) { "Invalid artist." }
+        val songs = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
+        val albums = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS) }
+        ArtistPage(
+            songs.await().filterIsInstance<StreamInfoItem>().filter { channelId(it.uploaderUrl) == artist.id }.mapNotNull { it.toTrack(null) },
+            albums.await().filterIsInstance<PlaylistInfoItem>().filter { channelId(it.uploaderUrl) == artist.id }
+                .mapNotNull { it.toCollection(CollectionKind.ALBUM) },
         )
     }
 
@@ -92,6 +113,11 @@ private fun bestImage(images: List<Image>): String? =
     images.maxByOrNull { it.width * it.height }?.url?.takeIf { it.startsWith("https://") }
 
 private fun queryParam(url: String, name: String): String? = url.toUri().getQueryParameter(name)
+
+fun channelId(url: String?): String? =
+    url?.substringAfter("/channel/", "")?.substringBefore('/')?.substringBefore('?')?.takeIf { CHANNEL_ID.matches(it) }
+
+private fun ChannelInfoItem.toArtist(): Artist? = channelId(url)?.let { Artist(it, name, bestImage(thumbnails)) }
 
 private fun StreamInfoItem.toTrack(album: String?): Track? {
     val id = queryParam(url, "v") ?: return null

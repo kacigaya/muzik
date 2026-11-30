@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 
 val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
 val LIST_ID = Regex("^[A-Za-z0-9_-]{10,200}$")
+val CHANNEL_ID = Regex("^UC[A-Za-z0-9_-]{22}$")
 
 @Serializable
 @Entity(tableName = "tracks")
@@ -32,6 +33,9 @@ data class Track(
 
 @Serializable
 enum class CollectionKind { ALBUM, PLAYLIST }
+
+@Serializable
+data class Artist(val id: String, val name: String, val thumbnail: String?)
 
 @Serializable
 @Entity(tableName = "follows")

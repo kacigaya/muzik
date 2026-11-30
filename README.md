@@ -20,7 +20,8 @@
 <details>
 <summary><b>All features</b></summary>
 
-- Search YouTube Music for songs, albums, and playlists.
+- Search YouTube Music for songs, artists, albums, and playlists.
+- Open an artist page with their songs and albums.
 - Stream with background playback, lock-screen controls, and Bluetooth controls.
 - Play or shuffle an album or playlist. Add songs to the queue, play one next, drag to reorder, remove them, or clear the queue. Repeat the queue or one song.
 - The queue, the current song, and the position stay when Android stops Muzik.

@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,6 +64,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -70,6 +72,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import app.muzik.R
+import app.muzik.data.Artist
 import app.muzik.data.CollectionKind
 import app.muzik.data.DownloadState
 import app.muzik.data.MusicCollection
@@ -83,6 +86,7 @@ import kotlinx.serialization.json.Json
 @Serializable data object DownloadsKey : NavKey
 @Serializable data class CollectionKey(val collection: MusicCollection) : NavKey
 @Serializable data class PlaylistKey(val id: Long) : NavKey
+@Serializable data class ArtistKey(val artist: Artist) : NavKey
 
 private val TOP_LEVEL = listOf(SearchKey, LibraryKey)
 private val TrackListSaver = Saver<List<Track>?, String>(
@@ -142,7 +146,9 @@ fun MuzikRoot(model: MuzikViewModel) {
                 sceneStrategies = listOf(strategy),
                 modifier = Modifier.weight(1f),
                 entryProvider = entryProvider {
-                    entry<SearchKey>(metadata = placeholder) { SearchScreen(model, actions) { openDetail(CollectionKey(it)) } }
+                    entry<SearchKey>(metadata = placeholder) {
+                        SearchScreen(model, actions, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
+                    }
                     entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail) }
                     entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                         val likes by model.likes.collectAsState()
@@ -154,6 +160,9 @@ fun MuzikRoot(model: MuzikViewModel) {
                     }
                     entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                         CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
+                    }
+                    entry<ArtistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                        ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
                     }
                     entry<PlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                         PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
@@ -234,7 +243,7 @@ private fun LazyGridScope.tracks(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (MusicCollection) -> Unit) {
+private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (MusicCollection) -> Unit, openArtist: (Artist) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
     val search by model.search.collectAsState()
@@ -252,7 +261,7 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (Mu
                             onSearch = { keyboard?.hide(); model.search(it) },
                             expanded = false,
                             onExpandedChange = {},
-                            placeholder = { Text("Songs, albums, playlists") },
+                            placeholder = { Text("Songs, artists, albums") },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                         )
                     },
@@ -268,8 +277,16 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (Mu
                 is Loadable.Failed -> full("failed") { Message(state.message, "Try again") { model.search(query) } }
                 is Loadable.Ready -> {
                     val results = state.value
-                    if (results.songs.isEmpty() && results.albums.isEmpty() && results.playlists.isEmpty()) {
+                    if (results.songs.isEmpty() && results.albums.isEmpty() && results.playlists.isEmpty() && results.artists.isEmpty()) {
                         full("empty") { Message("No results. Try other words.") }
+                    }
+                    if (results.artists.isNotEmpty()) {
+                        sectionTitle("Artists")
+                        full("row-artists") {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                items(results.artists, key = { it.id }) { artist -> ArtistCard(artist) { openArtist(artist) } }
+                            }
+                        }
                     }
                     for ((label, list) in listOf("Albums" to results.albums, "Playlists" to results.playlists)) {
                         if (list.isEmpty()) continue
@@ -298,6 +315,62 @@ private fun CollectionCard(collection: MusicCollection, onClick: () -> Unit) {
         Artwork(collection.thumbnail, 144.dp)
         Text(collection.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(collection.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun ArtistCard(artist: Artist, onClick: () -> Unit) {
+    Column(
+        Modifier.width(112.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Artwork(artist.thumbnail, 112.dp, Modifier.clip(CircleShape))
+        Text(artist.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackActions, onBack: (() -> Unit)?, open: (MusicCollection) -> Unit) {
+    LaunchedEffect(artist.id) { model.openArtist(artist) }
+    val state by model.artist.collectAsState()
+    val liked by model.likedIds.collectAsState()
+    val downloads by model.downloads.collectAsState()
+    val player by model.player.collectAsState()
+    Screen(artist.name, onBack) { modifier ->
+        LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
+            full("header") {
+                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Artwork(artist.thumbnail, 112.dp, Modifier.clip(CircleShape))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Artist", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(artist.name, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            when (val current = state) {
+                Loadable.Idle, Loadable.Loading -> full("loading") { Loading() }
+                is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openArtist(artist) } }
+                is Loadable.Ready -> {
+                    val page = current.value
+                    if (page.songs.isEmpty() && page.albums.isEmpty()) full("empty") { Message("No songs or albums found for this artist.") }
+                    if (page.songs.isNotEmpty()) {
+                        full("actions") { PlayButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
+                    }
+                    if (page.albums.isNotEmpty()) {
+                        sectionTitle("Albums")
+                        full("row-albums") {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                items(page.albums, key = { it.id }) { album -> CollectionCard(album) { open(album) } }
+                            }
+                        }
+                    }
+                    if (page.songs.isNotEmpty()) {
+                        sectionTitle("Songs")
+                        tracks(model, page.songs, liked, downloads, player.current?.id, actions, "artist")
+                    }
+                }
+            }
+        }
     }
 }
 

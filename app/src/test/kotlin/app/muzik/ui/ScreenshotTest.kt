@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.MuzikApp
 import app.muzik.MuzikTheme
+import app.muzik.data.Artist
+import app.muzik.data.ArtistPage
 import app.muzik.data.CollectionKind
 import app.muzik.data.Download
 import app.muzik.data.DownloadState
@@ -47,7 +49,8 @@ private val tracks = listOf(
 )
 private val album = MusicCollection("OLAK5uy_album0001", CollectionKind.ALBUM, "Harbor Nights", "The Harbor Lights · 2 tracks", null)
 private val playlist = MusicCollection("PLplaylist000001", CollectionKind.PLAYLIST, "Quiet Evenings", "Muzik · 4 tracks", null)
-private val results = SearchResults(tracks, listOf(album), listOf(playlist))
+private val artist = Artist("UCharborlights00000000ab", "The Harbor Lights", null)
+private val results = SearchResults(tracks, listOf(album), listOf(playlist), listOf(artist))
 private val sampleLyrics = Lyrics("[00:00.00]First light on the water\n[00:30.00]Boats leave the harbor\n[01:00.00]We sing the slow tide home\n[01:30.00]Lanterns on the shore\n")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +66,7 @@ abstract class ScreenshotCase {
             searchMusic = { results }
             collectionTracks = { tracks.take(2) }
             findLyrics = { sampleLyrics }
+            artistPage = { ArtistPage(tracks.take(2), listOf(album)) }
         }
     }
 
@@ -129,6 +133,16 @@ class ScreenshotTest : ScreenshotCase() {
         search()
         openAlbum()
         capture("album")
+    }
+
+    @Test
+    fun artistPage() {
+        show()
+        search()
+        compose.onNodeWithText("The Harbor Lights").performClick()
+        compose.waitForIdle()
+        compose.waitUntil(5_000) { model.artist.value is Loadable.Ready }
+        capture("artist")
     }
 
     @Test

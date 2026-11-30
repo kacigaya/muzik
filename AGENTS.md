@@ -51,7 +51,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 
 ## Architecture
 
-- `data/YouTube.kt`: NewPipeExtractor wrapper. Search (songs, albums, playlists), collection tracks, and audio URL lookup. NewPipeExtractor uses the visionOS client and needs no PO token. Media requests must send `YouTube.mediaUserAgent`.
+- `data/YouTube.kt`: NewPipeExtractor wrapper. Search (songs, artists, albums, playlists), artist pages, collection tracks, and audio URL lookup. NewPipe returns no tabs for YouTube Music artist channels, so `YouTube.artist` searches by name and keeps items whose uploader channel ID matches. NewPipeExtractor uses the visionOS client and needs no PO token. Media requests must send `YouTube.mediaUserAgent`.
 - `data/Music.kt`: Room entities and DAO. Tracks, likes, playlists, downloads, follows, and the saved queue. Exported schemas live in `app/schemas/`. A schema change needs a new database version, a migration, and a test in `QueueTest` style. The debug source set adds `app/schemas/` to its assets, because Robolectric reads the debug assets and `MigrationTestHelper` loads schemas from there.
 - `data/Lyrics.kt`: LRCLIB lookup and the LRC parser. Downloads save an `.lrc` file next to the audio.
 - `playback/Playback.kt`: Media3 `MediaSessionService`. Media items use `muzik://track/<videoId>`. `AudioResolver` turns that into a downloaded file or a fresh stream URL on the device. The service saves the queue to Room and the current index and position to the `playback` shared preferences. It restores them on start and leaves the player idle until the listener presses play. The sleep timer state is `MuzikApp.sleep`. The service runs it with `runSleepTimer` and ExoPlayer's `pauseAtEndOfMediaItems`.
@@ -61,7 +61,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 
 ## Rules
 
-- Only validated YouTube IDs (`VIDEO_ID`, `LIST_ID` in `Music.kt`) reach file paths, URLs, or the player.
+- Only validated YouTube IDs (`VIDEO_ID`, `LIST_ID`, `CHANNEL_ID` in `Music.kt`) reach file paths, URLs, or the player.
 - LRCLIB gets the `Muzik/<version> ( https://github.com/kacigaya/muzik )` User-Agent. YouTube requests use a generic browser User-Agent. Send no personal data.
 - Downloads are private to the app. Other apps cannot read them, and uninstalling Muzik deletes them.
 - The app is GPL-3.0 because it ships NewPipeExtractor.

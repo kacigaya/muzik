@@ -10,6 +10,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.muzik.MuzikApp
+import app.muzik.data.Artist
+import app.muzik.data.ArtistPage
 import app.muzik.data.DownloadState
 import app.muzik.data.Lyrics
 import app.muzik.data.MusicCollection
@@ -97,12 +99,17 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val collection: StateFlow<Loadable<List<Track>>> = _collection.asStateFlow()
     private var collectionJob: Job? = null
 
+    private val _artist = MutableStateFlow<Loadable<ArtistPage>>(Loadable.Idle)
+    val artist: StateFlow<Loadable<ArtistPage>> = _artist.asStateFlow()
+    private var artistJob: Job? = null
+
     private val _lyrics = MutableStateFlow<Loadable<Lyrics?>>(Loadable.Idle)
     val lyrics: StateFlow<Loadable<Lyrics?>> = _lyrics.asStateFlow()
     private var lyricsFor: String? = null
 
     @VisibleForTesting internal var searchMusic: suspend (String) -> SearchResults = YouTube::search
     @VisibleForTesting internal var collectionTracks: suspend (MusicCollection) -> List<Track> = YouTube::tracks
+    @VisibleForTesting internal var artistPage: suspend (Artist) -> ArtistPage = YouTube::artist
     @VisibleForTesting internal var findLyrics: suspend (Track) -> Lyrics? = app.lyrics::lyrics
 
     @VisibleForTesting internal fun showPlayer(state: PlayerState) {
@@ -183,6 +190,14 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         collectionJob = viewModelScope.launch {
             _collection.value = Loadable.Loading
             _collection.value = load { collectionTracks(collection) }
+        }
+    }
+
+    fun openArtist(artist: Artist) {
+        artistJob?.cancel()
+        artistJob = viewModelScope.launch {
+            _artist.value = Loadable.Loading
+            _artist.value = load { artistPage(artist) }
         }
     }
 

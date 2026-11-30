@@ -2,6 +2,7 @@ package app.muzik
 
 import app.muzik.data.LyricLine
 import app.muzik.data.bestAudio
+import app.muzik.data.channelId
 import app.muzik.data.currentLine
 import app.muzik.data.parseLrc
 import app.muzik.download.contentRangeTotal
@@ -123,5 +124,14 @@ class MuzikTest {
         assertEquals(1, pauses)
         assertEquals(Sleep.Off, sleep.value)
         assertEquals(listOf(false, true, false, false), atEnd)
+    }
+
+    @Test
+    fun readsOnlyValidChannelIds() {
+        assertEquals("UCRr1xG_2WIDs18a6cIiCxeA", channelId("https://www.youtube.com/channel/UCRr1xG_2WIDs18a6cIiCxeA"))
+        assertEquals("UCRr1xG_2WIDs18a6cIiCxeA", channelId("https://music.youtube.com/channel/UCRr1xG_2WIDs18a6cIiCxeA/videos?x=1"))
+        assertNull(channelId("https://www.youtube.com/channel/UC..%2F..%2Fetc000000000000"))
+        assertNull(channelId("https://www.youtube.com/@daftpunk"))
+        assertNull(channelId(null))
     }
 }

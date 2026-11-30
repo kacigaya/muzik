@@ -32,10 +32,10 @@ From Koda.
 
 ### Artist pages
 
-- [ ] Search for artists.
-- [ ] Open an artist page with their songs and albums.
+- [x] Search for artists.
+- [x] Open an artist page with their songs and albums.
 
-From Koda. NewPipeExtractor has a YouTube Music artist search filter. Check what an artist channel returns before you design the page.
+From Koda. NewPipeExtractor has a YouTube Music artist search filter. It returns no tabs for an artist channel, so the page searches songs and albums by the artist name and keeps only the items from that channel.
 
 ### Home from history
 
