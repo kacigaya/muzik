@@ -125,4 +125,19 @@ class DatabaseTest {
             dest.close()
         }
     }
+
+    @Test
+    fun importsTracksInOrderAndKeepsExistingAlbumMetadata() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).build()
+        try {
+            val dao = db.music()
+            val albumTrack = a.copy(album = "Existing album")
+            dao.like(albumTrack)
+            val id = dao.createImportedPlaylist("Imported mix", listOf(b, a, c))
+            assertEquals(listOf(b, albumTrack, c), dao.playlistTracks(id).first())
+            assertEquals(listOf(albumTrack), dao.likes().first())
+        } finally {
+            db.close()
+        }
+    }
 }

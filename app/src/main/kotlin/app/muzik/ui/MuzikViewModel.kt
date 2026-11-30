@@ -16,14 +16,20 @@ import app.muzik.MuzikApp
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
 import app.muzik.data.DownloadState
+import app.muzik.data.ImportReview
 import app.muzik.data.Lyrics
 import app.muzik.data.MusicCollection
 import app.muzik.data.Playlist
+import app.muzik.data.PlaylistLink
 import app.muzik.data.SearchResults
 import app.muzik.data.Track
 import app.muzik.data.YouTube
 import app.muzik.data.decodeBackup
 import app.muzik.data.encode
+import app.muzik.data.matchImport
+import app.muzik.data.parsePlaylistLink
+import app.muzik.data.readPlaylistCsv
+import app.muzik.data.readSpotifyPlaylist
 import app.muzik.playback.toMediaItem
 import app.muzik.playback.toTrack
 import app.muzik.playback.PlaybackService
@@ -128,6 +134,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     @VisibleForTesting internal var artistPage: suspend (Artist) -> ArtistPage = YouTube::artist
     @VisibleForTesting internal var relatedTracks: suspend (Track) -> List<Track> = YouTube::radio
     @VisibleForTesting internal var findLyrics: suspend (Track) -> Lyrics? = app.lyrics::lyrics
+    @VisibleForTesting internal var importYouTube: suspend (String) -> ImportReview = YouTube::importPlaylist
 
     @VisibleForTesting internal fun showPlayer(state: PlayerState) {
         _player.value = state
@@ -349,6 +356,68 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     fun deletePlaylist(id: Long) = viewModelScope.launch { dao.deletePlaylist(id) }
     fun addToPlaylist(id: Long, tracks: List<Track>) = viewModelScope.launch { dao.addToPlaylist(id, tracks) }
     fun removeFromPlaylist(id: Long, track: Track) = viewModelScope.launch { dao.removeFromPlaylist(id, track.id) }
+
+    private val _playlistImport = MutableStateFlow<Loadable<ImportReview>>(Loadable.Idle)
+    internal val playlistImport = _playlistImport.asStateFlow()
+    private val _importSave = MutableStateFlow<Loadable<Long>>(Loadable.Idle)
+    internal val importSave = _importSave.asStateFlow()
+    private var importJob: Job? = null
+
+    internal fun resetPlaylistImport() {
+        if (_importSave.value == Loadable.Loading) return
+        importJob?.cancel()
+        _playlistImport.value = Loadable.Idle
+        _importSave.value = Loadable.Idle
+    }
+
+    internal fun loadPlaylistLink(link: String) {
+        when (val source = parsePlaylistLink(link)) {
+            null -> {
+                importJob?.cancel()
+                _playlistImport.value = Loadable.Failed("Use a YouTube or public Spotify playlist link.")
+            }
+            is PlaylistLink.YouTube -> loadImport("Could not load this YouTube playlist.") { importYouTube(source.id) }
+            is PlaylistLink.Spotify -> loadImport("Could not read this public Spotify playlist.") {
+                matchImport(readSpotifyPlaylist(app.http, source.id), YouTube::searchSongs)
+            }
+        }
+    }
+
+    internal fun loadPlaylistCsv(uri: Uri) = loadImport("Could not read this CSV file. Check that it has title and artist columns.") {
+        val source = withContext(Dispatchers.IO) {
+            require(uri.scheme == ContentResolver.SCHEME_CONTENT)
+            checkNotNull(app.contentResolver.openInputStream(uri)).readPlaylistCsv()
+        }
+        matchImport(source, YouTube::searchSongs)
+    }
+
+    private fun loadImport(error: String, block: suspend () -> ImportReview) {
+        importJob?.cancel()
+        _playlistImport.value = Loadable.Loading
+        importJob = viewModelScope.launch {
+            _playlistImport.value = try {
+                Loadable.Ready(block())
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (_: Exception) {
+                Loadable.Failed(error)
+            }
+        }
+    }
+
+    internal fun saveImportedPlaylist(name: String, tracks: List<Track>) {
+        if (_importSave.value == Loadable.Loading) return
+        _importSave.value = Loadable.Loading
+        viewModelScope.launch {
+            _importSave.value = try {
+                Loadable.Ready(dao.createImportedPlaylist(name.trim().take(100), tracks))
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (_: Exception) {
+                Loadable.Failed("Could not save the playlist.")
+            }
+        }
+    }
 
     fun download(tracks: List<Track>) = viewModelScope.launch { app.queueDownloads(tracks) }
     fun removeDownload(track: Track) = viewModelScope.launch { app.removeDownload(track.id) }

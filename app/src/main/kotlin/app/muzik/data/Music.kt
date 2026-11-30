@@ -128,6 +128,15 @@ interface MusicDao {
     @Insert
     suspend fun createPlaylist(playlist: Playlist): Long
 
+    @Transaction
+    suspend fun createImportedPlaylist(name: String, tracks: List<Track>): Long {
+        require(name.isNotBlank() && tracks.isNotEmpty() && tracks.all { VIDEO_ID.matches(it.id) })
+        val id = createPlaylist(Playlist(name = name))
+        insertMissingTracks(tracks)
+        insertPlaylistTracks(tracks.mapIndexed { position, track -> PlaylistTrack(id, track.id, position) })
+        return id
+    }
+
     @Query("UPDATE playlists SET name = :name WHERE id = :id")
     suspend fun renamePlaylist(id: Long, name: String)
 
@@ -242,7 +251,7 @@ interface MusicDao {
     suspend fun backupPlays(): List<BackupPlay>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun restoreTracks(tracks: List<Track>)
+    suspend fun insertMissingTracks(tracks: List<Track>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun restoreLikes(likes: List<Like>)
@@ -272,7 +281,7 @@ interface MusicDao {
 
     @Transaction
     suspend fun restoreLibrary(backup: LibraryBackup) {
-        restoreTracks(backup.tracks)
+        insertMissingTracks(backup.tracks)
         restoreLikes(backup.likes)
         restoreFollows(backup.follows)
         for (playlist in backup.playlists.missingFrom(backupPlaylistContents())) {

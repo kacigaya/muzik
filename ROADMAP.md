@@ -64,12 +64,12 @@ From Koda, ArchiveTune, and Metrolist. Muzik already uses kotlinx.serialization.
 
 ### Playlist import
 
-- [ ] Import a YouTube or YouTube Music playlist link as a local playlist.
-- [ ] Import a Spotify playlist link.
-- [ ] Import a CSV file with title and artist columns.
-- [ ] Match each track with a YouTube Music search, then let you review the matches and see which tracks failed.
+- [x] Import a YouTube or YouTube Music playlist link as a local playlist.
+- [x] Import a public Spotify playlist link.
+- [x] Import a CSV file with title and artist columns.
+- [x] Match Spotify and CSV tracks with a YouTube Music search, then review matches and failed tracks.
 
-From PixelMusic, ArchiveTune, and Metrolist. Spotify needs either API credentials or a parser for its public pages. Choose one. Matching by title and artist can pick the wrong version of a song, which is why the review step matters.
+From PixelMusic, ArchiveTune, and Metrolist. Spotify import reads public embed pages, which show up to 100 songs. Matching by title and artist can pick the wrong version of a song, which is why the review step matters.
 
 ### Tagged exports
 

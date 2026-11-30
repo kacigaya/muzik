@@ -21,10 +21,13 @@ import app.muzik.data.ArtistPage
 import app.muzik.data.CollectionKind
 import app.muzik.data.Download
 import app.muzik.data.DownloadState
+import app.muzik.data.ImportMatch
+import app.muzik.data.ImportReview
 import app.muzik.data.Lyrics
 import app.muzik.data.MusicCollection
 import app.muzik.data.Playlist
 import app.muzik.data.SearchResults
+import app.muzik.data.SongQuery
 import app.muzik.data.Track
 import app.muzik.playback.Sleep
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -189,6 +192,26 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("Backup").performClick()
         capture("library_backup", wholeScreen = true)
+    }
+
+    @Test
+    fun importPlaylist() {
+        model.importYouTube = {
+            ImportReview(
+                "Summer evenings",
+                listOf(
+                    ImportMatch(SongQuery("Morning Light", "The Harbor Lights"), tracks[0]),
+                    ImportMatch(SongQuery("After Dark", "Mira Vale"), null),
+                ),
+            )
+        }
+        show()
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Import playlist").performClick()
+        capture("import_playlist")
+        model.loadPlaylistLink("https://www.youtube.com/playlist?list=PLplaylist000001")
+        compose.waitUntil(5_000) { model.playlistImport.value is Loadable.Ready }
+        capture("import_review")
     }
 
     @Test

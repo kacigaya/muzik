@@ -95,13 +95,15 @@ The debug APK is in `app/build/outputs/apk/debug/`.
 - Likes, playlists, follows, and downloads stay on your phone. Downloads are private to Muzik. Uninstalling Muzik deletes them.
 - Android cloud backup is off for the app data. On Android 12 and later, a device-to-device transfer copies your likes, playlists, and follows, but not your downloads.
 - In Library, tap **Backup** to save liked songs, playlists, follows, and play history as a JSON file. Restore adds missing entries and keeps existing data. Two playlists with the same name and different songs stay separate. Backup files can be up to 4 MiB and exclude downloaded audio.
+- In Library, tap **Import playlist** to load a YouTube link, a public Spotify link, or a CSV file with `title` and `artist` columns. Review matches before you save. A CSV can contain up to 1,000 songs and must fit in 1 MiB. Spotify's public preview exposes up to 100 songs.
 - When you follow an album or playlist, Muzik checks it in the background every 12 hours.
 
 The app sends requests to these services only:
 
 | Service | Use | Data sent |
 |---|---|---|
-| YouTube | Search, artist, album, and playlist pages, Home suggestions, audio streams, downloads, cover images | Search text, the names of the artists you open, the IDs of the songs, albums, and playlists you open, play, download, or follow, and the ID of your last played song for suggestions. The User-Agents are generic and carry no personal data. |
+| YouTube | Search, artist, album, and playlist pages, Home suggestions, audio streams, downloads, cover images, playlist import | Search text, the names of the artists you open, the IDs of the songs, albums, and playlists you open, play, download, or follow, the ID of your last played song for suggestions, and song titles and artists from a Spotify or CSV import you start. The User-Agents are generic and carry no personal data. |
+| Spotify | Public playlist import | The playlist ID from the link you enter. |
 | [LRCLIB](https://lrclib.net) | Synced lyrics | The title, artist, album, and duration of the song, and the User-Agent `Muzik/<version> ( https://github.com/kacigaya/muzik )` |
 
 <h2 id="faq"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-faq.svg"><img src="assets/readme/light/h-faq.svg" alt="FAQ"></picture></h2>

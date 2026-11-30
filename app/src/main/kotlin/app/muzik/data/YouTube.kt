@@ -4,6 +4,8 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -48,12 +50,12 @@ object YouTube {
     fun init(client: OkHttpClient) = NewPipe.init(OkHttpDownloader(client))
 
     suspend fun search(query: String): SearchResults = coroutineScope {
-        val songs = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
+        val songs = async { searchSongs(query) }
         val albums = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS) }
         val playlists = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS) }
         val artists = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS) }
         SearchResults(
-            songs.await().filterIsInstance<StreamInfoItem>().mapNotNull { it.toTrack(null) },
+            songs.await(),
             albums.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.ALBUM) },
             playlists.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.PLAYLIST) },
             artists.await().filterIsInstance<ChannelInfoItem>().mapNotNull { it.toArtist() },
@@ -72,20 +74,46 @@ object YouTube {
     }
 
     suspend fun tracks(collection: MusicCollection): List<Track> = withContext(Dispatchers.IO) {
-        require(LIST_ID.matches(collection.id)) { "Invalid collection." }
-        val service = ServiceList.YouTube
-        val info = PlaylistInfo.getInfo(service, "https://www.youtube.com/playlist?list=${collection.id}")
         val album = if (collection.kind == CollectionKind.ALBUM) collection.title else null
+        val (items, _) = playlistItems(playlistInfo(collection.id))
+        items.mapNotNull { item ->
+            item.toTrack(album)?.let {
+                if (album != null && collection.thumbnail != null) it.copy(thumbnail = collection.thumbnail) else it
+            }
+        }.distinctBy { it.id }
+    }
+
+    internal suspend fun importPlaylist(id: String): ImportReview = withContext(Dispatchers.IO) {
+        val info = playlistInfo(id)
+        val (items, limited) = playlistItems(info)
+        require(items.isNotEmpty())
+        val matches = items.map { item ->
+            val track = item.toTrack(null)
+            ImportMatch(SongQuery(track?.title ?: item.name, track?.artist ?: item.uploaderName.orEmpty()), track)
+        }
+        val notice = if (limited) "Only the first $MAX_COLLECTION_TRACKS songs are shown." else null
+        ImportReview(info.name.ifBlank { "Imported playlist" }, matches, notice)
+    }
+
+    internal suspend fun searchSongs(query: String): List<Track> =
+        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS).filterIsInstance<StreamInfoItem>().mapNotNull { it.toTrack(null) }
+
+    private fun playlistInfo(id: String): PlaylistInfo {
+        require(LIST_ID.matches(id)) { "Invalid collection." }
+        return PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/playlist?list=$id")
+    }
+
+    private suspend fun playlistItems(info: PlaylistInfo): Pair<List<StreamInfoItem>, Boolean> {
+        val service = ServiceList.YouTube
         val items = info.relatedItems.toMutableList()
         var page: Page? = info.nextPage
         while (page != null && items.size < MAX_COLLECTION_TRACKS) {
+            currentCoroutineContext().ensureActive()
             val more = PlaylistInfo.getMoreItems(service, info.url, page)
             items += more.items
             page = more.nextPage
         }
-        items.take(MAX_COLLECTION_TRACKS).mapNotNull { item ->
-            item.toTrack(album)?.let { if (album != null && collection.thumbnail != null) it.copy(thumbnail = collection.thumbnail) else it }
-        }.distinctBy { it.id }
+        return items.take(MAX_COLLECTION_TRACKS) to (page != null || items.size > MAX_COLLECTION_TRACKS)
     }
 
     suspend fun radio(track: Track): List<Track> = withContext(Dispatchers.IO) {

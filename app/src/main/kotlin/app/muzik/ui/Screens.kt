@@ -86,6 +86,7 @@ import kotlinx.serialization.json.Json
 @Serializable data object LibraryKey : NavKey
 @Serializable data object LikedKey : NavKey
 @Serializable data object DownloadsKey : NavKey
+@Serializable data object ImportPlaylistKey : NavKey
 @Serializable data class CollectionKey(val collection: MusicCollection) : NavKey
 @Serializable data class PlaylistKey(val id: Long) : NavKey
 @Serializable data class ArtistKey(val artist: Artist) : NavKey
@@ -103,6 +104,10 @@ private val LIST_PADDING = PaddingValues(bottom = 16.dp)
 @Composable
 fun MuzikRoot(model: MuzikViewModel) {
     val backStack = rememberNavBackStack(HomeKey)
+    val currentScreen = backStack.lastOrNull()
+    LaunchedEffect(currentScreen) {
+        if (currentScreen != ImportPlaylistKey) model.resetPlaylistImport()
+    }
     val player by model.player.collectAsState()
     val playlists by model.playlists.collectAsState()
     var nowPlaying by rememberSaveable { mutableStateOf(false) }
@@ -173,6 +178,13 @@ fun MuzikRoot(model: MuzikViewModel) {
                     }
                     entry<PlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                         PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
+                    }
+                    entry<ImportPlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                        Screen("Import playlist", back) { modifier ->
+                            PlaylistImportContent(model, modifier) {
+                                if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
+                            }
+                        }
                     }
                 },
             )
@@ -468,6 +480,12 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit) {
                     Icon(painterResource(R.drawable.ic_add), null)
                     Text("New playlist", Modifier.padding(start = 8.dp))
                 }
+            }
+            full("import-playlist") {
+                OutlinedButton(
+                    onClick = { model.resetPlaylistImport(); open(ImportPlaylistKey) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                ) { Text("Import playlist") }
             }
             sectionTitle("Following")
             if (follows.isEmpty()) full("no-follows") { Message("Follow an album or playlist to download its new tracks on its own.") }
