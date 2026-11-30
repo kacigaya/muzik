@@ -67,6 +67,7 @@ abstract class ScreenshotCase {
             collectionTracks = { tracks.take(2) }
             findLyrics = { sampleLyrics }
             artistPage = { ArtistPage(tracks.take(2), listOf(album)) }
+            relatedTracks = { tracks.drop(2) }
         }
     }
 
@@ -78,6 +79,7 @@ abstract class ScreenshotCase {
     }
 
     protected fun search() {
+        compose.onNodeWithText("Search").performClick()
         model.search("harbor")
         compose.waitUntil(5_000) { model.search.value is Loadable.Ready }
     }
@@ -117,6 +119,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun searchIdle() {
         show()
+        compose.onNodeWithText("Search").performClick()
         capture("search_idle")
     }
 
@@ -143,6 +146,25 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.artist.value is Loadable.Ready }
         capture("artist")
+    }
+
+    @Test
+    fun home() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking {
+            dao.recordPlay(tracks[0], 1)
+            dao.recordPlay(tracks[1], 2)
+            dao.recordPlay(tracks[0], 3)
+        }
+        show()
+        compose.waitUntil(5_000) { model.mostPlayed.value.isNotEmpty() && model.suggestions.value is Loadable.Ready }
+        capture("home")
+    }
+
+    @Test
+    fun homeEmpty() {
+        show()
+        capture("home_empty")
     }
 
     @Test

@@ -103,6 +103,10 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val artist: StateFlow<Loadable<ArtistPage>> = _artist.asStateFlow()
     private var artistJob: Job? = null
 
+    private val _suggestions = MutableStateFlow<Loadable<List<Track>>>(Loadable.Idle)
+    val suggestions: StateFlow<Loadable<List<Track>>> = _suggestions.asStateFlow()
+    private var suggestionsFor: String? = null
+
     private val _lyrics = MutableStateFlow<Loadable<Lyrics?>>(Loadable.Idle)
     val lyrics: StateFlow<Loadable<Lyrics?>> = _lyrics.asStateFlow()
     private var lyricsFor: String? = null
@@ -110,6 +114,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     @VisibleForTesting internal var searchMusic: suspend (String) -> SearchResults = YouTube::search
     @VisibleForTesting internal var collectionTracks: suspend (MusicCollection) -> List<Track> = YouTube::tracks
     @VisibleForTesting internal var artistPage: suspend (Artist) -> ArtistPage = YouTube::artist
+    @VisibleForTesting internal var relatedTracks: suspend (Track) -> List<Track> = YouTube::radio
     @VisibleForTesting internal var findLyrics: suspend (Track) -> Lyrics? = app.lyrics::lyrics
 
     @VisibleForTesting internal fun showPlayer(state: PlayerState) {
@@ -123,6 +128,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap<String, DownloadState>())
     val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val follows = dao.follows().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val recentlyPlayed = dao.recentlyPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val mostPlayed = dao.mostPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val sleep: StateFlow<Sleep> = app.sleep.asStateFlow()
 
@@ -198,6 +205,18 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         artistJob = viewModelScope.launch {
             _artist.value = Loadable.Loading
             _artist.value = load { artistPage(artist) }
+        }
+    }
+
+    fun loadSuggestions(recent: List<Track>) {
+        val seed = recent.firstOrNull() ?: return
+        if (suggestionsFor == seed.id && _suggestions.value !is Loadable.Failed) return
+        suggestionsFor = seed.id
+        val played = recent.map { it.id }.toSet()
+        viewModelScope.launch {
+            _suggestions.value = Loadable.Loading
+            val result = load { relatedTracks(seed).filter { it.id !in played }.take(20) }
+            if (suggestionsFor == seed.id) _suggestions.value = result
         }
     }
 

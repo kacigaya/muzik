@@ -84,6 +84,13 @@ data class Download(@PrimaryKey val trackId: String, val state: DownloadState, v
 )
 data class QueueItem(@PrimaryKey val position: Int, val trackId: String)
 
+@Entity(
+    tableName = "plays",
+    foreignKeys = [ForeignKey(Track::class, ["id"], ["trackId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("trackId"), Index("playedAt")],
+)
+data class Play(@PrimaryKey(autoGenerate = true) val id: Long = 0, val trackId: String, val playedAt: Long)
+
 @Dao
 interface MusicDao {
     @Upsert
@@ -190,6 +197,27 @@ interface MusicDao {
     @Insert
     suspend fun insertQueue(rows: List<QueueItem>)
 
+    @Insert
+    suspend fun insertPlay(play: Play)
+
+    @Transaction
+    suspend fun recordPlay(track: Track, playedAt: Long = System.currentTimeMillis()) {
+        upsertTracks(listOf(track))
+        insertPlay(Play(trackId = track.id, playedAt = playedAt))
+    }
+
+    @Query(
+        "SELECT tracks.* FROM tracks JOIN (SELECT trackId, MAX(playedAt) AS lastPlayed FROM plays GROUP BY trackId) AS p " +
+            "ON p.trackId = tracks.id ORDER BY p.lastPlayed DESC LIMIT 20",
+    )
+    fun recentlyPlayed(): Flow<List<Track>>
+
+    @Query(
+        "SELECT tracks.* FROM tracks JOIN (SELECT trackId, COUNT(*) AS n, MAX(playedAt) AS lastPlayed FROM plays GROUP BY trackId) AS p " +
+            "ON p.trackId = tracks.id WHERE p.n > 1 ORDER BY p.n DESC, p.lastPlayed DESC LIMIT 10",
+    )
+    fun mostPlayed(): Flow<List<Track>>
+
     @Transaction
     suspend fun saveQueue(tracks: List<Track>) {
         upsertTracks(tracks.distinctBy { it.id })
@@ -199,9 +227,9 @@ interface MusicDao {
 }
 
 @Database(
-    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class MuzikDatabase : RoomDatabase() {
     abstract fun music(): MusicDao

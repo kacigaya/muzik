@@ -88,6 +88,12 @@ object YouTube {
         }.distinctBy { it.id }
     }
 
+    suspend fun radio(track: Track): List<Track> = withContext(Dispatchers.IO) {
+        require(VIDEO_ID.matches(track.id)) { "Invalid video ID." }
+        val info = PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=${track.id}&list=RDAMVM${track.id}")
+        info.relatedItems.mapNotNull { it.toTrack(null) }.filter { it.id != track.id }.distinctBy { it.id }
+    }
+
     fun audio(id: String, m4aOnly: Boolean): AudioSource {
         require(VIDEO_ID.matches(id)) { "Invalid video ID." }
         val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$id")

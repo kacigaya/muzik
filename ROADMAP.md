@@ -39,11 +39,11 @@ From Koda. NewPipeExtractor has a YouTube Music artist search filter. It returns
 
 ### Home from history
 
-- [ ] Record each play on the phone.
-- [ ] Show recently played and most played tracks on Home.
-- [ ] Suggest tracks based on recent plays.
+- [x] Record each play on the phone.
+- [x] Show recently played and most played tracks on Home.
+- [x] Suggest tracks based on recent plays.
 
-From Koda. Suggestions need a source of related tracks, such as the related items YouTube returns for a recent play. The history table can later feed listening stats.
+From Koda. Suggestions come from the YouTube Music mix (`RDAMVM<videoId>`) of the most recent play. The history table can later feed listening stats.
 
 ### Lyrics upgrades
 

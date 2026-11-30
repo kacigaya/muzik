@@ -112,6 +112,7 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = MutableStateFlow<List<Track>?>(null)
     private val saved by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
+    private var recorded: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -129,6 +130,17 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                recorded = null
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                val item = player.currentMediaItem ?: return
+                if (!isPlaying || recorded == item.mediaId || !VIDEO_ID.matches(item.mediaId)) return
+                recorded = item.mediaId
+                scope.launch { app.dao.recordPlay(item.toTrack()) }
+            }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && app.sleep.value == Sleep.EndOfTrack) {

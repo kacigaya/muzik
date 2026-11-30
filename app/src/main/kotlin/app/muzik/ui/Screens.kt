@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -80,6 +81,7 @@ import app.muzik.data.Track
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+@Serializable data object HomeKey : NavKey
 @Serializable data object SearchKey : NavKey
 @Serializable data object LibraryKey : NavKey
 @Serializable data object LikedKey : NavKey
@@ -88,7 +90,7 @@ import kotlinx.serialization.json.Json
 @Serializable data class PlaylistKey(val id: Long) : NavKey
 @Serializable data class ArtistKey(val artist: Artist) : NavKey
 
-private val TOP_LEVEL = listOf(SearchKey, LibraryKey)
+private val TOP_LEVEL = listOf(HomeKey, SearchKey, LibraryKey)
 private val TrackListSaver = Saver<List<Track>?, String>(
     save = { tracks -> tracks?.let { Json.encodeToString(it) } },
     restore = { Json.decodeFromString<List<Track>>(it) },
@@ -100,7 +102,7 @@ private val LIST_PADDING = PaddingValues(bottom = 16.dp)
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun MuzikRoot(model: MuzikViewModel) {
-    val backStack = rememberNavBackStack(SearchKey)
+    val backStack = rememberNavBackStack(HomeKey)
     val player by model.player.collectAsState()
     val playlists by model.playlists.collectAsState()
     var nowPlaying by rememberSaveable { mutableStateOf(false) }
@@ -129,7 +131,11 @@ fun MuzikRoot(model: MuzikViewModel) {
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            for ((key, label, icon) in listOf(Triple(SearchKey, "Search", R.drawable.ic_search), Triple(LibraryKey, "Library", R.drawable.ic_library_music))) {
+            for ((key, label, icon) in listOf(
+                    Triple(HomeKey, "Home", R.drawable.ic_home),
+                    Triple(SearchKey, "Search", R.drawable.ic_search),
+                    Triple(LibraryKey, "Library", R.drawable.ic_library_music),
+                )) {
                 item(
                     selected = backStack.firstOrNull() == key,
                     onClick = { backStack.clear(); backStack.add(key) },
@@ -146,6 +152,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                 sceneStrategies = listOf(strategy),
                 modifier = Modifier.weight(1f),
                 entryProvider = entryProvider {
+                    entry<HomeKey>(metadata = placeholder) { HomeScreen(model, actions) }
                     entry<SearchKey>(metadata = placeholder) {
                         SearchScreen(model, actions, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
                     }
@@ -250,7 +257,7 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (Mu
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
-    Screen("Muzik", null) { modifier ->
+    Screen("Search", null) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
             full("field") {
                 SearchBar(
@@ -304,6 +311,54 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (Mu
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeScreen(model: MuzikViewModel, actions: TrackActions) {
+    val recent by model.recentlyPlayed.collectAsState()
+    val most by model.mostPlayed.collectAsState()
+    val suggestions by model.suggestions.collectAsState()
+    val liked by model.likedIds.collectAsState()
+    val downloads by model.downloads.collectAsState()
+    val player by model.player.collectAsState()
+    LaunchedEffect(recent.firstOrNull()?.id) { model.loadSuggestions(recent) }
+    Screen("Muzik", null) { modifier ->
+        LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
+            if (recent.isEmpty()) {
+                full("empty") { Message("Songs you play appear here. Search for music to start.") }
+                return@LazyVerticalGrid
+            }
+            sectionTitle("Recently played")
+            full("row-recent") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    itemsIndexed(recent, key = { _, track -> track.id }) { index, track -> TrackCard(track) { model.play(recent, index) } }
+                }
+            }
+            sectionTitle("Suggested for you")
+            when (val state = suggestions) {
+                Loadable.Idle, Loadable.Loading -> full("suggestions-loading") { Loading() }
+                is Loadable.Failed -> full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }
+                is Loadable.Ready ->
+                    if (state.value.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
+                    else tracks(model, state.value, liked, downloads, player.current?.id, actions, "suggested")
+            }
+            if (most.isNotEmpty()) {
+                sectionTitle("Most played")
+                tracks(model, most, liked, downloads, player.current?.id, actions, "most")
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackCard(track: Track, onClick: () -> Unit) {
+    Column(
+        Modifier.width(144.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "Play", onClick = onClick).padding(bottom = 8.dp),
+    ) {
+        Artwork(track.thumbnail, 144.dp)
+        Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
