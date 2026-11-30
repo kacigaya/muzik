@@ -105,6 +105,7 @@ import kotlinx.serialization.json.Json
 @Serializable data object HomeKey : NavKey
 @Serializable data object SearchKey : NavKey
 @Serializable data object LibraryKey : NavKey
+@Serializable data object ScrobbleKey : NavKey
 @Serializable data object LikedKey : NavKey
 @Serializable data object DownloadsKey : NavKey
 @Serializable data object ImportPlaylistKey : NavKey
@@ -212,6 +213,9 @@ fun MuzikRoot(model: MuzikViewModel) {
                         SearchScreen(model, actions, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
                     }
                     entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail) }
+                    entry<ScrobbleKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                        Screen("Scrobbling", back) { modifier -> ScrobbleSettings(model, modifier) }
+                    }
                     entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                         val likes by model.likes.collectAsState()
                         TrackListScreen(model, "Liked songs", likes, actions, back, empty = "Songs you like appear here.")
@@ -497,7 +501,10 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit) {
     val playlists by model.playlists.collectAsState()
     val follows by model.follows.collectAsState()
     var creating by rememberSaveable { mutableStateOf(false) }
-    Screen("Library", null, actions = { LibraryBackupAction(model) }) { modifier ->
+    Screen("Library", null, actions = {
+        TextButton(onClick = { open(ScrobbleKey) }) { Text("Scrobbling") }
+        LibraryBackupAction(model)
+    }) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
             full("collections") {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -105,6 +105,24 @@ fun nextRepeatMode(mode: Int): Int = when (mode) {
 
 class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as MuzikApp
+    internal val scrobbleStatus = app.scrobbles.status
+    private val _scrobbleChange = MutableStateFlow<Loadable<Unit>>(Loadable.Idle)
+    internal val scrobbleChange = _scrobbleChange.asStateFlow()
+
+    internal fun configureScrobbling(token: String?) {
+        if (_scrobbleChange.value == Loadable.Loading) return
+        _scrobbleChange.value = Loadable.Loading
+        viewModelScope.launch {
+            _scrobbleChange.value = try {
+                Loadable.Ready(app.scrobbles.configure(token))
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (_: Exception) {
+                Loadable.Failed("Could not save your ListenBrainz settings.")
+            }
+        }
+    }
+
     private val dao = app.dao
     private var controller: MediaController? = null
 

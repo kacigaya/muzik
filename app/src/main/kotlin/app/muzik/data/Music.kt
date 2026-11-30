@@ -94,6 +94,18 @@ data class Play(@PrimaryKey(autoGenerate = true) val id: Long = 0, val trackId: 
 
 @Dao
 interface MusicDao {
+    @Insert
+    suspend fun queueListen(listen: PendingListen)
+
+    @Query("SELECT * FROM pending_listens WHERE account = :account ORDER BY id LIMIT 25")
+    suspend fun queuedListens(account: String): List<PendingListen>
+
+    @Query("DELETE FROM pending_listens WHERE id IN (:ids)")
+    suspend fun deleteListens(ids: List<Long>)
+
+    @Query("DELETE FROM pending_listens WHERE account != :account")
+    suspend fun deleteListensExcept(account: String)
+
     @Upsert
     suspend fun upsertTracks(tracks: List<Track>)
 
@@ -303,9 +315,9 @@ interface MusicDao {
 }
 
 @Database(
-    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class, PendingListen::class],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class MuzikDatabase : RoomDatabase() {
     abstract fun music(): MusicDao

@@ -29,6 +29,7 @@
 - Set a sleep timer that pauses after 15 to 60 minutes or at the end of the song.
 - Add the Muzik widget to your home screen or the Muzik tile to Quick Settings. Both can play and pause your queue.
 - Browse liked songs, playlists, and downloads in Android Auto. Use the car controls to play and pause.
+- Send plays to ListenBrainz from Library → Scrobbling. Muzik holds listens while you are offline and sends them when you reconnect.
 - Like songs and build playlists. They stay on your phone.
 - Download songs, albums, and playlists for offline play.
 - Export a downloaded song as an M4A with title and artist. Muzik adds the album and cover art when available. On Android 10 and later, the copy goes to `Music/Muzik`. On Android 8 and 9, the file picker lets you choose where to save it.
@@ -94,6 +95,7 @@ The debug APK is in `app/build/outputs/apk/debug/`.
 - In Library, tap **Backup** to save liked songs, playlists, follows, and play history as a JSON file. Restore adds missing entries and keeps existing data. Two playlists with the same name and different songs stay separate. Backup files can be up to 4 MiB and exclude downloaded audio.
 - In Library, tap **Import playlist** to load a YouTube link, a public Spotify link, or a CSV file with `title` and `artist` columns. Review matches before you save. A CSV can contain up to 1,000 songs and must fit in 1 MiB. Spotify's public preview exposes up to 100 songs.
 - When you follow an album or playlist, Muzik checks it in the background every 12 hours.
+- ListenBrainz starts off. If you turn it on, Muzik stores your token on your phone and keeps it out of backups. Turning scrobbling off clears queued listens.
 
 The app sends requests to these services only:
 
@@ -102,6 +104,7 @@ The app sends requests to these services only:
 | YouTube | Search, artist, album, and playlist pages, Home suggestions, audio streams, downloads, cover images, playlist import | Search text, the names of the artists you open, the IDs of the songs, albums, and playlists you open, play, download, or follow, the ID of your last played song for suggestions, and song titles and artists from a Spotify or CSV import you start. The User-Agents are generic and carry no personal data. |
 | Spotify | Public playlist import | The playlist ID from the link you enter. |
 | [LRCLIB](https://lrclib.net) | Synced lyrics | The title, artist, album, and duration of the song, and the User-Agent `Muzik/<version> ( https://github.com/kacigaya/muzik )` |
+| [ListenBrainz](https://listenbrainz.org) | Scrobbling when you turn it on | Your ListenBrainz token, song title, artist, album when available, and listen time. |
 
 <h2 id="faq"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-faq.svg"><img src="assets/readme/light/h-faq.svg" alt="FAQ"></picture></h2>
 

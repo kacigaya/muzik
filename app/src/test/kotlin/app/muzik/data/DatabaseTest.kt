@@ -40,6 +40,24 @@ class DatabaseTest {
     }
 
     @Test
+    fun migratesFromVersionThreeAndKeepsPlayHistory() {
+        migrations.createDatabase("migration3.db", 3).use { db ->
+            db.execSQL("INSERT INTO tracks (id, title, artist, durationSeconds) VALUES ('aaaaaaaaaa1', 'A', 'Artist', 120)")
+            db.execSQL("INSERT INTO plays (trackId, playedAt) VALUES ('aaaaaaaaaa1', 42)")
+        }
+        migrations.runMigrationsAndValidate("migration3.db", 4, true).use { db ->
+            db.query("SELECT playedAt FROM plays").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(42L, cursor.getLong(0))
+            }
+            db.query("SELECT COUNT(*) FROM pending_listens").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun migratesFromVersionTwoAndKeepsTheQueue() {
         migrations.createDatabase("migration2.db", 2).use { db ->
             db.execSQL("INSERT INTO tracks (id, title, artist, album, thumbnail, durationSeconds) VALUES ('aaaaaaaaaa1', 'A', 'Artist', NULL, NULL, 100)")

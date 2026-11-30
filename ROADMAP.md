@@ -102,10 +102,10 @@ From PixelMusic and Metrolist. This needs `media3-cast` and Google Play services
 
 ### Scrobbling
 
-- [ ] Send plays to Last.fm or ListenBrainz. Off by default.
-- [ ] Hold scrobbles while offline and send them later.
+- [x] Send plays to ListenBrainz. Off by default.
+- [x] Hold scrobbles while offline and send them later.
 
-From PixelMusic, Koda, ArchiveTune, and Metrolist. You add your own Last.fm API key or ListenBrainz token. Keep these keys out of backups.
+From PixelMusic, Koda, ArchiveTune, and Metrolist. Open Library → Scrobbling and enter your ListenBrainz token. Muzik keeps the token out of backups.
 
 ## Design
 

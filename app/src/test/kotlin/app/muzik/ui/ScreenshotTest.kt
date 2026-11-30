@@ -188,6 +188,14 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun scrobblingSettings() {
+        show()
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Scrobbling").performClick()
+        capture("scrobbling")
+    }
+
+    @Test
     fun libraryBackup() {
         show()
         compose.onNodeWithText("Library").performClick()
