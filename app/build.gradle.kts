@@ -115,6 +115,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.newpipe.extractor)
+    implementation(libs.jaudiotagger)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

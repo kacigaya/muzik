@@ -9,7 +9,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okio.buffer
 import okio.source
 import java.io.InputStream
@@ -60,7 +59,7 @@ internal fun decodeBackup(text: String): DecodedBackup {
     val tracks = root.readRows<Track>("tracks")
         .filter { VIDEO_ID.matches(it.id) && it.title.isNotBlank() && it.durationSeconds in 0..Long.MAX_VALUE / 1000 }
         .distinctBy { it.id }
-        .map { it.copy(thumbnail = backupArtwork(it.thumbnail)) }
+        .map { it.copy(thumbnail = trustedArtworkUrl(it.thumbnail)) }
     val ids = tracks.mapTo(HashSet()) { it.id }
     val likes = root.readRows<Like>("likes").filter { it.trackId in ids && it.likedAt >= 0 }.distinctBy { it.trackId }
     val playlistRows = root.readRows<BackupPlaylist>("playlists").filter { it.name.isNotBlank() }
@@ -70,7 +69,7 @@ internal fun decodeBackup(text: String): DecodedBackup {
     val follows = root.readRows<MusicCollection>("follows")
         .filter { LIST_ID.matches(it.id) && it.title.isNotBlank() }
         .distinctBy { it.id }
-        .map { it.copy(thumbnail = backupArtwork(it.thumbnail)) }
+        .map { it.copy(thumbnail = trustedArtworkUrl(it.thumbnail)) }
     val plays = root.readRows<BackupPlay>("plays").filter { it.trackId in ids && it.playedAt >= 0 }
     val library = LibraryBackup(BACKUP_VERSION, tracks, likes, playlists, follows, plays)
     val totalRows = listOf("tracks", "likes", "playlists", "follows", "plays").sumOf { (root.getValue(it) as JsonArray).size }
@@ -103,14 +102,6 @@ private inline fun <reified T> JsonObject.readRows(key: String): List<T> {
         } catch (_: SerializationException) {
             null
         }
-    }
-}
-
-private fun backupArtwork(value: String?): String? {
-    val url = value?.toHttpUrlOrNull() ?: return null
-    if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
-    return url.toString().takeIf {
-        url.host.endsWith(".ytimg.com") || url.host == "yt3.ggpht.com" || url.host == "lh3.googleusercontent.com"
     }
 }
 

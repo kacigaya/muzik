@@ -1,6 +1,7 @@
 package app.muzik.ui
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +36,9 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
@@ -112,6 +116,34 @@ fun MuzikRoot(model: MuzikViewModel) {
     val playlists by model.playlists.collectAsState()
     var nowPlaying by rememberSaveable { mutableStateOf(false) }
     var addToPlaylist by rememberSaveable(stateSaver = TrackListSaver) { mutableStateOf<List<Track>?>(null) }
+    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mp4"), model::finishExport)
+    val exportName by model.exportDocument.collectAsState()
+    LaunchedEffect(exportName) {
+        exportName?.let { name ->
+            model.exportPickerOpened()
+            try {
+                exportFile.launch(name)
+            } catch (_: ActivityNotFoundException) {
+                model.finishExport(null)
+            }
+        }
+    }
+    val exportStatus by model.exportStatus.collectAsState()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(exportStatus) {
+        when (val status = exportStatus) {
+            Loadable.Idle -> Unit
+            Loadable.Loading -> snackbar.showSnackbar("Exporting song…", duration = SnackbarDuration.Indefinite)
+            is Loadable.Ready -> {
+                snackbar.showSnackbar(status.value)
+                model.clearExportStatus()
+            }
+            is Loadable.Failed -> {
+                snackbar.showSnackbar(status.message)
+                model.clearExportStatus()
+            }
+        }
+    }
     val actions = remember(model) {
         TrackActions(
             onPlayNext = model::playNext,
@@ -120,6 +152,7 @@ fun MuzikRoot(model: MuzikViewModel) {
             onAddToPlaylist = { addToPlaylist = listOf(it) },
             onDownload = { model.download(listOf(it)) },
             onRemoveDownload = { model.removeDownload(it) },
+            onExport = { model.exportSong(it.id) },
         )
     }
     val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
@@ -189,6 +222,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                 },
             )
             player.current?.let { MiniPlayer(player, model) { nowPlaying = true } }
+            SnackbarHost(snackbar)
         }
     }
 

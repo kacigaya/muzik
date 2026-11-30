@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ComponentName
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.Build
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,13 +22,17 @@ import app.muzik.data.Lyrics
 import app.muzik.data.MusicCollection
 import app.muzik.data.Playlist
 import app.muzik.data.PlaylistLink
+import app.muzik.data.PreparedExport
 import app.muzik.data.SearchResults
 import app.muzik.data.Track
 import app.muzik.data.YouTube
 import app.muzik.data.decodeBackup
 import app.muzik.data.encode
+import app.muzik.data.exportFilename
 import app.muzik.data.matchImport
 import app.muzik.data.parsePlaylistLink
+import app.muzik.data.prepareExport
+import app.muzik.data.publishExport
 import app.muzik.data.readPlaylistCsv
 import app.muzik.data.readSpotifyPlaylist
 import app.muzik.playback.toMediaItem
@@ -220,6 +225,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         controller?.release()
+        pendingExport?.file?.delete()
     }
 
     private fun sync() {
@@ -421,6 +427,58 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun download(tracks: List<Track>) = viewModelScope.launch { app.queueDownloads(tracks) }
     fun removeDownload(track: Track) = viewModelScope.launch { app.removeDownload(track.id) }
+
+    private val _exportStatus = MutableStateFlow<Loadable<String>>(Loadable.Idle)
+    internal val exportStatus = _exportStatus.asStateFlow()
+    private val _exportDocument = MutableStateFlow<String?>(null)
+    internal val exportDocument = _exportDocument.asStateFlow()
+    private var pendingExport: PreparedExport? = null
+
+    internal fun exportSong(id: String) {
+        if (_exportStatus.value == Loadable.Loading) return
+        runExport {
+            val prepared = app.prepareExport(id)
+            if (Build.VERSION.SDK_INT >= 29) {
+                Loadable.Ready(app.publishExport(prepared, null))
+            } else {
+                pendingExport = prepared
+                _exportDocument.value = exportFilename(prepared.track)
+                Loadable.Loading
+            }
+        }
+    }
+
+    internal fun exportPickerOpened() {
+        _exportDocument.value = null
+    }
+
+    internal fun finishExport(uri: Uri?) {
+        val prepared = pendingExport ?: return
+        pendingExport = null
+        if (uri == null) {
+            prepared.file.delete()
+            _exportStatus.value = Loadable.Idle
+        } else {
+            runExport { Loadable.Ready(app.publishExport(prepared, uri)) }
+        }
+    }
+
+    private fun runExport(action: suspend () -> Loadable<String>) {
+        _exportStatus.value = Loadable.Loading
+        viewModelScope.launch {
+            _exportStatus.value = try {
+                action()
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (_: Exception) {
+                Loadable.Failed("Could not export this song.")
+            }
+        }
+    }
+
+    internal fun clearExportStatus() {
+        if (_exportStatus.value != Loadable.Loading) _exportStatus.value = Loadable.Idle
+    }
 
     fun toggleFollow(collection: MusicCollection) = viewModelScope.launch {
         if (follows.value.any { it.id == collection.id }) dao.unfollow(collection.id) else app.follow(collection)

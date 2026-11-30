@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -212,6 +213,23 @@ class ScreenshotTest : ScreenshotCase() {
         model.loadPlaylistLink("https://www.youtube.com/playlist?list=PLplaylist000001")
         compose.waitUntil(5_000) { model.playlistImport.value is Loadable.Ready }
         capture("import_review")
+    }
+
+    @Test
+    fun downloadedSongMenu() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking {
+            dao.upsertTracks(tracks.take(1))
+            dao.setDownload(Download(tracks[0].id, DownloadState.DONE, 0))
+        }
+        show()
+        compose.onNodeWithText("Library").performClick()
+        compose.waitUntil(5_000) {
+            model.downloadedTracks.value.isNotEmpty() && model.downloads.value[tracks[0].id] == DownloadState.DONE
+        }
+        compose.onNodeWithText("Downloads").performClick()
+        compose.onNodeWithContentDescription("More for Morning Light").performClick()
+        capture("download_menu", wholeScreen = true)
     }
 
     @Test

@@ -29,6 +29,7 @@
 - Set a sleep timer that pauses after 15 to 60 minutes or at the end of the song.
 - Like songs and build playlists. They stay on your phone.
 - Download songs, albums, and playlists for offline play.
+- Export a downloaded song as an M4A with title and artist. Muzik adds the album and cover art when available. On Android 10 and later, the copy goes to `Music/Muzik`. On Android 8 and 9, the file picker lets you choose where to save it.
 - Follow an album or playlist. Muzik checks it every 12 hours and downloads new tracks.
 - Synced lyrics from [LRCLIB](https://lrclib.net). Tap a line to jump to it. Move the lines earlier or later when they are out of sync; Muzik remembers this for each song. A download saves the lyrics next to the audio.
 - On Android 10 and later, lyrics in other scripts get a romanized line. Japanese kanji come out as Mandarin pinyin.
@@ -92,7 +93,7 @@ The debug APK is in `app/build/outputs/apk/debug/`.
 
 - No account, no analytics, no ads.
 - Muzik has no server. Your phone talks to YouTube directly, so YouTube sees your own IP address, as it does in its own app.
-- Likes, playlists, follows, and downloads stay on your phone. Downloads are private to Muzik. Uninstalling Muzik deletes them.
+- Likes, playlists, follows, and downloads stay on your phone. Uninstalling Muzik deletes its private downloads. Exported copies stay in shared storage.
 - Android cloud backup is off for the app data. On Android 12 and later, a device-to-device transfer copies your likes, playlists, and follows, but not your downloads.
 - In Library, tap **Backup** to save liked songs, playlists, follows, and play history as a JSON file. Restore adds missing entries and keeps existing data. Two playlists with the same name and different songs stay separate. Backup files can be up to 4 MiB and exclude downloaded audio.
 - In Library, tap **Import playlist** to load a YouTube link, a public Spotify link, or a CSV file with `title` and `artist` columns. Review matches before you save. A CSV can contain up to 1,000 songs and must fit in 1 MiB. Spotify's public preview exposes up to 100 songs.
@@ -111,7 +112,7 @@ The app sends requests to these services only:
 - **Is Muzik really free?** Yes. Open source under GNU GPL v3.0, with no ads, no analytics, and no account.
 - **Do I need a Google account?** No. Muzik does not sign in to YouTube.
 - **Why does playback fail with "Sign in to confirm you're not a bot"?** YouTube blocks some networks. Try another network, such as mobile data.
-- **Can other music apps play my downloads?** No. Downloads are private to Muzik and have no tags. The [roadmap](ROADMAP.md) plans tagged exports.
+- **Can other music apps play my downloads?** Use **Export song** in the downloaded song's menu to save a tagged copy that other music apps can play. Muzik keeps the original in its private storage.
 - **How do I verify a download?** Compare it with `SHA256SUMS.txt` of the release, or run `apksigner verify --print-certs` and check the certificate SHA-256 in [Install](#install).
 
 <h2 id="credits"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-credits.svg"><img src="assets/readme/light/h-credits.svg" alt="Credits"></picture></h2>
@@ -119,5 +120,7 @@ The app sends requests to these services only:
 YouTube search, pages, and streams: [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor). Lyrics: [LRCLIB](https://lrclib.net). Playback: [AndroidX Media3](https://github.com/androidx/media). The icons are Material Symbols, under the Apache License 2.0. The README images use the [Google Sans Flex](https://github.com/google/fonts/tree/main/ofl/googlesansflex) typeface, under the SIL Open Font License 1.1.
 
 Muzik is licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)), because it includes NewPipeExtractor. Muzik is not affiliated with YouTube or Google.
+
+M4A tagging uses JAudioTagger 3.0.1. The APK includes its license. [Source code](https://repo.maven.apache.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar) · [LGPL 2.1 license](app/src/main/assets/licenses/jaudiotagger-LGPL-2.1.txt)
 
 Version history is in [CHANGELOG.md](CHANGELOG.md). Planned features are in [ROADMAP.md](ROADMAP.md).

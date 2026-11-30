@@ -14,6 +14,7 @@ room = "2.8.5"
 work = "2.12.0"
 okhttp = "5.5.1"
 coil = "3.6.3"
+jaudiotagger = "3.0.1"
 newpipeExtractor = "v0.27.1"
 desugar = "2.1.5"
 junit = "4.13.2"
@@ -34,6 +35,7 @@ androidx-compose-material3-adaptive-navigation3 = { module = "androidx.compose.m
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+jaudiotagger = { module = "net.jthink:jaudiotagger", version.ref = "jaudiotagger" }
 
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutines" }

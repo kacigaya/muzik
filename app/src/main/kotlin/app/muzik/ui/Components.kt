@@ -87,6 +87,7 @@ class TrackActions(
     val onAddToPlaylist: (Track) -> Unit,
     val onDownload: (Track) -> Unit,
     val onRemoveDownload: (Track) -> Unit,
+    val onExport: (Track) -> Unit,
 )
 
 @Composable
@@ -133,6 +134,7 @@ fun TrackRow(
                         add("Add to playlist" to { actions.onAddToPlaylist(track) })
                         if (download == null || download == DownloadState.FAILED) add("Download" to { actions.onDownload(track) })
                         else add("Remove download" to { actions.onRemoveDownload(track) })
+                        if (download == DownloadState.DONE) add("Export song" to { actions.onExport(track) })
                         if (onRemove != null) add(removeLabel to onRemove)
                     }
                     for ((label, action) in entries) {

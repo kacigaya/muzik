@@ -7,6 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.Image
@@ -145,6 +146,14 @@ fun bestAudio(streams: List<AudioStream>, m4aOnly: Boolean): AudioStream? = stre
 
 private fun bestImage(images: List<Image>): String? =
     images.maxByOrNull { it.width * it.height }?.url?.takeIf { it.startsWith("https://") }
+
+internal fun trustedArtworkUrl(value: String?): String? {
+    val url = value?.toHttpUrlOrNull() ?: return null
+    if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+    return url.toString().takeIf {
+        url.host.endsWith(".ytimg.com") || url.host == "yt3.ggpht.com" || url.host == "lh3.googleusercontent.com"
+    }
+}
 
 private fun queryParam(url: String, name: String): String? = url.toUri().getQueryParameter(name)
 

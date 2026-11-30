@@ -73,10 +73,10 @@ From PixelMusic, ArchiveTune, and Metrolist. Spotify import reads public embed p
 
 ### Tagged exports
 
-- [ ] Copy downloaded songs to shared storage with title, artist, album, and cover art tags, so other music apps can play them.
-- [ ] Keep private downloads as the default.
+- [x] Copy downloaded songs to shared storage with title and artist tags, plus album and cover art when available, so other music apps can play them.
+- [x] Keep private downloads as the default.
 
-From Koda. This removes a known limit from the README. Android 10 and later can write through MediaStore with no storage permission. Android 8 and 9 need `WRITE_EXTERNAL_STORAGE`. Muzik has no tag writer for m4a files yet.
+From Koda. Muzik tags a copy with JAudioTagger. Android 10 and later save it through MediaStore. Android 8 and 9 use the file picker. Both paths work without a storage permission.
 
 ## Phase 4: Devices and integrations
 
