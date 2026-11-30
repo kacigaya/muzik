@@ -68,6 +68,17 @@ fun MediaItem.toTrack(): Track = Track(
     durationSeconds = (mediaMetadata.durationMs ?: 0) / 1000,
 )
 
+internal class PlayHistory {
+    private var recorded: String? = null
+
+    fun played(track: Track?, playing: Boolean, transitioned: Boolean): Track? {
+        if (transitioned) recorded = null
+        if (!playing || track == null || track.id == recorded || !VIDEO_ID.matches(track.id)) return null
+        recorded = track.id
+        return track
+    }
+}
+
 sealed interface Sleep {
     data object Off : Sleep
     data class At(val elapsedMs: Long) : Sleep
@@ -113,7 +124,7 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = MutableStateFlow<List<Track>?>(null)
     private val saved by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
-    private var recorded: String? = null
+    private val history = PlayHistory()
 
     override fun onCreate() {
         super.onCreate()
@@ -132,17 +143,6 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
 
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                recorded = null
-            }
-
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                val item = player.currentMediaItem ?: return
-                if (!isPlaying || recorded == item.mediaId || !VIDEO_ID.matches(item.mediaId)) return
-                recorded = item.mediaId
-                scope.launch { app.dao.recordPlay(item.toTrack()) }
-            }
-
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && app.sleep.value == Sleep.EndOfTrack) {
                     app.sleep.value = Sleep.Off
@@ -151,6 +151,14 @@ class PlaybackService : MediaSessionService() {
 
             override fun onEvents(player: Player, events: Player.Events) {
                 app.controls.update(player)
+                if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                    val track = history.played(
+                        player.currentMediaItem?.toTrack(),
+                        player.isPlaying,
+                        events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION),
+                    )
+                    if (track != null) scope.launch { app.dao.recordPlay(track) }
+                }
                 if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
                     queue.value = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
                 }
