@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -30,7 +31,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -50,9 +55,9 @@ fun formatTime(millis: Long): String {
 }
 
 @Composable
-fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier) {
+fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape = artworkShape(size)) {
     Box(
-        modifier.size(size).clip(if (size >= 200.dp) MaterialTheme.shapes.extraLarge else if (size >= 96.dp) MaterialTheme.shapes.medium else MaterialTheme.shapes.small)
+        modifier.size(size).clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
@@ -63,6 +68,14 @@ fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier) {
         }
     }
 }
+
+fun artworkShape(size: Dp): Shape = RoundedCornerShape(
+    when {
+        size >= 200.dp -> 32.dp
+        size >= 96.dp -> 20.dp
+        else -> 12.dp
+    },
+)
 
 @Composable
 fun Centered(content: @Composable () -> Unit) {
@@ -77,8 +90,9 @@ fun Message(text: String, action: String? = null, onAction: () -> Unit = {}) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun Loading() = Centered { CircularProgressIndicator() }
+fun Loading() = Centered { LoadingIndicator() }
 
 class TrackActions(
     val onPlayNext: (Track) -> Unit,
@@ -118,11 +132,11 @@ fun TrackRow(
                 track.title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                style = if (playing) MaterialTheme.typography.bodyLargeEmphasized else MaterialTheme.typography.bodyLarge,
             )
         },
         supportingContent = { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingContent = { Artwork(track.thumbnail, 48.dp) },
+        leadingContent = { Artwork(track.thumbnail, 56.dp) },
         trailingContent = {
             Box {
                 IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
@@ -143,8 +157,21 @@ fun TrackRow(
                 }
             }
         },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        colors = if (playing) {
+            ListItemDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                headlineColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                supportingColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                trailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        } else {
+            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+        },
+        modifier = Modifier
+            .padding(horizontal = if (playing) 8.dp else 0.dp)
+            .clip(RoundedCornerShape(if (playing) 20.dp else 0.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (playing) stateDescription = "Playing" },
     )
 }
 

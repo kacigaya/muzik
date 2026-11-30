@@ -107,6 +107,13 @@ From PixelMusic and Metrolist. This needs `media3-cast` and Google Play services
 
 From PixelMusic, Koda, ArchiveTune, and Metrolist. You add your own Last.fm API key or ListenBrainz token. Keep these keys out of backups.
 
+## Design
+
+### Material 3 Expressive
+
+- [x] Redesign the player, lists, album, artist, and library pages with Material 3 Expressive shapes, colors, and motion.
+- [x] Use the Allo variable typeface. It is under the SIL Open Font License, and the license ships in the app.
+
 ## Not planned
 
 These features exist in the four projects but are not on this roadmap.

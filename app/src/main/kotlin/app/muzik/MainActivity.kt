@@ -14,7 +14,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.viewModels
 import app.muzik.ui.MuzikRoot
 import app.muzik.ui.MuzikViewModel
@@ -43,5 +49,55 @@ fun MuzikTheme(dark: Boolean = isSystemInDarkTheme(), dynamic: Boolean = true, c
         dark -> darkColorScheme()
         else -> lightColorScheme()
     }
-    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), content = content)
+    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = AlloTypography, content = content)
+}
+
+private fun allo(opticalSize: Float) = FontFamily(
+    listOf(400, 500, 600, 700).map { weight ->
+        Font(
+            R.font.allo,
+            FontWeight(weight),
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.Setting("opsz", opticalSize)),
+        )
+    },
+)
+
+private val AlloTypography: Typography = run {
+    val text = allo(14f)
+    val display = allo(32f)
+    val base = Typography()
+    fun TextStyle.text() = copy(fontFamily = text)
+    fun TextStyle.display() = copy(fontFamily = display)
+    Typography(
+        displayLarge = base.displayLarge.display(),
+        displayMedium = base.displayMedium.display(),
+        displaySmall = base.displaySmall.display(),
+        headlineLarge = base.headlineLarge.display(),
+        headlineMedium = base.headlineMedium.display(),
+        headlineSmall = base.headlineSmall.display(),
+        titleLarge = base.titleLarge.text(),
+        titleMedium = base.titleMedium.text(),
+        titleSmall = base.titleSmall.text(),
+        bodyLarge = base.bodyLarge.text(),
+        bodyMedium = base.bodyMedium.text(),
+        bodySmall = base.bodySmall.text(),
+        labelLarge = base.labelLarge.text(),
+        labelMedium = base.labelMedium.text(),
+        labelSmall = base.labelSmall.text(),
+        displayLargeEmphasized = base.displayLargeEmphasized.display(),
+        displayMediumEmphasized = base.displayMediumEmphasized.display(),
+        displaySmallEmphasized = base.displaySmallEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold),
+        headlineLargeEmphasized = base.headlineLargeEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold),
+        headlineMediumEmphasized = base.headlineMediumEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold),
+        headlineSmallEmphasized = base.headlineSmallEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold),
+        titleLargeEmphasized = base.titleLargeEmphasized.text(),
+        titleMediumEmphasized = base.titleMediumEmphasized.text(),
+        titleSmallEmphasized = base.titleSmallEmphasized.text(),
+        bodyLargeEmphasized = base.bodyLargeEmphasized.text(),
+        bodyMediumEmphasized = base.bodyMediumEmphasized.text(),
+        bodySmallEmphasized = base.bodySmallEmphasized.text(),
+        labelLargeEmphasized = base.labelLargeEmphasized.text(),
+        labelMediumEmphasized = base.labelMediumEmphasized.text(),
+        labelSmallEmphasized = base.labelSmallEmphasized.text(),
+    )
 }

@@ -62,7 +62,7 @@ The debug APK is in `app/build/outputs/apk/debug/`.
 <summary><b>Technical specifications</b></summary>
 
 - **Core platform**: Kotlin 2.4.21, AGP 9.5.3, Gradle 9.9.2, JDK 21. Compile SDK 37.2, min SDK 26 (Android 8.0).
-- **UI & design**: Jetpack Compose, Material 3 Expressive, Navigation 3 with a list-detail scene, and `NavigationSuiteScaffold`. Dynamic color (Material You) on Android 12+, Material 3 baseline colors otherwise. Light and dark themes.
+- **UI & design**: Jetpack Compose, Material 3 Expressive, Navigation 3 with a list-detail scene, and `NavigationSuiteScaffold`. Dynamic color (Material You) on Android 12+, Material 3 baseline colors otherwise. Light and dark themes. The Allo variable typeface (`res/font/allo.ttf`, SIL Open Font License 1.1).
 - **YouTube**: [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) over OkHttp. It uses the visionOS client and needs no PO token.
 - **Playback**: Media3 ExoPlayer in a `MediaSessionService`.
 - **Storage**: Room with KSP for likes, playlists, downloads, and follows.
@@ -113,7 +113,7 @@ The app sends requests to these services only:
 
 <h2 id="credits"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-credits.svg"><img src="assets/readme/light/h-credits.svg" alt="Credits"></picture></h2>
 
-YouTube search, pages, and streams: [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor). Lyrics: [LRCLIB](https://lrclib.net). Playback: [AndroidX Media3](https://github.com/androidx/media). The icons are Material Symbols, under the Apache License 2.0. The README images use the [Google Sans Flex](https://github.com/google/fonts/tree/main/ofl/googlesansflex) typeface, under the SIL Open Font License 1.1.
+YouTube search, pages, and streams: [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor). Lyrics: [LRCLIB](https://lrclib.net). Playback: [AndroidX Media3](https://github.com/androidx/media). The icons are Material Symbols, under the Apache License 2.0. The app text uses the [Allo](https://allo.joshpuckett.me/) typeface by Josh Puckett, under the SIL Open Font License 1.1. The README images use the [Google Sans Flex](https://github.com/google/fonts/tree/main/ofl/googlesansflex) typeface, under the SIL Open Font License 1.1.
 
 Muzik is licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)), because it includes NewPipeExtractor. Muzik is not affiliated with YouTube or Google.
 
