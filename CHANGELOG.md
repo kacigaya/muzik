@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0-alpha.5
+
+Muzik has a new look, based on Material 3 Expressive, with the Allo typeface.
+
+- The player fills the screen with color. The seek bar waves while music plays. The Play and Pause button changes shape when you press it.
+- Switch between Playing, Lyrics, and Queue with one button group.
+- The mini player floats above the navigation bar and shows progress around the Play button.
+- Album and artist pages have a large cover and title. Artist photos have a scalloped shape.
+- Liked songs and Downloads are colored cards at the top of Library.
+- The song that plays now is highlighted in every list.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.5.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.1.0-alpha.4
 
 - Back up liked songs, playlists, follows, and play history to a JSON file. Restore merges them into your library.
