@@ -1,3 +1,12 @@
+# Muzik website
+
+Single-page Next.js 16 static export (`output: "export"`) in `app/`. It uses the Material 3
+baseline color scheme as CSS custom properties in `app/globals.css` — the same scheme the
+app shows without dynamic color — with the Google Sans Flex variable font bundled in
+`app/fonts/`. `app/release.ts` reads the GitHub releases API at build time and
+`app/release.test.ts` tests it with `node --test`. `public/logo.svg` is generated from
+`assets/logo.svg` by the `predev`/`prebuild` scripts.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know
