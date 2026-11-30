@@ -35,6 +35,13 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
   4. Commit the references with the change.
 - Do not record new references to hide an unexplained failure. Rendering can differ between host architectures.
 
+## README images
+
+- `uv run tools/readme-art.py` builds the SVG images in `assets/readme/light/` and `assets/readme/dark/`. Run it after a change to the texts in the script.
+- The script writes text as outlines of Google Sans Flex with uharfbuzz 0.57.0. The first run downloads the font from google/fonts at a fixed commit to `build/readme-art/` and checks its SHA-256.
+- Colors are the Material 3 baseline schemes, which the app shows without dynamic color. The banner uses the launcher background `#1C1917`.
+- Do not add screenshots to the README.
+
 ## Releases
 
 - Pushing a tag `vX.Y.Z` (or `vX.Y.Z-alpha.N`) runs `.github/workflows/release.yml`. It checks that `versionName` in `app/build.gradle.kts` is `X.Y.Z` and that `CHANGELOG.md` has a `## X.Y.Z` section. It then runs tests and lint, builds `:app:assembleRelease`, and checks the certificate (SHA-256 `4583a987938443a2c93bbcd93dfbc766464d380c4de068fcb1ae68d6212018f9`). Finally it publishes `muzik-X.Y.Z.apk` and `SHA256SUMS.txt`. A `v0.*` tag or a tag with a suffix makes a pre-release. The changelog section becomes the release notes.
