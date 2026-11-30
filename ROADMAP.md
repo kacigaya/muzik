@@ -47,11 +47,11 @@ From Koda. Suggestions come from the YouTube Music mix (`RDAMVM<videoId>`) of th
 
 ### Lyrics upgrades
 
-- [ ] Shift the lyric timing when lines run early or late. Save the offset for each track.
-- [ ] Show a romanized line under lyrics in other scripts.
-- [ ] Translate lyrics.
+- [x] Shift the lyric timing when lines run early or late. Save the offset for each track.
+- [x] Show a romanized line under lyrics in other scripts.
+- [ ] Translate lyrics. Skipped for now (decision of 2026-11-30).
 
-From PixelMusic, Koda, and Metrolist. `android.icu.text.Transliterator` romanizes on the phone, but only on Android 10 (API 29) and later. Translation needs an online service or an on-device model. Choose one before you build it, and keep it off until you turn it on.
+From PixelMusic, Koda, and Metrolist. `android.icu.text.Transliterator` romanizes on the phone, but only on Android 10 (API 29) and later. Translation needs an online service or an on-device model. Choose one before you build it, and keep it off until you turn it on. ICU reads Japanese kanji as Mandarin pinyin, so kanji lines romanize poorly.
 
 ## Phase 3: Library and data
 

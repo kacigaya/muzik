@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.muzik.R
 import app.muzik.data.currentLine
+import app.muzik.data.formatOffset
+import app.muzik.data.romanize
 import app.muzik.playback.Sleep
 import kotlinx.coroutines.delay
 
@@ -263,27 +265,45 @@ private fun SleepStatus(model: MuzikViewModel) {
 @Composable
 private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
     val lyrics by model.lyrics.collectAsState()
+    val offset by model.lyricsOffset.collectAsState()
     when (val current = lyrics) {
         Loadable.Idle, Loadable.Loading -> Loading()
         is Loadable.Failed -> Message("Could not load lyrics.", "Try again") { state.current?.let(model::loadLyrics) }
         is Loadable.Ready -> {
             val value = current.value ?: return Message("No lyrics found for this song.")
             if (!value.synced) {
-                Text(value.text, Modifier.verticalScroll(rememberScrollState()).padding(24.dp), style = MaterialTheme.typography.bodyLarge)
+                val text = remember(value) { value.text.lines().joinToString("\n") { line -> romanize(line)?.let { "$line\n$it" } ?: line } }
+                Text(text, Modifier.verticalScroll(rememberScrollState()).padding(24.dp), style = MaterialTheme.typography.bodyLarge)
                 return
             }
-            val active = currentLine(value.lines, state.positionMs)
+            val romanized = remember(value) { value.lines.map { romanize(it.text) } }
+            val active = currentLine(value.lines, state.positionMs - offset)
             val list = rememberLazyListState()
             LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
-            LazyColumn(state = list, modifier = Modifier.padding(horizontal = 24.dp)) {
-                itemsIndexed(value.lines) { index, line ->
-                    Text(
-                        line.text.ifBlank { "♪" },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = if (index == active) FontWeight.Bold else FontWeight.Normal,
-                        color = if (index == active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Play from this line") { model.seek(line.timeMs) }.padding(vertical = 8.dp),
-                    )
+            Column {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(formatOffset(offset), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 2)
+                    TextButton({ model.shiftLyrics(-500) }) { Text("Earlier") }
+                    TextButton({ model.shiftLyrics(500) }) { Text("Later") }
+                    TextButton(model::resetLyricsOffset, enabled = offset != 0L) { Text("Reset") }
+                }
+                LazyColumn(state = list, modifier = Modifier.padding(horizontal = 24.dp)) {
+                    itemsIndexed(value.lines) { index, line ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Play from this line") { model.seek((line.timeMs + offset).coerceAtLeast(0)) }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                line.text.ifBlank { "♪" },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = if (index == active) FontWeight.Bold else FontWeight.Normal,
+                                color = if (index == active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            romanized[index]?.let {
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
             }
         }

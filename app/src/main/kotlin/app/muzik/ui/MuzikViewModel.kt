@@ -1,6 +1,7 @@
 package app.muzik.ui
 
 import android.app.Application
+import android.content.Context
 import android.content.ComponentName
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.AndroidViewModel
@@ -77,6 +78,8 @@ fun playbackMessage(error: Throwable): String {
     }
 }
 
+private const val MAX_LYRICS_OFFSET = 30_000L
+
 fun nextRepeatMode(mode: Int): Int = when (mode) {
     Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
     Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
@@ -110,6 +113,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val _lyrics = MutableStateFlow<Loadable<Lyrics?>>(Loadable.Idle)
     val lyrics: StateFlow<Loadable<Lyrics?>> = _lyrics.asStateFlow()
     private var lyricsFor: String? = null
+    private val offsets = app.getSharedPreferences("lyrics_offsets", Context.MODE_PRIVATE)
+    private val _lyricsOffset = MutableStateFlow(0L)
+    val lyricsOffset: StateFlow<Long> = _lyricsOffset.asStateFlow()
 
     @VisibleForTesting internal var searchMusic: suspend (String) -> SearchResults = YouTube::search
     @VisibleForTesting internal var collectionTracks: suspend (MusicCollection) -> List<Track> = YouTube::tracks
@@ -223,12 +229,22 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     fun loadLyrics(track: Track) {
         if (lyricsFor == track.id && _lyrics.value !is Loadable.Failed) return
         lyricsFor = track.id
+        _lyricsOffset.value = offsets.getLong(track.id, 0)
         viewModelScope.launch {
             _lyrics.value = Loadable.Loading
             val result = load { findLyrics(track) }
             if (lyricsFor == track.id) _lyrics.value = result
         }
     }
+
+    fun shiftLyrics(deltaMs: Long) {
+        val id = lyricsFor ?: return
+        val offset = (_lyricsOffset.value + deltaMs).coerceIn(-MAX_LYRICS_OFFSET, MAX_LYRICS_OFFSET)
+        _lyricsOffset.value = offset
+        offsets.edit().apply { if (offset == 0L) remove(id) else putLong(id, offset) }.apply()
+    }
+
+    fun resetLyricsOffset() = shiftLyrics(-_lyricsOffset.value)
 
     fun play(tracks: List<Track>, index: Int = 0) {
         val player = controller ?: return

@@ -30,7 +30,8 @@
 - Like songs and build playlists. They stay on your phone.
 - Download songs, albums, and playlists for offline play.
 - Follow an album or playlist. Muzik checks it every 12 hours and downloads new tracks.
-- Synced lyrics from [LRCLIB](https://lrclib.net). Tap a line to jump to it. A download saves the lyrics next to the audio.
+- Synced lyrics from [LRCLIB](https://lrclib.net). Tap a line to jump to it. Move the lines earlier or later when they are out of sync; Muzik remembers this for each song. A download saves the lyrics next to the audio.
+- On Android 10 and later, lyrics in other scripts get a romanized line. Japanese kanji come out as Mandarin pinyin.
 - Light and dark themes, with Material You colors on Android 12 and later.
 - A bottom bar on phones, and a navigation rail with list and detail side by side on tablets and foldables.
 

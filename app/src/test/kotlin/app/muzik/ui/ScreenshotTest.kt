@@ -51,7 +51,7 @@ private val album = MusicCollection("OLAK5uy_album0001", CollectionKind.ALBUM, "
 private val playlist = MusicCollection("PLplaylist000001", CollectionKind.PLAYLIST, "Quiet Evenings", "Muzik · 4 tracks", null)
 private val artist = Artist("UCharborlights00000000ab", "The Harbor Lights", null)
 private val results = SearchResults(tracks, listOf(album), listOf(playlist), listOf(artist))
-private val sampleLyrics = Lyrics("[00:00.00]First light on the water\n[00:30.00]Boats leave the harbor\n[01:00.00]We sing the slow tide home\n[01:30.00]Lanterns on the shore\n")
+private val sampleLyrics = Lyrics("[00:00.00]First light on the water\n[00:30.00]Boats leave the harbor\n[01:00.00]We sing the slow tide home\n[01:30.00]Lanterns on the shore\n[02:00.00]Огни гавани\n")
 
 @OptIn(ExperimentalMaterial3Api::class)
 abstract class ScreenshotCase {
@@ -200,6 +200,9 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Lyrics").performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.lyrics.value is Loadable.Ready }
+        compose.onNodeWithText("Earlier").performClick()
+        compose.onNodeWithText("Earlier").performClick()
+        compose.onNodeWithText("Earlier").performClick()
         capture("lyrics", wholeScreen = true)
     }
 

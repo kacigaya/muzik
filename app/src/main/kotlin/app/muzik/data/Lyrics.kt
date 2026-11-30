@@ -1,5 +1,7 @@
 package app.muzik.data
 
+import android.icu.text.Transliterator
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -30,6 +32,21 @@ fun parseLrc(text: String): List<LyricLine> = text.lineSequence().flatMap { line
 
 fun currentLine(lines: List<LyricLine>, positionMs: Long): Int =
     lines.indexOfLast { it.timeMs <= positionMs }
+
+private val LATIN_SCRIPTS = setOf(Character.UnicodeScript.LATIN, Character.UnicodeScript.COMMON, Character.UnicodeScript.INHERITED)
+private val toLatin by lazy { if (Build.VERSION.SDK_INT >= 29) Transliterator.getInstance("Any-Latin") else null }
+
+fun romanize(text: String): String? {
+    if (Build.VERSION.SDK_INT < 29) return null
+    val other = text.codePoints().anyMatch { Character.isLetter(it) && Character.UnicodeScript.of(it) !in LATIN_SCRIPTS }
+    return if (other) toLatin?.transliterate(text) else null
+}
+
+fun formatOffset(offsetMs: Long): String = when {
+    offsetMs == 0L -> "Lines in sync"
+    offsetMs < 0 -> "Lines %.1f s earlier".format(java.util.Locale.US, -offsetMs / 1000.0)
+    else -> "Lines %.1f s later".format(java.util.Locale.US, offsetMs / 1000.0)
+}
 
 class LyricsRepository(private val client: OkHttpClient, private val userAgent: String, private val downloads: File) {
     fun cached(id: String): File = File(downloads, "$id.lrc")
