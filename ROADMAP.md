@@ -23,8 +23,8 @@ From Koda. Media3 already has `moveMediaItem` and `repeatMode`. Saving the queue
 
 ### Sleep timer
 
-- [ ] Pause after a set time.
-- [ ] Pause at the end of the current track.
+- [x] Pause after a set time.
+- [x] Pause at the end of the current track.
 
 From Koda.
 

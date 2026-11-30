@@ -24,6 +24,7 @@
 - Stream with background playback, lock-screen controls, and Bluetooth controls.
 - Play or shuffle an album or playlist. Add songs to the queue, play one next, drag to reorder, remove them, or clear the queue. Repeat the queue or one song.
 - The queue, the current song, and the position stay when Android stops Muzik.
+- Set a sleep timer that pauses after 15 to 60 minutes or at the end of the song.
 - Like songs and build playlists. They stay on your phone.
 - Download songs, albums, and playlists for offline play.
 - Follow an album or playlist. Muzik checks it every 12 hours and downloads new tracks.

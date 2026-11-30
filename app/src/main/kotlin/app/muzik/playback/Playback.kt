@@ -3,6 +3,7 @@ package app.muzik.playback
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
@@ -34,6 +35,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.io.File
@@ -64,6 +66,23 @@ fun MediaItem.toTrack(): Track = Track(
     thumbnail = mediaMetadata.artworkUri?.toString(),
     durationSeconds = (mediaMetadata.durationMs ?: 0) / 1000,
 )
+
+sealed interface Sleep {
+    data object Off : Sleep
+    data class At(val elapsedMs: Long) : Sleep
+    data object EndOfTrack : Sleep
+}
+
+suspend fun runSleepTimer(sleep: MutableStateFlow<Sleep>, now: () -> Long, pauseAtEnd: (Boolean) -> Unit, pause: () -> Unit) {
+    sleep.collectLatest { value ->
+        pauseAtEnd(value == Sleep.EndOfTrack)
+        if (value is Sleep.At) {
+            delay(value.elapsedMs - now())
+            pause()
+            sleep.value = Sleep.Off
+        }
+    }
+}
 
 /** Resolves on the device, so YouTube sees the listener's own IP address. */
 class AudioResolver(private val downloadFile: (String) -> File) {
@@ -111,6 +130,12 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
 
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && app.sleep.value == Sleep.EndOfTrack) {
+                    app.sleep.value = Sleep.Off
+                }
+            }
+
             override fun onEvents(player: Player, events: Player.Events) {
                 if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
                     queue.value = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
@@ -127,6 +152,9 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             restoreQueue(player, app)
             queue.filterNotNull().collect { app.dao.saveQueue(it) }
+        }
+        scope.launch {
+            runSleepTimer(app.sleep, SystemClock::elapsedRealtime, { player.pauseAtEndOfMediaItems = it }, player::pause)
         }
         scope.launch {
             while (true) {
@@ -170,6 +198,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         session?.player?.let(::savePosition)
         scope.cancel()
+        (application as MuzikApp).sleep.value = Sleep.Off
         session?.run {
             player.release()
             release()

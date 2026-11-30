@@ -24,6 +24,8 @@ import app.muzik.data.YouTube
 import app.muzik.download.DownloadWorker
 import app.muzik.download.SyncWorker
 import app.muzik.playback.AudioResolver
+import app.muzik.playback.Sleep
+import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -39,6 +41,7 @@ class MuzikApp : Application(), Configuration.Provider {
         private set
     lateinit var resolver: AudioResolver
         private set
+    val sleep = MutableStateFlow<Sleep>(Sleep.Off)
     val dao get() = database.music()
     val downloadsDir: File get() = File(filesDir, "downloads").apply { mkdirs() }
 

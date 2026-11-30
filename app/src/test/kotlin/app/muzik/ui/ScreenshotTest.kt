@@ -24,6 +24,7 @@ import app.muzik.data.MusicCollection
 import app.muzik.data.Playlist
 import app.muzik.data.SearchResults
 import app.muzik.data.Track
+import app.muzik.playback.Sleep
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -148,6 +149,7 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun nowPlaying() {
+        ApplicationProvider.getApplicationContext<MuzikApp>().sleep.value = Sleep.EndOfTrack
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
         show()
         compose.onNodeWithText("Morning Light").performClick()

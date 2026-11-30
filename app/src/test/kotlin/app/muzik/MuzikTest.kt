@@ -8,6 +8,14 @@ import app.muzik.download.contentRangeTotal
 import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
 import app.muzik.ui.queueTarget
+import app.muzik.ui.sleepLabel
+import app.muzik.playback.Sleep
+import app.muzik.playback.runSleepTimer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import androidx.media3.common.Player
 import java.io.IOException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
@@ -87,5 +95,33 @@ class MuzikTest {
         assertEquals(1, queueTarget(1, 20f, 64, 5))
         assertEquals(0, queueTarget(2, -500f, 64, 5))
         assertEquals(4, queueTarget(2, 900f, 64, 5))
+    }
+
+    @Test
+    fun describesTheSleepTimer() {
+        assertNull(sleepLabel(Sleep.Off, 0))
+        assertEquals("Pauses after this song", sleepLabel(Sleep.EndOfTrack, 0))
+        assertEquals("Pauses in 15 min", sleepLabel(Sleep.At(900_000), 0))
+        assertEquals("Pauses in 15 min", sleepLabel(Sleep.At(900_000), 1))
+        assertEquals("Pauses in 1 min", sleepLabel(Sleep.At(900_000), 900_000))
+    }
+
+    @Test
+    fun sleepTimerPausesOnceAndTurnsOff() = runBlocking {
+        val sleep = MutableStateFlow<Sleep>(Sleep.Off)
+        val atEnd = mutableListOf<Boolean>()
+        var pauses = 0
+        val timer = launch { runSleepTimer(sleep, { 0L }, { atEnd += it }, { pauses += 1 }) }
+        withTimeout(5_000) {
+            while (atEnd.isEmpty()) yield()
+            sleep.value = Sleep.EndOfTrack
+            while (atEnd.size < 2) yield()
+            sleep.value = Sleep.At(30)
+            while (atEnd.size < 4) yield()
+        }
+        timer.cancel()
+        assertEquals(1, pauses)
+        assertEquals(Sleep.Off, sleep.value)
+        assertEquals(listOf(false, true, false, false), atEnd)
     }
 }

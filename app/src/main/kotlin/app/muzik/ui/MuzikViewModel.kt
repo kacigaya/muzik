@@ -20,6 +20,7 @@ import app.muzik.data.YouTube
 import app.muzik.playback.toMediaItem
 import app.muzik.playback.toTrack
 import app.muzik.playback.PlaybackService
+import app.muzik.playback.Sleep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -115,6 +116,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap<String, DownloadState>())
     val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val follows = dao.follows().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val sleep: StateFlow<Sleep> = app.sleep.asStateFlow()
+
+    fun setSleep(sleep: Sleep) {
+        app.sleep.value = sleep
+    }
 
     fun playlistTracks(id: Long) = dao.playlistTracks(id)
 

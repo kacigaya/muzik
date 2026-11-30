@@ -1,8 +1,10 @@
 package app.muzik.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,6 +16,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -37,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.muzik.R
 import app.muzik.data.currentLine
+import app.muzik.playback.Sleep
+import kotlinx.coroutines.delay
 
 @Composable
 fun MiniPlayer(state: PlayerState, model: MuzikViewModel, onOpen: () -> Unit) {
@@ -181,7 +188,9 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
             IconButton(model::previous) { Icon(painterResource(R.drawable.ic_skip_previous), "Previous track") }
             PlayPause(state, model, large = true)
             IconButton(model::next, enabled = state.hasNext) { Icon(painterResource(R.drawable.ic_skip_next), "Next track") }
+            SleepButton(model)
         }
+        SleepStatus(model)
         state.error?.let { error ->
             Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             TextButton(model::retry) { Text("Retry") }
@@ -203,6 +212,52 @@ private fun RepeatButton(mode: Int, onClick: () -> Unit) {
             tint = if (mode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
         )
     }
+}
+
+private val SLEEP_MINUTES = listOf(15, 30, 45, 60)
+
+fun sleepLabel(sleep: Sleep, nowMs: Long): String? = when (sleep) {
+    Sleep.Off -> null
+    Sleep.EndOfTrack -> "Pauses after this song"
+    is Sleep.At -> "Pauses in ${((sleep.elapsedMs - nowMs + 59_999) / 60_000).coerceAtLeast(1)} min"
+}
+
+@Composable
+private fun SleepButton(model: MuzikViewModel) {
+    val sleep by model.sleep.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }, Modifier.semantics { stateDescription = if (sleep == Sleep.Off) "Off" else "On" }) {
+            Icon(
+                painterResource(R.drawable.ic_bedtime),
+                "Sleep timer",
+                tint = if (sleep == Sleep.Off) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            )
+        }
+        DropdownMenu(open, { open = false }) {
+            for (minutes in SLEEP_MINUTES) {
+                DropdownMenuItem(
+                    { Text(if (minutes == 60) "1 hour" else "$minutes minutes") },
+                    { open = false; model.setSleep(Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L)) },
+                )
+            }
+            DropdownMenuItem({ Text("End of song") }, { open = false; model.setSleep(Sleep.EndOfTrack) })
+            if (sleep != Sleep.Off) DropdownMenuItem({ Text("Turn off timer") }, { open = false; model.setSleep(Sleep.Off) })
+        }
+    }
+}
+
+@Composable
+private fun SleepStatus(model: MuzikViewModel) {
+    val sleep by model.sleep.collectAsState()
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(sleep) {
+        while (sleep is Sleep.At) {
+            now = SystemClock.elapsedRealtime()
+            delay(1_000)
+        }
+    }
+    sleepLabel(sleep, now)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
 }
 
 @Composable
