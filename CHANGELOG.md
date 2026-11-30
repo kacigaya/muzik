@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.6
+
+- Send plays to ListenBrainz from **Library → Scrobbling**. Enter your ListenBrainz token to turn it on.
+- Muzik saves listens while you are offline and sends them when you reconnect. Turning scrobbling off clears queued listens. Backups exclude your token.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.6.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.1.0-alpha.5
 
 Muzik has a new look, based on Material 3 Expressive, with the Allo typeface.
