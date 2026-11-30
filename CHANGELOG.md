@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.4
+
+- Back up liked songs, playlists, follows, and play history to a JSON file. Restore merges them into your library.
+- Import YouTube playlists, public Spotify playlists, and CSV files. Review matches before saving a local playlist. Spotify's public preview shows up to 100 songs.
+- Export a downloaded song as a tagged M4A for other music apps. Muzik keeps the private original. Album and cover art tags depend on the available metadata.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.4.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.1.0-alpha.3
 
 Muzik now has a Home tab, artist pages, and better lyrics.
