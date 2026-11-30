@@ -13,6 +13,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import app.muzik.controls.PlaybackControls
 import app.muzik.data.Download
 import app.muzik.data.DownloadState
 import app.muzik.data.LyricsRepository
@@ -43,6 +44,7 @@ class MuzikApp : Application(), Configuration.Provider {
         private set
     val sleep = MutableStateFlow<Sleep>(Sleep.Off)
     val dao get() = database.music()
+    internal val controls by lazy { PlaybackControls(this) }
     val downloadsDir: File get() = File(filesDir, "downloads").apply { mkdirs() }
 
     override fun onCreate() {

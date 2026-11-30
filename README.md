@@ -27,6 +27,7 @@
 - Play or shuffle an album or playlist. Add songs to the queue, play one next, drag to reorder, remove them, or clear the queue. Repeat the queue or one song.
 - The queue, the current song, and the position stay when Android stops Muzik.
 - Set a sleep timer that pauses after 15 to 60 minutes or at the end of the song.
+- Add the Muzik widget to your home screen or the Muzik tile to Quick Settings. Both can play and pause your queue.
 - Like songs and build playlists. They stay on your phone.
 - Download songs, albums, and playlists for offline play.
 - Export a downloaded song as an M4A with title and artist. Muzik adds the album and cover art when available. On Android 10 and later, the copy goes to `Music/Muzik`. On Android 8 and 9, the file picker lets you choose where to save it.

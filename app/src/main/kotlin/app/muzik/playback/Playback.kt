@@ -37,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -149,6 +150,7 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
+                app.controls.update(player)
                 if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
                     queue.value = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
                 }
@@ -185,6 +187,14 @@ class PlaybackService : MediaSessionService() {
                 ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(
                     mediaItems.filter { VIDEO_ID.matches(it.mediaId) }.map { it.toTrack().toMediaItem() }.toMutableList(),
                 )
+
+                override fun onPlaybackResumption(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    isForPlayback: Boolean,
+                ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+                    if (controller.uid == applicationInfo.uid) scope.future { savedItems(app) }
+                    else Futures.immediateFailedFuture(UnsupportedOperationException())
             })
             .build()
     }
@@ -192,10 +202,19 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     private suspend fun restoreQueue(player: Player, app: MuzikApp) {
+        val items = savedItems(app)
+        if (items.mediaItems.isEmpty() || player.mediaItemCount > 0) return
+        player.setMediaItems(items.mediaItems, items.startIndex, items.startPositionMs)
+    }
+
+    private suspend fun savedItems(app: MuzikApp): MediaSession.MediaItemsWithStartPosition {
         val tracks = app.dao.queue().filter { VIDEO_ID.matches(it.id) }
-        if (tracks.isEmpty() || player.mediaItemCount > 0) return
-        val index = saved.getInt("index", 0).coerceIn(tracks.indices)
-        player.setMediaItems(tracks.map { it.toMediaItem() }, index, saved.getLong("position", 0).coerceAtLeast(0))
+        val index = if (tracks.isEmpty()) C.INDEX_UNSET else saved.getInt("index", 0).coerceIn(tracks.indices)
+        return MediaSession.MediaItemsWithStartPosition(
+            tracks.map { it.toMediaItem() },
+            index,
+            saved.getLong("position", 0).coerceAtLeast(0),
+        )
     }
 
     private fun savePosition(player: Player) {
@@ -209,13 +228,15 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         session?.player?.let(::savePosition)
+        val app = application as MuzikApp
         scope.cancel()
-        (application as MuzikApp).sleep.value = Sleep.Off
+        app.sleep.value = Sleep.Off
         session?.run {
             player.release()
             release()
         }
         session = null
+        app.controls.stopped()
         super.onDestroy()
     }
 }

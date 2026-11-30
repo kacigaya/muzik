@@ -82,10 +82,10 @@ From Koda. Muzik tags a copy with JAudioTagger. Android 10 and later save it thr
 
 ### Widget and Quick Settings tile
 
-- [ ] A home-screen widget with artwork and play controls.
-- [ ] A Quick Settings tile that plays and pauses.
+- [x] A home-screen widget with artwork and play controls.
+- [x] A Quick Settings tile that plays and pauses.
 
-From Koda. The tile uses the platform `TileService`. The widget can use platform `RemoteViews` or Jetpack Glance, which is a new dependency.
+From Koda. The tile uses the platform `TileService`. The home-screen widget uses Jetpack Glance.
 
 ### Android Auto
 

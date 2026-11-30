@@ -2,7 +2,7 @@
 
 Muzik is a standalone Android app. It searches, streams, and downloads YouTube Music on the phone. No server is involved, so YouTube sees the listener's own IP address.
 
-`web/` is the separate documentation site (Next.js). It has its own `AGENTS.md`. Its pages still describe the old self-hosted server app. `.github/workflows/pages.yml` runs `scripts/audit_dependencies.mjs` from `web/`, so keep that script.
+`web/` is the landing page for the app (Next.js, static export to GitHub Pages). It has its own `AGENTS.md`. `.github/workflows/pages.yml` runs `scripts/audit_dependencies.mjs` from `web/`, so keep that script.
 
 ## Toolchain
 
@@ -56,6 +56,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 - `data/LibraryBackup.kt`: Versioned JSON for liked songs, playlists, follows, and play history. Library uses Android's document picker without storage permissions. Restore validates IDs, caps files at 4 MiB, and merges in one Room transaction. Downloads and the queue stay outside the backup.
 - `data/PlaylistImport.kt`: Validates YouTube and Spotify playlist URLs and reads CSV or Spotify's public embed data. Spotify and CSV songs go through YouTube Music song search for review. A local playlist keeps one copy of each song ID.
 - `data/SongExport.kt`: Copies completed private downloads and writes M4A tags with JAudioTagger. Android 10 and later publish through MediaStore to `Music/Muzik`. Older versions use the system file picker.
+- `controls/`: Glance 1.2.0 widget and Android Quick Settings tile. Both control the same Media3 session. The widget loads one 192-pixel art image and updates when the song or playback state changes.
 - `data/Lyrics.kt`: LRCLIB lookup and the LRC parser. Downloads save an `.lrc` file next to the audio.
 - `playback/Playback.kt`: Media3 `MediaSessionService`. Media items use `muzik://track/<videoId>`. `AudioResolver` turns that into a downloaded file or a fresh stream URL on the device. The service saves the queue to Room and the current index and position to the `playback` shared preferences. It records each play in the `plays` table. It restores the queue on start and leaves the player idle until the listener presses play. The sleep timer state is `MuzikApp.sleep`. The service runs it with `runSleepTimer` and ExoPlayer's `pauseAtEndOfMediaItems`.
 - `MuzikApp` implements `Configuration.Provider`, and the manifest removes the default WorkManager initializer. WorkManager starts on first use.
