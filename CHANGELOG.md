@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0-alpha.3
+
+Muzik now has a Home tab, artist pages, and better lyrics.
+
+- Home shows your recently played and most played songs, and suggests songs based on your last song. Your play history stays on your phone.
+- Search finds artists. An artist page shows their albums and songs.
+- Move lyrics earlier or later when they are out of sync. Muzik remembers this for each song.
+- Lyrics in other scripts, such as Korean or Russian, get a romanized line on Android 10 and later. Japanese kanji come out as Mandarin pinyin.
+
+Known limits:
+
+- Downloads stay private to Muzik and have no tags.
+- If YouTube blocks your network, try another network, such as mobile data.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.3.apk` over the previous version, and check it against `SHA256SUMS.txt`.
+
 ## 0.1.0-alpha.2
 
 Muzik now keeps your queue and adds a sleep timer.
