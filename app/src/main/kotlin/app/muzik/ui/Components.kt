@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +49,7 @@ import app.muzik.R
 import app.muzik.data.DownloadState
 import app.muzik.data.PlaylistSummary
 import app.muzik.data.Track
+import app.muzik.data.artworkUrl
 import coil3.compose.AsyncImage
 
 fun formatTime(millis: Long): String {
@@ -64,7 +67,8 @@ fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape 
         if (url == null) {
             Icon(painterResource(R.drawable.ic_music_note), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            val px = with(LocalDensity.current) { size.roundToPx() }
+            AsyncImage(remember(url, px) { artworkUrl(url, px) }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
     }
 }
@@ -132,7 +136,7 @@ fun TrackRow(
                 track.title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = if (playing) MaterialTheme.typography.bodyLargeEmphasized else MaterialTheme.typography.bodyLarge,
+                style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium,
             )
         },
         supportingContent = { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) },

@@ -117,6 +117,10 @@ object YouTube {
         return items.take(MAX_COLLECTION_TRACKS) to (page != null || items.size > MAX_COLLECTION_TRACKS)
     }
 
+    suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+        ServiceList.YouTube.suggestionExtractor.suggestionList(query).map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(8)
+    }
+
     suspend fun radio(track: Track): List<Track> = withContext(Dispatchers.IO) {
         require(VIDEO_ID.matches(track.id)) { "Invalid video ID." }
         val info = PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=${track.id}&list=RDAMVM${track.id}")
@@ -153,6 +157,23 @@ internal fun trustedArtworkUrl(value: String?): String? {
     return url.toString().takeIf {
         url.host.endsWith(".ytimg.com") || url.host == "yt3.ggpht.com" || url.host == "lh3.googleusercontent.com"
     }
+}
+
+private val SIZED_ARTWORK = Regex("=w(\\d{1,5})-h(\\d{1,5})([-a-z0-9]*)$")
+private val SQUARE_ARTWORK = Regex("=s(\\d{1,5})([-a-z0-9]*)$")
+private val ARTWORK_SIZES = listOf(226, 544, 1200)
+
+fun artworkUrl(url: String?, px: Int): String? {
+    if (url == null) return null
+    val host = url.toHttpUrlOrNull()?.host
+    if (host != "lh3.googleusercontent.com" && host != "yt3.ggpht.com") return url
+    val size = ARTWORK_SIZES.firstOrNull { it >= px } ?: ARTWORK_SIZES.last()
+    SIZED_ARTWORK.find(url)?.let { match ->
+        val (width, height, flags) = match.destructured
+        val scaledHeight = (size.toLong() * height.toLong() / width.toLong().coerceAtLeast(1)).coerceIn(1L, size * 4L)
+        return url.replaceRange(match.range, "=w$size-h$scaledHeight$flags")
+    }
+    return SQUARE_ARTWORK.find(url)?.let { url.replaceRange(it.range, "=s$size${it.groupValues[2]}") } ?: url
 }
 
 private fun queryParam(url: String, name: String): String? = url.toUri().getQueryParameter(name)

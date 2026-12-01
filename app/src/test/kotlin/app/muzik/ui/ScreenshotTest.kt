@@ -8,7 +8,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
+import java.util.concurrent.TimeUnit
+import org.robolectric.shadows.ShadowLooper
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -56,6 +68,8 @@ private val playlist = MusicCollection("PLplaylist000001", CollectionKind.PLAYLI
 private val artist = Artist("UCharborlights00000000ab", "The Harbor Lights", null)
 private val results = SearchResults(tracks, listOf(album), listOf(playlist), listOf(artist))
 private val sampleLyrics = Lyrics("[00:00.00]First light on the water\n[00:30.00]Boats leave the harbor\n[01:00.00]We sing the slow tide home\n[01:30.00]Lanterns on the shore\n[02:00.00]Огни гавани\n")
+
+private val openPlayer = SemanticsMatcher("opens the player") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open player" }
 
 @OptIn(ExperimentalMaterial3Api::class)
 abstract class ScreenshotCase {
@@ -125,6 +139,53 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         compose.onNodeWithText("Search").performClick()
         capture("search_idle")
+    }
+
+    @Test
+    fun searchSuggestions() {
+        model.suggestSearch = { listOf("harbor lights", "harbor nights live") }
+        show()
+        compose.onNodeWithText("Search").performClick()
+        compose.onNodeWithText("Songs, artists, albums").performClick()
+        compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().performTextInput("harbor")
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
+        compose.waitUntil(5_000) { model.searchSuggestions.value.isNotEmpty() }
+        capture("search_suggestions", wholeScreen = true)
+        compose.onNodeWithText("harbor lights").performClick()
+        compose.waitUntil(5_000) { model.search.value is Loadable.Ready }
+        compose.onNodeWithText("harbor nights live").assertDoesNotExist()
+    }
+
+    @Test
+    fun backClosesThePlayerBeforeThePage() {
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000))
+        show()
+        search()
+        openAlbum()
+        capture("mini_player")
+        compose.onNode(openPlayer).performClick()
+        compose.onNodeWithContentDescription("Close player").assertExists()
+        compose.onNodeWithText("Album").assertDoesNotExist()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Close player").assertDoesNotExist()
+        compose.onNodeWithText("Album").assertExists()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithText("Album").assertDoesNotExist()
+    }
+
+    @Test
+    fun dragDownClosesThePlayerSoItCanOpenAgain() {
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000))
+        show()
+        compose.onNode(openPlayer).performClick()
+        compose.onNodeWithText("Queue").performClick()
+        compose.onRoot().performTouchInput { swipe(Offset(centerX, 1_000f), Offset(centerX, height + 3_000f), 2_000) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Close player").assertDoesNotExist()
+        compose.onNode(openPlayer).performClick()
+        compose.onNodeWithContentDescription("Close player").assertExists()
     }
 
     @Test

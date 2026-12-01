@@ -114,6 +114,41 @@ From PixelMusic, Koda, ArchiveTune, and Metrolist. Open Library → Scrobbling a
 - [x] Redesign the player, lists, album, artist, and library pages with Material 3 Expressive shapes, colors, and motion.
 - [x] Use the Allo variable typeface. It is under the SIL Open Font License, and the license ships in the app.
 
+## v0.2.0: UI improvements
+
+### Mini player
+
+- [x] Pull the mini player up to open the full player, and pull the full player down to close it. The player follows your finger.
+- [x] Make the open and close motion smooth, with springs from the Material 3 Expressive motion scheme.
+
+From PixelMusic. The mini player grows into the full player in place. Dragging a list down from its top also closes the player.
+
+### Bolder text
+
+- [x] Use heavier Allo weights for titles, song names, and buttons. Allo is a variable font, so this needs no new font file.
+
+### Logo on Home
+
+- [x] Show the Muzik logo at the top of Home. Reuse the launcher icon drawable `ic_launcher_foreground`.
+
+### Search suggestions
+
+- [x] Show suggestions while you type in Search.
+
+NewPipeExtractor already has `YoutubeSuggestionExtractor`. Wait for a short pause in typing before each request. YouTube already receives each search, so suggestions send no new kind of data.
+
+### Predictive back
+
+- [x] Animate the back gesture, so you see the previous screen before you lift your finger. This covers the player, album, artist, and playlist pages.
+
+`NavDisplay` shrinks the page you leave during the gesture. Tabs fade instead of sliding. The player uses the same back system, so it closes before the page changes.
+
+### High-quality album covers
+
+- [x] Show sharper covers on the player, album pages, the widget, and Android Auto.
+
+`bestImage` already picks the largest image that NewPipeExtractor returns. Covers on `lh3.googleusercontent.com` can request a larger size in the URL. Covers on `i.ytimg.com` are video thumbnails, so a song page can need its album cover instead. Keep `trustedArtworkUrl` checks for every new URL. The widget stays at 192 pixels.
+
 ## Not planned
 
 These features exist in the four projects but are not on this roadmap.

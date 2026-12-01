@@ -132,6 +132,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val _search = MutableStateFlow<Loadable<SearchResults>>(Loadable.Idle)
     val search: StateFlow<Loadable<SearchResults>> = _search.asStateFlow()
     private var searchJob: Job? = null
+    private val _searchSuggestions = MutableStateFlow<List<String>>(emptyList())
+    val searchSuggestions: StateFlow<List<String>> = _searchSuggestions.asStateFlow()
+    private var suggestJob: Job? = null
 
     private val _collection = MutableStateFlow<Loadable<List<Track>>>(Loadable.Idle)
     val collection: StateFlow<Loadable<List<Track>>> = _collection.asStateFlow()
@@ -153,6 +156,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val lyricsOffset: StateFlow<Long> = _lyricsOffset.asStateFlow()
 
     @VisibleForTesting internal var searchMusic: suspend (String) -> SearchResults = YouTube::search
+    @VisibleForTesting internal var suggestSearch: suspend (String) -> List<String> = YouTube::suggestions
     @VisibleForTesting internal var collectionTracks: suspend (MusicCollection) -> List<Track> = YouTube::tracks
     @VisibleForTesting internal var artistPage: suspend (Artist) -> ArtistPage = YouTube::artist
     @VisibleForTesting internal var relatedTracks: suspend (Track) -> List<Track> = YouTube::radio
@@ -269,6 +273,19 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         searchJob = viewModelScope.launch {
             _search.value = Loadable.Loading
             _search.value = load { searchMusic(text) }
+        }
+    }
+
+    fun suggest(query: String) {
+        val text = query.trim().take(100)
+        suggestJob?.cancel()
+        if (text.isEmpty()) {
+            _searchSuggestions.value = emptyList()
+            return
+        }
+        suggestJob = viewModelScope.launch {
+            delay(250)
+            _searchSuggestions.value = (load { suggestSearch(text) } as? Loadable.Ready)?.value.orEmpty()
         }
     }
 

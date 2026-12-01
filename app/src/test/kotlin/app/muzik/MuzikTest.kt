@@ -1,6 +1,7 @@
 package app.muzik
 
 import app.muzik.data.LyricLine
+import app.muzik.data.artworkUrl
 import app.muzik.data.bestAudio
 import app.muzik.data.channelId
 import app.muzik.data.currentLine
@@ -9,6 +10,7 @@ import app.muzik.download.contentRangeTotal
 import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
 import app.muzik.ui.queueTarget
+import app.muzik.ui.sheetTarget
 import app.muzik.ui.sleepLabel
 import app.muzik.playback.Sleep
 import app.muzik.playback.runSleepTimer
@@ -133,5 +135,26 @@ class MuzikTest {
         assertNull(channelId("https://www.youtube.com/channel/UC..%2F..%2Fetc000000000000"))
         assertNull(channelId("https://www.youtube.com/@daftpunk"))
         assertNull(channelId(null))
+    }
+
+    @Test
+    fun requestsArtworkAtTheShownSize() {
+        val song = "https://lh3.googleusercontent.com/abc_DEF=w120-h120-l90-rj"
+        assertEquals("https://lh3.googleusercontent.com/abc_DEF=w226-h226-l90-rj", artworkUrl(song, 144))
+        assertEquals("https://lh3.googleusercontent.com/abc_DEF=w1200-h1200-l90-rj", artworkUrl(song, 960))
+        assertEquals("https://yt3.ggpht.com/xyz=s544-c-k-c0x00ffffff-no-rj", artworkUrl("https://yt3.ggpht.com/xyz=s88-c-k-c0x00ffffff-no-rj", 336))
+        assertEquals("https://lh3.googleusercontent.com/wide=w544-h306", artworkUrl("https://lh3.googleusercontent.com/wide=w1280-h720", 400))
+        val video = "https://i.ytimg.com/vi/aaaaaaaaaa1/hqdefault.jpg?sqp=x"
+        assertEquals(video, artworkUrl(video, 960))
+        assertEquals("https://lh3.googleusercontent.com/plain", artworkUrl("https://lh3.googleusercontent.com/plain", 960))
+        assertNull(artworkUrl(null, 960))
+    }
+
+    @Test
+    fun playerSettlesByVelocityThenPosition() {
+        assertEquals(1f, sheetTarget(0.2f, -2f))
+        assertEquals(0f, sheetTarget(0.9f, 2f))
+        assertEquals(1f, sheetTarget(0.6f, 0f))
+        assertEquals(0f, sheetTarget(0.4f, 0.2f))
     }
 }

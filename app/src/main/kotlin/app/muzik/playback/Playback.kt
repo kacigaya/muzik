@@ -27,6 +27,7 @@ import app.muzik.data.AudioSource
 import app.muzik.data.Track
 import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
+import app.muzik.data.artworkUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,7 +51,7 @@ fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
-            .setArtworkUri(thumbnail?.toUri())
+            .setArtworkUri(artworkUrl(thumbnail, 544)?.toUri())
             .setDurationMs(if (durationSeconds > 0) durationSeconds * 1000 else null)
             .build(),
     )

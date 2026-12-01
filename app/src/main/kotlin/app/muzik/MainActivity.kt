@@ -53,7 +53,7 @@ fun MuzikTheme(dark: Boolean = isSystemInDarkTheme(), dynamic: Boolean = true, c
 }
 
 private fun allo(opticalSize: Float) = FontFamily(
-    listOf(400, 500, 600, 700).map { weight ->
+    listOf(400, 600, 700, 800).map { weight ->
         Font(
             R.font.allo,
             FontWeight(weight),
@@ -66,38 +66,38 @@ private val AlloTypography: Typography = run {
     val text = allo(14f)
     val display = allo(32f)
     val base = Typography()
-    fun TextStyle.text() = copy(fontFamily = text)
-    fun TextStyle.display() = copy(fontFamily = display)
+    fun TextStyle.text(weight: Int) = copy(fontFamily = text, fontWeight = FontWeight(weight))
+    fun TextStyle.display(weight: Int) = copy(fontFamily = display, fontWeight = FontWeight(weight))
     Typography(
-        displayLarge = base.displayLarge.display(),
-        displayMedium = base.displayMedium.display(),
-        displaySmall = base.displaySmall.display(),
-        headlineLarge = base.headlineLarge.display(),
-        headlineMedium = base.headlineMedium.display(),
-        headlineSmall = base.headlineSmall.display(),
-        titleLarge = base.titleLarge.text(),
-        titleMedium = base.titleMedium.text(),
-        titleSmall = base.titleSmall.text(),
-        bodyLarge = base.bodyLarge.text(),
-        bodyMedium = base.bodyMedium.text(),
-        bodySmall = base.bodySmall.text(),
-        labelLarge = base.labelLarge.text(),
-        labelMedium = base.labelMedium.text(),
-        labelSmall = base.labelSmall.text(),
-        displayLargeEmphasized = base.displayLargeEmphasized.display(),
-        displayMediumEmphasized = base.displayMediumEmphasized.display(),
-        displaySmallEmphasized = base.displaySmallEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold),
-        headlineLargeEmphasized = base.headlineLargeEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold),
-        headlineMediumEmphasized = base.headlineMediumEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold),
-        headlineSmallEmphasized = base.headlineSmallEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold),
-        titleLargeEmphasized = base.titleLargeEmphasized.text(),
-        titleMediumEmphasized = base.titleMediumEmphasized.text(),
-        titleSmallEmphasized = base.titleSmallEmphasized.text(),
-        bodyLargeEmphasized = base.bodyLargeEmphasized.text(),
-        bodyMediumEmphasized = base.bodyMediumEmphasized.text(),
-        bodySmallEmphasized = base.bodySmallEmphasized.text(),
-        labelLargeEmphasized = base.labelLargeEmphasized.text(),
-        labelMediumEmphasized = base.labelMediumEmphasized.text(),
-        labelSmallEmphasized = base.labelSmallEmphasized.text(),
+        displayLarge = base.displayLarge.display(600),
+        displayMedium = base.displayMedium.display(600),
+        displaySmall = base.displaySmall.display(600),
+        headlineLarge = base.headlineLarge.display(600),
+        headlineMedium = base.headlineMedium.display(600),
+        headlineSmall = base.headlineSmall.display(600),
+        titleLarge = base.titleLarge.text(600),
+        titleMedium = base.titleMedium.text(600),
+        titleSmall = base.titleSmall.text(600),
+        bodyLarge = base.bodyLarge.text(400),
+        bodyMedium = base.bodyMedium.text(400),
+        bodySmall = base.bodySmall.text(400),
+        labelLarge = base.labelLarge.text(600),
+        labelMedium = base.labelMedium.text(600),
+        labelSmall = base.labelSmall.text(600),
+        displayLargeEmphasized = base.displayLargeEmphasized.display(800),
+        displayMediumEmphasized = base.displayMediumEmphasized.display(800),
+        displaySmallEmphasized = base.displaySmallEmphasized.display(800),
+        headlineLargeEmphasized = base.headlineLargeEmphasized.display(800),
+        headlineMediumEmphasized = base.headlineMediumEmphasized.display(800),
+        headlineSmallEmphasized = base.headlineSmallEmphasized.display(800),
+        titleLargeEmphasized = base.titleLargeEmphasized.text(800),
+        titleMediumEmphasized = base.titleMediumEmphasized.text(700),
+        titleSmallEmphasized = base.titleSmallEmphasized.text(700),
+        bodyLargeEmphasized = base.bodyLargeEmphasized.text(700),
+        bodyMediumEmphasized = base.bodyMediumEmphasized.text(700),
+        bodySmallEmphasized = base.bodySmallEmphasized.text(700),
+        labelLargeEmphasized = base.labelLargeEmphasized.text(700),
+        labelMediumEmphasized = base.labelMediumEmphasized.text(700),
+        labelSmallEmphasized = base.labelSmallEmphasized.text(700),
     )
 }

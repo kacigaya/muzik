@@ -3,6 +3,30 @@
 package app.muzik.ui
 
 import android.Manifest
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.ExpandedFullScreenSearchBar
+import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntOffset
+import androidx.navigationevent.NavigationEvent
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
@@ -50,6 +74,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -80,10 +105,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -181,73 +209,98 @@ fun MuzikRoot(model: MuzikViewModel) {
         backStack.add(key)
     }
     val back: (() -> Unit)? = if (twoPane) null else ({ backStack.removeAt(backStack.lastIndex) })
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val placeholder = ListDetailSceneStrategy.listPane(detailPlaceholder = {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message("Pick something to see it here.") }
-    })
+    }) + NavDisplay.transitionSpec { fadeIn(fade) togetherWith fadeOut(fade) }
+    var miniSlot by remember { mutableStateOf<Rect?>(null) }
+    LaunchedEffect(player.current == null) { if (player.current == null) nowPlaying = false }
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            for ((key, label, icon) in listOf(
-                    Triple(HomeKey, "Home", R.drawable.ic_home),
-                    Triple(SearchKey, "Search", R.drawable.ic_search),
-                    Triple(LibraryKey, "Library", R.drawable.ic_library_music),
-                )) {
-                item(
-                    selected = backStack.firstOrNull() == key,
-                    onClick = { backStack.clear(); backStack.add(key) },
-                    icon = { Icon(painterResource(icon), null) },
-                    label = { Text(label) },
-                )
-            }
-        },
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            NavDisplay(
-                backStack = backStack,
-                onBack = { backStack.removeAt(backStack.lastIndex) },
-                sceneStrategies = listOf(strategy),
-                modifier = Modifier.weight(1f),
-                entryProvider = entryProvider {
-                    entry<HomeKey>(metadata = placeholder) { HomeScreen(model, actions) }
-                    entry<SearchKey>(metadata = placeholder) {
-                        SearchScreen(model, actions, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
-                    }
-                    entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail) }
-                    entry<ScrobbleKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                        Screen("Scrobbling", back) { modifier -> ScrobbleSettings(model, modifier) }
-                    }
-                    entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                        val likes by model.likes.collectAsState()
-                        TrackListScreen(model, "Liked songs", likes, actions, back, empty = "Songs you like appear here.")
-                    }
-                    entry<DownloadsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                        val downloaded by model.downloadedTracks.collectAsState()
-                        TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.")
-                    }
-                    entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                        CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
-                    }
-                    entry<ArtistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                        ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
-                    }
-                    entry<PlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                        PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
-                    }
-                    entry<ImportPlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                        Screen("Import playlist", back) { modifier ->
-                            PlaylistImportContent(model, modifier) {
-                                if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
+    Box(Modifier.fillMaxSize()) {
+        NavigationSuiteScaffold(
+            modifier = if (nowPlaying) {
+                Modifier.clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+            } else {
+                Modifier
+            },
+            navigationSuiteItems = {
+                for ((key, label, icon) in listOf(
+                        Triple(HomeKey, "Home", R.drawable.ic_home),
+                        Triple(SearchKey, "Search", R.drawable.ic_search),
+                        Triple(LibraryKey, "Library", R.drawable.ic_library_music),
+                    )) {
+                    item(
+                        selected = backStack.firstOrNull() == key,
+                        onClick = { backStack.clear(); backStack.add(key) },
+                        icon = { Icon(painterResource(icon), null) },
+                        label = { Text(label) },
+                    )
+                }
+            },
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = { backStack.removeAt(backStack.lastIndex) },
+                    sceneStrategies = listOf(strategy),
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = {
+                        slideInHorizontally(slide) { it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { -it / 6 } + fadeOut(fade)
+                    },
+                    popTransitionSpec = {
+                        slideInHorizontally(slide) { -it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { it / 6 } + fadeOut(fade)
+                    },
+                    predictivePopTransitionSpec = { edge ->
+                        val shift = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
+                        fadeIn(fade) + scaleIn(initialScale = 0.95f) togetherWith
+                            scaleOut(targetScale = 0.9f) + slideOutHorizontally { shift * it / 10 } + fadeOut()
+                    },
+                    entryProvider = entryProvider {
+                        entry<HomeKey>(metadata = placeholder) { HomeScreen(model, actions) }
+                        entry<SearchKey>(metadata = placeholder) {
+                            SearchScreen(model, actions, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
+                        }
+                        entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail) }
+                        entry<ScrobbleKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                            Screen("Scrobbling", back) { modifier -> ScrobbleSettings(model, modifier) }
+                        }
+                        entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                            val likes by model.likes.collectAsState()
+                            TrackListScreen(model, "Liked songs", likes, actions, back, empty = "Songs you like appear here.")
+                        }
+                        entry<DownloadsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                            val downloaded by model.downloadedTracks.collectAsState()
+                            TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.")
+                        }
+                        entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                            CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
+                        }
+                        entry<ArtistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                            ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
+                        }
+                        entry<PlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                            PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
+                        }
+                        entry<ImportPlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                            Screen("Import playlist", back) { modifier ->
+                                PlaylistImportContent(model, modifier) {
+                                    if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
+                                }
                             }
                         }
-                    }
-                },
-            )
-            player.current?.let { MiniPlayer(player, model) { nowPlaying = true } }
-            SnackbarHost(snackbar)
+                    },
+                )
+                if (player.current != null) {
+                    Box(Modifier.fillMaxWidth().padding(8.dp).height(MINI_PLAYER_HEIGHT).onGloballyPositioned { miniSlot = it.boundsInRoot() })
+                }
+                SnackbarHost(snackbar)
+            }
+        }
+        miniSlot?.takeIf { player.current != null }?.let { slot ->
+            PlayerSheet(model, actions, slot, nowPlaying) { nowPlaying = it }
         }
     }
-
-    if (nowPlaying && player.current != null) NowPlayingSheet(model, actions) { nowPlaying = false }
     addToPlaylist?.let { tracks ->
         AddToPlaylistDialog(
             playlists,
@@ -264,6 +317,7 @@ private fun Screen(
     title: String,
     onBack: (() -> Unit)?,
     actions: @Composable () -> Unit = {},
+    leading: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -272,7 +326,12 @@ private fun Screen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        leading()
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
                 navigationIcon = {
                     if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
                 },
@@ -315,40 +374,67 @@ private fun LazyGridScope.tracks(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (MusicCollection) -> Unit, openArtist: (Artist) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+    val searchBar = rememberSearchBarState()
+    val text = rememberTextFieldState()
+    val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val search by model.search.collectAsState()
+    val suggestions by model.searchSuggestions.collectAsState()
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
+    val expanded = searchBar.currentValue == SearchBarValue.Expanded
+    LaunchedEffect(text, searchBar) {
+        snapshotFlow { if (searchBar.currentValue == SearchBarValue.Expanded) text.text.toString() else "" }.collect(model::suggest)
+    }
+    val submit: (String) -> Unit = { query ->
+        keyboard?.hide()
+        model.search(query)
+        scope.launch { searchBar.animateToCollapsed() }
+    }
+    val inputField = @Composable {
+        SearchBarDefaults.InputField(
+            textFieldState = text,
+            searchBarState = searchBar,
+            onSearch = submit,
+            placeholder = { Text("Songs, artists, albums") },
+            leadingIcon = {
+                if (expanded) {
+                    IconButton({ scope.launch { searchBar.animateToCollapsed() } }) { Icon(painterResource(R.drawable.ic_arrow_back), "Close search") }
+                } else {
+                    Icon(painterResource(R.drawable.ic_search), null)
+                }
+            },
+            trailingIcon = {
+                if (text.text.isNotEmpty()) IconButton({ text.clearText() }) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
+            },
+        )
+    }
+    ExpandedFullScreenSearchBar(state = searchBar, inputField = inputField) {
+        LazyColumn {
+            items(suggestions, key = { it }) { suggestion ->
+                ListItem(
+                    onClick = {
+                        text.setTextAndPlaceCursorAtEnd(suggestion)
+                        submit(suggestion)
+                    },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_search), null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                ) { Text(suggestion, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+    }
     Screen("Search", null) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
             full("field") {
-                SearchBar(
-                    inputField = {
-                        SearchBarDefaults.InputField(
-                            query = query,
-                            onQueryChange = { query = it },
-                            onSearch = { keyboard?.hide(); model.search(it) },
-                            expanded = false,
-                            onExpandedChange = {},
-                            placeholder = { Text("Songs, artists, albums") },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-                        )
-                    },
-                    expanded = false,
-                    onExpandedChange = {},
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    windowInsets = WindowInsets(0),
-                ) {}
+                SearchBar(state = searchBar, inputField = inputField, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
             }
             when (val state = search) {
                 Loadable.Idle -> full("idle") { Message("Search YouTube Music. Playback and downloads run on this phone.") }
                 Loadable.Loading -> full("loading") { Loading() }
-                is Loadable.Failed -> full("failed") { Message(state.message, "Try again") { model.search(query) } }
+                is Loadable.Failed -> full("failed") { Message(state.message, "Try again") { model.search(text.text.toString()) } }
                 is Loadable.Ready -> {
                     val results = state.value
                     if (results.songs.isEmpty() && results.albums.isEmpty() && results.playlists.isEmpty() && results.artists.isEmpty()) {
@@ -390,7 +476,7 @@ private fun HomeScreen(model: MuzikViewModel, actions: TrackActions) {
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
     LaunchedEffect(recent.firstOrNull()?.id) { model.loadSuggestions(recent) }
-    Screen("Muzik", null) { modifier ->
+    Screen("Muzik", null, leading = { Logo() }) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
             if (recent.isEmpty()) {
                 full("empty") { Message("Songs you play appear here. Search for music to start.") }
@@ -415,6 +501,16 @@ private fun HomeScreen(model: MuzikViewModel, actions: TrackActions) {
                 tracks(model, most, liked, downloads, player.current?.id, actions, "most")
             }
         }
+    }
+}
+
+@Composable
+private fun Logo() {
+    Box(
+        Modifier.padding(end = 12.dp).size(40.dp).background(MaterialTheme.colorScheme.primary, MaterialShapes.Cookie9Sided.toShape()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_logo), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimary)
     }
 }
 
@@ -523,7 +619,7 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit) {
             sectionTitle("Playlists")
             items(playlists, key = { "playlist-${it.id}" }) { playlist ->
                 ListItem(
-                    headlineContent = { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    headlineContent = { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text(count(playlist.size, "song")) },
                     leadingContent = { Icon(painterResource(R.drawable.ic_queue_music), null) },
                     modifier = Modifier.clickable(role = Role.Button) { open(PlaylistKey(playlist.id)) },
@@ -545,7 +641,7 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit) {
             if (follows.isEmpty()) full("no-follows") { Message("Follow an album or playlist to download its new tracks on its own.") }
             items(follows, key = { "follow-${it.id}" }) { collection ->
                 ListItem(
-                    headlineContent = { Text(collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    headlineContent = { Text(collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text(collection.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingContent = { Artwork(collection.thumbnail, 48.dp) },
                     modifier = Modifier.clickable(role = Role.Button) { open(CollectionKey(collection)) },

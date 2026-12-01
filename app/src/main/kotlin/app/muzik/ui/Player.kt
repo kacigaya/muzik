@@ -1,6 +1,42 @@
 package app.muzik.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.lerp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
@@ -34,7 +70,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,12 +77,10 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -83,22 +116,123 @@ import app.muzik.data.romanize
 import app.muzik.playback.Sleep
 import kotlinx.coroutines.delay
 
+val MINI_PLAYER_HEIGHT = 64.dp
+
 @Composable
-fun MiniPlayer(state: PlayerState, model: MuzikViewModel, onOpen: () -> Unit) {
+fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: Boolean, onOpenChange: (Boolean) -> Unit) {
+    val state by model.player.collectAsState()
+    if (state.current == null) return
+    val scope = rememberCoroutineScope()
+    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val progress = remember { Animatable(if (open) 1f else 0f) }
+    val range = slot.top.coerceAtLeast(1f)
+    fun moveBy(delta: Float) {
+        val next = (progress.value - delta / range).coerceIn(0f, 1f)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { progress.snapTo(next) }
+        if (next == 0f || next == 1f) onOpenChange(next == 1f)
+    }
+    fun settle(velocity: Float) {
+        val target = sheetTarget(progress.value, velocity / range)
+        scope.launch { progress.animateTo(target, spring, initialVelocity = -velocity / range) }
+        onOpenChange(target == 1f)
+    }
+    LaunchedEffect(open) {
+        val target = if (open) 1f else 0f
+        if (progress.targetValue != target) progress.animateTo(target, spring)
+    }
+    val back = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        back,
+        isBackEnabled = open,
+        onBackCancelled = { scope.launch { progress.animateTo(1f, spring) } },
+        onBackCompleted = { onOpenChange(false) },
+    )
+    LaunchedEffect(back) {
+        snapshotFlow { (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress }
+            .collect { swipe -> if (swipe != null) progress.snapTo(1f - swipe * 0.15f) }
+    }
+    val scroll = remember(range) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0f || progress.value >= 1f) return Offset.Zero
+                moveBy(available.y)
+                return Offset(0f, available.y)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+                moveBy(available.y)
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (progress.value <= 0f || progress.value >= 1f) return Velocity.Zero
+                settle(available.y)
+                return available
+            }
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val showMini by remember { derivedStateOf { progress.value < 0.25f } }
+    val showFull by remember { derivedStateOf { progress.value > 0f } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val full = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        Box(
+            Modifier
+                .layout { measurable, _ ->
+                    val bounds = lerp(slot, full, progress.value.coerceIn(0f, 1f))
+                    val width = bounds.width.roundToInt()
+                    val height = bounds.height.roundToInt()
+                    val placeable = measurable.measure(Constraints.fixed(width, height))
+                    layout(width, height) { placeable.place(bounds.left.roundToInt(), bounds.top.roundToInt()) }
+                }
+                .graphicsLayer {
+                    shape = RoundedCornerShape(lerp(20.dp, 0.dp, progress.value.coerceIn(0f, 1f)))
+                    clip = true
+                }
+                .drawBehind { drawRect(lerp(colors.surfaceContainerHigh, colors.primaryContainer, progress.value.coerceIn(0f, 1f))) }
+                .nestedScroll(scroll)
+                .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) }),
+        ) {
+            if (showFull) {
+                FullPlayer(
+                    model, actions, state, onClose = { onOpenChange(false) },
+                    Modifier
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(Constraints.fixed(full.width.roundToInt(), full.height.roundToInt()))
+                            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+                        }
+                        .graphicsLayer { alpha = ((progress.value - 0.15f) / 0.6f).coerceIn(0f, 1f) },
+                )
+            }
+            if (showMini) {
+                MiniPlayer(state, model, onOpen = { onOpenChange(true) }, Modifier.graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) })
+            }
+        }
+    }
+}
+
+fun sheetTarget(progress: Float, velocity: Float): Float = when {
+    velocity < -0.4f -> 1f
+    velocity > 0.4f -> 0f
+    progress > 0.5f -> 1f
+    else -> 0f
+}
+
+@Composable
+private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, onOpen: () -> Unit, modifier: Modifier) {
     val track = state.current ?: return
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-    ) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen).padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            modifier.fillMaxWidth().height(MINI_PLAYER_HEIGHT)
+                .clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen)
+                .padding(start = 8.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Artwork(track.thumbnail, 48.dp)
             Column(Modifier.weight(1f)) {
-                Text(track.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     state.error ?: track.artist,
                     style = MaterialTheme.typography.bodyMedium,
@@ -138,45 +272,49 @@ private fun PlayPause(state: PlayerState, model: MuzikViewModel, modifier: Modif
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowPlayingSheet(model: MuzikViewModel, actions: TrackActions, onDismiss: () -> Unit) {
-    val state by model.player.collectAsState()
+private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: PlayerState, onClose: () -> Unit, modifier: Modifier) {
     val track = state.current ?: return
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    ModalBottomSheet(
-        onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    ) {
-        val labels = listOf("Playing", "Lyrics", "Queue")
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        ) {
-            labels.forEachIndexed { index, label ->
-                ToggleButton(
-                    checked = tab == index,
-                    onCheckedChange = { tab = index },
-                    shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    colors = ToggleButtonDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                    modifier = Modifier.weight(1f).semantics { role = Role.Tab },
-                ) { Text(label) }
-            }
-        }
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
-            when (tab) {
-                0 -> Playing(model, state, actions)
-                1 -> LyricsView(model, state)
-                else -> QueueView(model, state)
+    val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
+    val closeFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { closeFocus.requestFocus() }
+    CompositionLocalProvider(LocalContentColor provides onContainer) {
+        Box(modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    IconButton(onClose, Modifier.align(Alignment.CenterStart).focusRequester(closeFocus)) { Icon(painterResource(R.drawable.ic_expand_more), "Close player") }
+                    Box(Modifier.align(Alignment.Center).size(32.dp, 4.dp).background(onContainer.copy(alpha = 0.4f), CircleShape))
+                }
+                val labels = listOf("Playing", "Lyrics", "Queue")
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    labels.forEachIndexed { index, label ->
+                        ToggleButton(
+                            checked = tab == index,
+                            onCheckedChange = { tab = index },
+                            shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            },
+                            colors = ToggleButtonDefaults.colors(
+                                containerColor = onContainer.copy(alpha = 0.12f),
+                                contentColor = onContainer,
+                            ),
+                            modifier = Modifier.weight(1f).semantics { role = Role.Tab },
+                        ) { Text(label) }
+                    }
+                }
+                Column(Modifier.fillMaxWidth().weight(1f)) {
+                    when (tab) {
+                        0 -> Playing(model, state, actions)
+                        1 -> LyricsView(model, state)
+                        else -> QueueView(model, state)
+                    }
+                }
             }
         }
     }
@@ -398,7 +536,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
                 val moving = dragged == index
                 ListItem(
                     headlineContent = {
-                        Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (playing) MaterialTheme.typography.bodyLargeEmphasized else MaterialTheme.typography.bodyLarge)
+                        Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium)
                     },
                     supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingContent = { Artwork(track.thumbnail, 48.dp) },
