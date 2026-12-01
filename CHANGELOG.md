@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- The player takes its colors from the album cover. The status bar icons follow those colors.
+- Album covers are sharp. Songs from search and radio load their covers at the size of the screen.
+- The mini player floats above the page. It has previous, play, and next buttons. Swipe it left or right to change songs.
+- Search starts with your recent searches, and suggestions put them first. Results open with a top result, then songs, albums, artists, and playlists. Use the chips to see one type at a time.
+- The lyrics view has a small clock button to fix the timing of the lines.
+- The seek bar is thicker. The player fits on the screen, so the sleep timer text stays above the navigation bar.
+
+Requires Android 8.0 or later. Install `muzik-0.3.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.2.0
 
 - Pull the mini player up to open the player, and pull it down to close it. The player follows your finger. You can also drag a list down from its top to close it.
