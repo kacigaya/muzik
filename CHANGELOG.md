@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- Pull the mini player up to open the player, and pull it down to close it. The player follows your finger. You can also drag a list down from its top to close it.
+- The back gesture now shows the previous page as you swipe. With the player open, back closes the player first.
+- Search shows suggestions while you type.
+- Album covers and artist photos load at the size of the screen, so large covers are sharp.
+- Titles, song names, and buttons use heavier type. Home shows the Muzik logo.
+
+Requires Android 8.0 or later. Install `muzik-0.2.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.1.0-alpha.6
 
 - Send plays to ListenBrainz from **Library → Scrobbling**. Enter your ListenBrainz token to turn it on.
