@@ -49,9 +49,8 @@ From Koda. Suggestions come from the YouTube Music mix (`RDAMVM<videoId>`) of th
 
 - [x] Shift the lyric timing when lines run early or late. Save the offset for each track.
 - [x] Show a romanized line under lyrics in other scripts.
-- [ ] Translate lyrics. Skipped for now (decision of 2026-11-30).
 
-From PixelMusic, Koda, and Metrolist. `android.icu.text.Transliterator` romanizes on the phone, but only on Android 10 (API 29) and later. Translation needs an online service or an on-device model. Choose one before you build it, and keep it off until you turn it on. ICU reads Japanese kanji as Mandarin pinyin, so kanji lines romanize poorly.
+From PixelMusic, Koda, and Metrolist. `android.icu.text.Transliterator` romanizes on the phone, but only on Android 10 (API 29) and later. ICU reads Japanese kanji as Mandarin pinyin, so kanji lines romanize poorly.
 
 ## Phase 3: Library and data
 
@@ -156,6 +155,17 @@ NewPipeExtractor already has `YoutubeSuggestionExtractor`. Wait for a short paus
 - [x] Let the mini player float above the page, with previous, play, and next buttons.
 - [x] Show recent searches, a top result, and filter chips in search.
 - [x] Move the lyric timing controls behind a small button.
+
+## v0.4.0: Player layout and fixes
+
+- [x] Make the album cover in the player bigger.
+- [x] Remove the Playing button. Move Lyrics and Queue to quiet buttons at the bottom of the player.
+- [x] Draw the wavy seek line with round ends.
+- [x] Keep the Recently played cards at one height, whatever the title length.
+- [x] Open the keyboard when you tap Search.
+- [x] Fix albums that fail to open with "YouTube did not answer". R8 removed a protobuf field that NewPipe reads by reflection, so only release builds failed.
+- [x] Crop letterboxed covers in the home-screen widget.
+- [x] Animate the player icons: play morphs into pause, the heart pops, repeat spins, and the moon tilts.
 
 ## Not planned
 

@@ -3,6 +3,8 @@
 package app.muzik.ui
 
 import android.Manifest
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -224,6 +226,7 @@ fun MuzikRoot(model: MuzikViewModel) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message("Pick something to see it here.") }
     }) + NavDisplay.transitionSpec { fadeIn(fade) togetherWith fadeOut(fade) }
     var miniSlot by remember { mutableStateOf<Rect?>(null) }
+    var searchTaps by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(player.current == null) { if (player.current == null) nowPlaying = false }
 
     Box(Modifier.fillMaxSize()) {
@@ -241,7 +244,11 @@ fun MuzikRoot(model: MuzikViewModel) {
                     )) {
                     item(
                         selected = backStack.firstOrNull() == key,
-                        onClick = { backStack.clear(); backStack.add(key) },
+                        onClick = {
+                            if (key == SearchKey) searchTaps++
+                            backStack.clear()
+                            backStack.add(key)
+                        },
                         icon = { Icon(painterResource(icon), null) },
                         label = { Text(label) },
                     )
@@ -270,7 +277,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                             entryProvider = entryProvider {
                                 entry<HomeKey>(metadata = placeholder) { HomeScreen(model, actions) }
                                 entry<SearchKey>(metadata = placeholder) {
-                                    SearchScreen(model, actions, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
+                                    SearchScreen(model, actions, searchTaps, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
                                 }
                                 entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail) }
                                 entry<ScrobbleKey>(metadata = ListDetailSceneStrategy.detailPane()) {
@@ -394,13 +401,13 @@ private fun LazyGridScope.tracks(
 private enum class SearchFilter(val label: String) { All("All"), Songs("Songs"), Albums("Albums"), Artists("Artists"), Playlists("Playlists") }
 
 @Composable
-private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (MusicCollection) -> Unit, openArtist: (Artist) -> Unit) {
+private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int, open: (MusicCollection) -> Unit, openArtist: (Artist) -> Unit) {
     val searchBar = rememberSearchBarState()
-    val text = rememberTextFieldState()
+    val query by model.searchQuery.collectAsState()
+    val text = rememberTextFieldState(query)
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val search by model.search.collectAsState()
-    val query by model.searchQuery.collectAsState()
     val suggestions by model.searchSuggestions.collectAsState()
     val recent by model.recentSearches.collectAsState()
     val liked by model.likedIds.collectAsState()
@@ -412,6 +419,13 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (Mu
         snapshotFlow { if (searchBar.currentValue == SearchBarValue.Expanded) text.text.toString() else "" }.collect(model::suggest)
     }
     LaunchedEffect(query) { if (query.isNotEmpty() && !expanded) text.setTextAndPlaceCursorAtEnd(query) }
+    var handledTaps by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(taps) {
+        if (taps != handledTaps) {
+            handledTaps = taps
+            searchBar.animateToExpanded()
+        }
+    }
     val submit: (String) -> Unit = { typed ->
         val clean = typed.trim()
         if (clean.isNotEmpty()) {
@@ -684,8 +698,21 @@ private fun TrackCard(track: Track, onClick: () -> Unit) {
         Modifier.width(144.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "Play", onClick = onClick).padding(bottom = 8.dp),
     ) {
         Artwork(track.thumbnail, 144.dp)
-        Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CardText(track.title, track.artist)
+    }
+}
+
+@Composable
+private fun CardText(title: String, subtitle: String) {
+    Box(Modifier.padding(top = 8.dp)) {
+        Column(Modifier.alpha(0f).clearAndSetSemantics {}) {
+            Text("", style = MaterialTheme.typography.titleSmall, minLines = 2)
+            Text("", style = MaterialTheme.typography.bodySmall)
+        }
+        Column {
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -695,8 +722,7 @@ private fun CollectionCard(collection: MusicCollection, onClick: () -> Unit) {
         Modifier.width(144.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(bottom = 8.dp),
     ) {
         Artwork(collection.thumbnail, 144.dp)
-        Text(collection.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(collection.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CardText(collection.title, collection.subtitle)
     }
 }
 
@@ -707,7 +733,7 @@ private fun ArtistCard(artist: Artist, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Artwork(artist.thumbnail, 112.dp, Modifier.clip(CircleShape))
-        Text(artist.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        Text(artist.name, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

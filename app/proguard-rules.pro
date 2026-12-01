@@ -4,3 +4,5 @@
 -dontwarn javax.script.**
 -dontwarn java.beans.**
 -dontwarn jdk.dynalink.**
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+-keepnames class * extends java.lang.Throwable

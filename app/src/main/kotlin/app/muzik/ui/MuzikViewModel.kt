@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.ContentResolver
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
@@ -87,7 +88,13 @@ private suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
     Loadable.Ready(block())
 } catch (cause: CancellationException) {
     throw cause
-} catch (_: Exception) {
+} catch (cause: Exception) {
+    val message = when (val detail = cause.message) {
+        "Invalid artist.", "Invalid collection.", "Invalid video ID.",
+        "YouTube asked for a CAPTCHA.", "Could not get playlist info", "timeout" -> detail
+        else -> "Details omitted."
+    }
+    Log.w("MuzikLoad", "${cause.javaClass.name}: $message")
     Loadable.Failed("YouTube did not answer. Check your connection and try again.")
 }
 

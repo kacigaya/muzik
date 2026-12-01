@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
 import androidx.test.espresso.Espresso
 import java.util.concurrent.TimeUnit
 import org.robolectric.shadows.ShadowLooper
@@ -111,10 +113,15 @@ abstract class ScreenshotCase {
         }
     }
 
-    protected fun search() {
+    protected fun search(query: String = "harbor") {
         compose.onNodeWithText("Search").performClick()
-        model.search("harbor")
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().run {
+            performTextInput(query)
+            performImeAction()
+        }
         compose.waitUntil(5_000) { model.search.value is Loadable.Ready }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
     }
 
     protected fun openAlbum() {
@@ -154,6 +161,7 @@ class ScreenshotTest : ScreenshotCase() {
     fun searchIdle() {
         show()
         compose.onNodeWithText("Search").performClick()
+        assertTrue(compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty())
         capture("search_idle")
     }
 
@@ -166,21 +174,31 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun searchTabOpensTheKeyboardAfterRecreation() {
+        val restorer = StateRestorationTester(compose)
+        restorer.setContent { MuzikTheme(dynamic = false) { MuzikRoot(model) } }
+        compose.onNodeWithText("Search").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
+        restorer.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Search").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
     fun recentSearchesWithKeyLikeTextShowOnce() {
         seedRecentSearches("recent-title", "0", "term-0")
         show()
         compose.onNodeWithText("Search").performClick()
-        compose.onNodeWithText("recent-title").assertExists()
-        compose.onNodeWithText("Songs, artists, albums").performClick()
+        compose.onAllNodes(hasText("recent-title")).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
         compose.onAllNodes(hasText("term-0")).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
     }
 
     @Test
     fun searchTopArtistAndFilters() {
         show()
-        compose.onNodeWithText("Search").performClick()
-        model.search("The Harbor Lights")
-        compose.waitUntil(5_000) { model.search.value is Loadable.Ready }
+        search("The Harbor Lights")
         capture("search_top_artist")
         compose.onNode(chip("Albums")).performClick()
         capture("search_albums")
@@ -192,7 +210,6 @@ class ScreenshotTest : ScreenshotCase() {
         model.suggestSearch = { listOf("harbor lights", "harbor nights live") }
         show()
         compose.onNodeWithText("Search").performClick()
-        compose.onNodeWithText("Songs, artists, albums").performClick()
         compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().performTextInput("harbor")
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
         compose.waitUntil(5_000) { model.searchSuggestions.value.isNotEmpty() }

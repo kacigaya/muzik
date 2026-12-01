@@ -3,6 +3,7 @@ package app.muzik
 import app.muzik.data.LyricLine
 import app.muzik.data.Artist
 import app.muzik.data.ArtworkCrop
+import app.muzik.data.isDarkBand
 import app.muzik.data.CollectionKind
 import app.muzik.data.MusicCollection
 import app.muzik.data.SearchResults
@@ -24,7 +25,6 @@ import app.muzik.download.contentRangeTotal
 import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
 import app.muzik.ui.queueTarget
-import app.muzik.ui.isDarkBand
 import app.muzik.ui.offsetLabel
 import app.muzik.ui.sheetTarget
 import app.muzik.ui.sleepLabel

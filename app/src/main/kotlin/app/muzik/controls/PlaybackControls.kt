@@ -1,5 +1,6 @@
 package app.muzik.controls
 
+import androidx.core.graphics.scale
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -12,6 +13,9 @@ import androidx.media3.session.SessionToken
 import app.muzik.MuzikApp
 import app.muzik.data.Track
 import app.muzik.data.VIDEO_ID
+import app.muzik.data.artworkCrop
+import app.muzik.data.centerSquare
+import app.muzik.data.cropLetterbox
 import app.muzik.data.trustedArtworkUrl
 import app.muzik.playback.PlaybackService
 import app.muzik.playback.toTrack
@@ -19,6 +23,7 @@ import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
+import coil3.size.Scale
 import coil3.toBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -99,9 +104,13 @@ internal class PlaybackControls(private val context: MuzikApp) {
 
     private suspend fun loadArtwork(url: String?): Bitmap? = withContext(Dispatchers.IO) {
         url ?: return@withContext null
-        val request = ImageRequest.Builder(context).data(url).size(192, 192).allowHardware(false).build()
+        val request = ImageRequest.Builder(context).data(url).size(192, 192)
+            .scale(Scale.FILL).allowHardware(false).build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
-        result?.image?.toBitmap(192, 192, Bitmap.Config.RGB_565)
+        val image = result?.image ?: return@withContext null
+        val bitmap = image.toBitmap(image.width, image.height, Bitmap.Config.RGB_565)
+        val square = centerSquare(cropLetterbox(bitmap, artworkCrop(url)))
+        square.scale(192, 192)
     }
 }
 
