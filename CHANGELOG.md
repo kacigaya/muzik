@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Albums open again. The release build removed data that album pages need, so they showed "YouTube did not answer".
+- The album cover in the player is bigger. Lyrics and Queue moved to quiet buttons at the bottom, next to Repeat and the sleep timer.
+- Player icons move: play turns into pause, the heart pops, repeat spins, and the moon tilts. The seek line has round ends.
+- Tap Search and the keyboard opens at once.
+- Cards in Recently played keep the same height, so the page no longer jumps.
+- The home-screen widget crops letterboxed covers to a clean square.
+
+Requires Android 8.0 or later. Install `muzik-0.4.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.3.0
 
 - The player takes its colors from the album cover. The status bar icons follow those colors.
