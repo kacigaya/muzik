@@ -7,6 +7,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.VisibleForTesting
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.PlaybackException
@@ -30,11 +31,14 @@ import app.muzik.data.decodeBackup
 import app.muzik.data.encode
 import app.muzik.data.exportFilename
 import app.muzik.data.matchImport
+import app.muzik.data.mergeSearchSuggestions
 import app.muzik.data.parsePlaylistLink
 import app.muzik.data.prepareExport
 import app.muzik.data.publishExport
 import app.muzik.data.readPlaylistCsv
 import app.muzik.data.readSpotifyPlaylist
+import app.muzik.data.recentSearchHistory
+import app.muzik.data.recentSearchText
 import app.muzik.playback.toMediaItem
 import app.muzik.playback.toTrack
 import app.muzik.playback.PlaybackService
@@ -43,6 +47,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,6 +58,7 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 
@@ -132,9 +138,18 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val _search = MutableStateFlow<Loadable<SearchResults>>(Loadable.Idle)
     val search: StateFlow<Loadable<SearchResults>> = _search.asStateFlow()
     private var searchJob: Job? = null
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+    private val searchPreferences = app.getSharedPreferences("search", Context.MODE_PRIVATE)
+    private val _recentSearches = MutableStateFlow(recentSearchHistory(runCatching {
+        Json.decodeFromString<List<String>>(searchPreferences.getString("recent", null) ?: "[]")
+    }.getOrDefault(emptyList())))
+    val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
     private val _searchSuggestions = MutableStateFlow<List<String>>(emptyList())
     val searchSuggestions: StateFlow<List<String>> = _searchSuggestions.asStateFlow()
     private var suggestJob: Job? = null
+    private var suggestionQuery = ""
+    private var remoteSuggestions = emptyList<String>()
 
     private val _collection = MutableStateFlow<Loadable<List<Track>>>(Loadable.Idle)
     val collection: StateFlow<Loadable<List<Track>>> = _collection.asStateFlow()
@@ -269,23 +284,52 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     fun search(query: String) {
         val text = query.trim()
         if (text.isEmpty()) return
+        _searchQuery.value = text
+        saveRecentSearches(recentSearchHistory(listOf(text) + _recentSearches.value))
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             _search.value = Loadable.Loading
-            _search.value = load { searchMusic(text) }
+            val result = load { searchMusic(text) }
+            ensureActive()
+            _search.value = result
         }
     }
 
-    fun suggest(query: String) {
-        val text = query.trim().take(100)
-        suggestJob?.cancel()
-        if (text.isEmpty()) {
-            _searchSuggestions.value = emptyList()
-            return
+    fun removeRecentSearch(query: String) {
+        val text = query.recentSearchText()
+        saveRecentSearches(_recentSearches.value.filterNot { it.equals(text, ignoreCase = true) })
+    }
+
+    fun clearRecentSearches() {
+        saveRecentSearches(emptyList())
+    }
+
+    private fun saveRecentSearches(queries: List<String>) {
+        if (queries.isNotEmpty() && queries == _recentSearches.value) return
+        searchPreferences.edit {
+            if (queries.isEmpty()) remove("recent") else putString("recent", Json.encodeToString(queries))
         }
+        _recentSearches.value = queries
+        updateSearchSuggestions()
+    }
+
+    private fun updateSearchSuggestions() {
+        _searchSuggestions.value = mergeSearchSuggestions(suggestionQuery, _recentSearches.value, remoteSuggestions)
+    }
+
+    fun suggest(query: String) {
+        val text = query.recentSearchText()
+        suggestJob?.cancel()
+        suggestionQuery = query.trim()
+        remoteSuggestions = emptyList()
+        updateSearchSuggestions()
+        if (text.isEmpty()) return
         suggestJob = viewModelScope.launch {
             delay(250)
-            _searchSuggestions.value = (load { suggestSearch(text) } as? Loadable.Ready)?.value.orEmpty()
+            val result = load { suggestSearch(text) } as? Loadable.Ready
+            ensureActive()
+            remoteSuggestions = result?.value.orEmpty()
+            updateSearchSuggestions()
         }
     }
 

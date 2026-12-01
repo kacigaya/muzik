@@ -7,6 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -43,10 +44,12 @@ data class ArtistPage(val songs: List<Track>, val albums: List<MusicCollection>)
 data class AudioSource(val url: String, val expiresAt: Long)
 
 private const val MAX_COLLECTION_TRACKS = 1000
+private const val MAX_CACHED_COVERS = 512
 
 object YouTube {
     const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
     val mediaUserAgent: String get() = YoutubeParsingHelper.getVisionOsUserAgent(null)
+    private val covers = LinkedHashMap<String, String>()
 
     fun init(client: OkHttpClient) = NewPipe.init(OkHttpDownloader(client))
 
@@ -68,7 +71,8 @@ object YouTube {
         val songs = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
         val albums = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS) }
         ArtistPage(
-            songs.await().filterIsInstance<StreamInfoItem>().filter { channelId(it.uploaderUrl) == artist.id }.mapNotNull { it.toTrack(null) },
+            songs.await().filterIsInstance<StreamInfoItem>().filter { channelId(it.uploaderUrl) == artist.id }
+                .mapNotNull { it.toTrack(null) }.also(::rememberCovers),
             albums.await().filterIsInstance<PlaylistInfoItem>().filter { channelId(it.uploaderUrl) == artist.id }
                 .mapNotNull { it.toCollection(CollectionKind.ALBUM) },
         )
@@ -77,11 +81,10 @@ object YouTube {
     suspend fun tracks(collection: MusicCollection): List<Track> = withContext(Dispatchers.IO) {
         val album = if (collection.kind == CollectionKind.ALBUM) collection.title else null
         val (items, _) = playlistItems(playlistInfo(collection.id))
+        val cover = trustedArtworkUrl(collection.thumbnail).takeIf { album != null }
         items.mapNotNull { item ->
-            item.toTrack(album)?.let {
-                if (album != null && collection.thumbnail != null) it.copy(thumbnail = collection.thumbnail) else it
-            }
-        }.distinctBy { it.id }
+            item.toTrack(album)?.let { track -> cover?.let { track.copy(thumbnail = it) } ?: track }
+        }.distinctBy { it.id }.also(::rememberCovers)
     }
 
     internal suspend fun importPlaylist(id: String): ImportReview = withContext(Dispatchers.IO) {
@@ -97,7 +100,16 @@ object YouTube {
     }
 
     internal suspend fun searchSongs(query: String): List<Track> =
-        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS).filterIsInstance<StreamInfoItem>().mapNotNull { it.toTrack(null) }
+        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS).filterIsInstance<StreamInfoItem>()
+            .mapNotNull { it.toTrack(null) }.also(::rememberCovers)
+
+    private fun rememberCovers(tracks: List<Track>) = synchronized(covers) {
+        for (track in tracks) {
+            val cover = trustedArtworkUrl(track.thumbnail)?.takeIf(::isSquareCover) ?: continue
+            covers[track.id] = cover
+            if (covers.size > MAX_CACHED_COVERS) covers.remove(covers.keys.first())
+        }
+    }
 
     private fun playlistInfo(id: String): PlaylistInfo {
         require(LIST_ID.matches(id)) { "Invalid collection." }
@@ -118,13 +130,16 @@ object YouTube {
     }
 
     suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
-        ServiceList.YouTube.suggestionExtractor.suggestionList(query).map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(8)
+        ServiceList.YouTube.suggestionExtractor.suggestionList(query)
     }
 
     suspend fun radio(track: Track): List<Track> = withContext(Dispatchers.IO) {
         require(VIDEO_ID.matches(track.id)) { "Invalid video ID." }
         val info = PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=${track.id}&list=RDAMVM${track.id}")
-        info.relatedItems.mapNotNull { it.toTrack(null) }.filter { it.id != track.id }.distinctBy { it.id }
+        val tracks = info.relatedItems.mapNotNull { it.toTrack(null) }.filter { it.id != track.id }.distinctBy { it.id }
+        synchronized(covers) {
+            tracks.map { song -> covers[song.id]?.let { song.copy(thumbnail = it) } ?: song }
+        }
     }
 
     fun audio(id: String, m4aOnly: Boolean): AudioSource {
@@ -155,25 +170,81 @@ internal fun trustedArtworkUrl(value: String?): String? {
     val url = value?.toHttpUrlOrNull() ?: return null
     if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
     return url.toString().takeIf {
-        url.host.endsWith(".ytimg.com") || url.host == "yt3.ggpht.com" || url.host == "lh3.googleusercontent.com"
+        url.host.endsWith(".ytimg.com") || url.host in SIZED_ARTWORK_HOSTS
     }
 }
 
+private val SIZED_ARTWORK_HOSTS = setOf("lh3.googleusercontent.com", "yt3.googleusercontent.com", "yt3.ggpht.com")
 private val SIZED_ARTWORK = Regex("=w(\\d{1,5})-h(\\d{1,5})([-a-z0-9]*)$")
 private val SQUARE_ARTWORK = Regex("=s(\\d{1,5})([-a-z0-9]*)$")
 private val ARTWORK_SIZES = listOf(226, 544, 1200)
+private val VIDEO_ARTWORK = Regex("/vi/([^/]+)/(maxresdefault|hq720|sddefault|hqdefault|mqdefault|default)\\.jpg")
 
-fun artworkUrl(url: String?, px: Int): String? {
-    if (url == null) return null
-    val host = url.toHttpUrlOrNull()?.host
-    if (host != "lh3.googleusercontent.com" && host != "yt3.ggpht.com") return url
-    val size = ARTWORK_SIZES.firstOrNull { it >= px } ?: ARTWORK_SIZES.last()
-    SIZED_ARTWORK.find(url)?.let { match ->
+private fun isSquareCover(url: String): Boolean {
+    val parsed = url.toHttpUrlOrNull() ?: return false
+    if (parsed.host !in SIZED_ARTWORK_HOSTS) return false
+    val size = SIZED_ARTWORK.find(parsed.encodedPath)?.groupValues
+    return size?.let { it[1] == it[2] } ?: SQUARE_ARTWORK.containsMatchIn(parsed.encodedPath)
+}
+
+private fun videoArtwork(url: HttpUrl): MatchResult? =
+    VIDEO_ARTWORK.matchEntire(url.encodedPath)?.takeIf {
+        url.host == "i.ytimg.com" && VIDEO_ID.matches(it.groupValues[1])
+    }
+
+private fun resizedArtworkPath(path: String, size: Int): String {
+    SIZED_ARTWORK.find(path)?.let { match ->
         val (width, height, flags) = match.destructured
         val scaledHeight = (size.toLong() * height.toLong() / width.toLong().coerceAtLeast(1)).coerceIn(1L, size * 4L)
-        return url.replaceRange(match.range, "=w$size-h$scaledHeight$flags")
+        return path.replaceRange(match.range, "=w$size-h$scaledHeight$flags")
     }
-    return SQUARE_ARTWORK.find(url)?.let { url.replaceRange(it.range, "=s$size${it.groupValues[2]}") } ?: url
+    return SQUARE_ARTWORK.find(path)?.let { path.replaceRange(it.range, "=s$size${it.groupValues[2]}") } ?: path
+}
+
+fun artworkCandidates(url: String?, px: Int): List<String> {
+    if (url == null) return emptyList()
+    val parsed = trustedArtworkUrl(url)?.toHttpUrlOrNull() ?: return listOf(url)
+    if (parsed.host in SIZED_ARTWORK_HOSTS) {
+        val size = ARTWORK_SIZES.firstOrNull { it >= px } ?: ARTWORK_SIZES.last()
+        val path = parsed.encodedPath
+        val resizedUrls = ARTWORK_SIZES.asReversed().filter { it <= size }.map {
+            val resized = resizedArtworkPath(path, it)
+            if (resized == path) url else parsed.newBuilder().encodedPath(resized).build().toString()
+        }
+        return (resizedUrls + url).distinct()
+    }
+    val id = videoArtwork(parsed)?.groupValues?.get(1) ?: return listOf(url)
+    val variants = buildList {
+        if (px > 360) addAll(listOf("maxresdefault", "hq720"))
+        if (px > 268) add("sddefault")
+        add("hqdefault")
+    }
+    return (variants.map { "https://i.ytimg.com/vi/$id/$it.jpg" } + url).distinct()
+}
+
+data class ArtworkCrop(val left: Float = 0f, val top: Float = 0f, val right: Float = 1f, val bottom: Float = 1f)
+
+fun artworkCrop(url: String): ArtworkCrop {
+    val parsed = trustedArtworkUrl(url)?.toHttpUrlOrNull() ?: return ArtworkCrop()
+    if (parsed.queryParameter("sqp") != null) return ArtworkCrop()
+    return when (videoArtwork(parsed)?.groupValues?.get(2)) {
+        "sddefault" -> ArtworkCrop(top = 60f / 480, bottom = 420f / 480)
+        "hqdefault" -> ArtworkCrop(top = 46f / 360, bottom = 314f / 360)
+        else -> ArtworkCrop()
+    }
+}
+
+fun artworkUrl(url: String?, px: Int): String? =
+    if (url?.toHttpUrlOrNull()?.host in SIZED_ARTWORK_HOSTS) artworkCandidates(url, px).firstOrNull() else url
+
+internal fun mediaArtworkUrl(url: String?, px: Int): String? {
+    val parsed = trustedArtworkUrl(url)?.toHttpUrlOrNull() ?: return null
+    val artwork = videoArtwork(parsed) ?: return artworkUrl(url, px)
+    val (id, variant) = artwork.destructured
+    return when (variant) {
+        "maxresdefault", "hq720", "sddefault" -> url
+        else -> "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+    }
 }
 
 private fun queryParam(url: String, name: String): String? = url.toUri().getQueryParameter(name)

@@ -1,5 +1,6 @@
 package app.muzik.ui
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -49,8 +50,21 @@ import app.muzik.R
 import app.muzik.data.DownloadState
 import app.muzik.data.PlaylistSummary
 import app.muzik.data.Track
-import app.muzik.data.artworkUrl
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalContext
+import app.muzik.data.ArtworkCrop
+import app.muzik.data.artworkCandidates
+import app.muzik.data.artworkCrop
+import coil3.request.ImageRequest
+import coil3.request.transformations
+import coil3.size.Size
+import coil3.transform.Transformation
+import kotlin.math.roundToInt
 import coil3.compose.AsyncImage
+
+val LocalMiniPlayerInset = staticCompositionLocalOf { 0.dp }
 
 fun formatTime(millis: Long): String {
     val seconds = (millis / 1000).coerceAtLeast(0)
@@ -68,8 +82,46 @@ fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape 
             Icon(painterResource(R.drawable.ic_music_note), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val px = with(LocalDensity.current) { size.roundToPx() }
-            AsyncImage(remember(url, px) { artworkUrl(url, px) }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            val context = LocalContext.current
+            val candidates = remember(url, px) { artworkCandidates(url, px) }
+            var attempt by remember(candidates) { mutableIntStateOf(0) }
+            val request = remember(candidates, attempt) { artworkRequest(context, candidates[attempt]) }
+            AsyncImage(
+                request,
+                null,
+                Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                onError = { if (attempt < candidates.lastIndex) attempt++ },
+            )
         }
+    }
+}
+
+fun isDarkBand(pixels: IntArray): Boolean =
+    pixels.isEmpty() || pixels.count { (it shr 16 and 0xFF) + (it shr 8 and 0xFF) + (it and 0xFF) < 72 } >= pixels.size * 0.95
+
+fun artworkRequest(context: Context, url: String, size: Int? = null): ImageRequest {
+    val crop = artworkCrop(url)
+    return ImageRequest.Builder(context).data(url).apply {
+        if (size != null) size(size)
+        if (crop != ArtworkCrop()) transformations(CropFrame(crop))
+    }.build()
+}
+
+private class CropFrame(private val crop: ArtworkCrop) : Transformation() {
+    override val cacheKey = "crop-${crop.left}-${crop.top}-${crop.right}-${crop.bottom}"
+
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        val left = (crop.left * input.width).roundToInt()
+        val top = (crop.top * input.height).roundToInt()
+        val width = ((crop.right - crop.left) * input.width).roundToInt().coerceIn(1, input.width - left)
+        val height = ((crop.bottom - crop.top) * input.height).roundToInt().coerceIn(1, input.height - top)
+        val bars = IntArray(input.width * top)
+        input.getPixels(bars, 0, input.width, 0, 0, input.width, top)
+        val below = IntArray(input.width * (input.height - top - height))
+        input.getPixels(below, 0, input.width, 0, top + height, input.width, input.height - top - height)
+        if (!isDarkBand(bars) || !isDarkBand(below)) return input
+        return Bitmap.createBitmap(input, left, top, width, height)
     }
 }
 

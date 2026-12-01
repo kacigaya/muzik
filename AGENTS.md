@@ -7,7 +7,7 @@ Muzik is a standalone Android app. It searches, streams, and downloads YouTube M
 ## Toolchain
 
 - Gradle wrapper 9.9.2, AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, JDK 21. Verified on OpenJDK 21.0.13.1, aarch64 Linux (2026-11-26).
-- Android SDK: `/home/ubuntu/android-sdk`, set in `local.properties` (not committed). The app compiles against `android-37.2`. Min SDK 26.
+- Android SDK: `/home/ubuntu/android-sdk`, set in `local.properties` (not committed). Set `ANDROID_HOME=/home/ubuntu/android-sdk` in worktrees without `local.properties`. The app compiles against `android-37.2`. Min SDK 26.
 - The host is aarch64 Linux. `~/.gradle/gradle.properties` overrides aapt2 with a native arm64 build.
 - NewPipeExtractor comes from JitPack only. `settings.gradle.kts` limits JitPack to the `com.github.teamnewpipe` and `com.github.TeamNewPipe` groups.
 
@@ -25,7 +25,8 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 
 - `ScreenshotTest` and `LargeScreenshotTest` (`app/src/test/kotlin/app/muzik/ui/`) use Robolectric 4.18.1 with native graphics and Roborazzi 1.79.0. They render `MuzikRoot` on SDK 35, US English, at 411dp by 891dp (xxhdpi) and 1280dp by 800dp (xhdpi), in light and dark.
 - They compare against `app/src/test/screenshots/`. Differences go to `app/build/outputs/roborazzi/`. Each capture also checks that every clickable node has a name.
-- Test data is fixed. The view model's `searchMusic`, `collectionTracks`, `artistPage`, `relatedTracks`, and `findLyrics` seams replace YouTube and LRCLIB, so tests never use the network. Room data comes from the test.
+- Test data is fixed. The view model's `searchMusic`, `suggestSearch`, `collectionTracks`, `artistPage`, `relatedTracks`, and `findLyrics` seams replace YouTube and LRCLIB, so tests never use the network. Room data comes from the test.
+- `TestCovers.kt` draws the test covers as PNG files and installs a Coil loader that decodes on the main thread. It also sets `artworkColorContext`, so cover colors are ready before each capture.
 - `MainActivity` calls `MuzikViewModel.connect()`. Tests do not, because Robolectric cannot bind the Media3 session service.
 - Ripples are off in tests, because they fade on the platform clock.
 - To accept an intentional visual change:
@@ -53,6 +54,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 
 - `data/YouTube.kt`: NewPipeExtractor wrapper. Search (songs, artists, albums, playlists), artist pages, collection tracks, and audio URL lookup. NewPipe returns no tabs for YouTube Music artist channels, so `YouTube.artist` searches by name and keeps items whose uploader channel ID matches. NewPipeExtractor uses the visionOS client and needs no PO token. Media requests must send `YouTube.mediaUserAgent`.
 - `data/Music.kt`: Room entities and DAO. Tracks, likes, playlists, downloads, follows, the saved queue, and the play history. Exported schemas live in `app/schemas/`. A schema change needs a new database version, a migration, and a test in `DatabaseTest`. The debug source set adds `app/schemas/` to its assets, because Robolectric reads the debug assets and `MigrationTestHelper` loads schemas from there.
+- Submitted searches keep up to 10 private entries in the `search` SharedPreferences file. Cloud backup excludes all preferences. Device transfer includes only databases. Library backup excludes search history.
 - `data/LibraryBackup.kt`: Versioned JSON for liked songs, playlists, follows, and play history. Library uses Android's document picker without storage permissions. Restore validates IDs, caps files at 4 MiB, and merges in one Room transaction. Downloads and the queue stay outside the backup.
 - `data/PlaylistImport.kt`: Validates YouTube and Spotify playlist URLs and reads CSV or Spotify's public embed data. Spotify and CSV songs go through YouTube Music song search for review. A local playlist keeps one copy of each song ID.
 - `data/SongExport.kt`: Copies completed private downloads and writes M4A tags with JAudioTagger. Android 10 and later publish through MediaStore to `Music/Muzik`. Older versions use the system file picker.
@@ -62,7 +64,8 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 - `playback/Playback.kt`: Media3 `MediaLibraryService`. Media items use `muzik://track/<videoId>`. `AudioResolver` turns that into a downloaded file or a fresh stream URL on the device. The service saves the queue to Room and the current index and position to the `playback` shared preferences. It records each play in the `plays` table. It restores the queue on start and leaves the player idle until the listener presses play. The sleep timer state is `MuzikApp.sleep`. The service runs it with `runSleepTimer` and ExoPlayer's `pauseAtEndOfMediaItems`. The library callback serves liked songs, playlists, and downloads to the app and trusted Android Auto clients.
 - `MuzikApp` implements `Configuration.Provider`, and the manifest removes the default WorkManager initializer. WorkManager starts on first use.
 - `download/Workers.kt`: WorkManager. `DownloadWorker` saves m4a audio in 4 MB ranges to `filesDir/downloads/<videoId>.m4a`. `SyncWorker` checks followed albums and playlists every 12 hours and downloads new tracks.
-- `ui/Player.kt`: `PlayerSheet` is one overlay that grows from the mini player's slot in `MuzikRoot` to full screen. Drags, nested scrolls, and the `navigationevent` back handler drive its progress. It opens and closes on the theme's spatial spring.
+- `ui/Player.kt`: `PlayerSheet` is one overlay that grows from the mini player's slot in `MuzikRoot` to full screen. Drags, nested scrolls, and the `navigationevent` back handler drive its progress. It opens and closes on the theme's spatial spring. The mini player floats over the page; `LocalMiniPlayerInset` gives lists and forms the bottom space they need. While the player is open, the page behind it is hidden from TalkBack and keyboard focus.
+- `ui/ArtworkColors.kt`: The player takes its colors from the cover. `WallpaperColors.fromBitmap` picks a seed color (API 27 and later; API 26 uses the average color), and CIELAB tones build the color roles. No color library is used.
 - `ui/`: Compose Material 3 Expressive. Navigation 3 with a list-detail scene strategy, and `NavigationSuiteScaffold` (bar on phones, rail on larger screens). `MuzikTheme` in `MainActivity.kt` sets the Allo variable font (`res/font/allo.ttf`, Allo 1.1.1 from https://allo.joshpuckett.me/). Display and headline styles use optical size 32, other styles use 14. Its OFL license ships in `assets/licenses/Allo-OFL.txt`. Allo has no Cyrillic, Greek, or CJK glyphs; Android falls back to the system font for them.
 
 ## Rules
@@ -71,6 +74,8 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 - LRCLIB gets the `Muzik/<version> ( https://github.com/kacigaya/muzik )` User-Agent. YouTube requests use a generic browser User-Agent. Send no personal data.
 - Downloads are private to the app. Other apps cannot read them, and uninstalling Muzik deletes them.
 - The app is GPL-3.0 because it ships NewPipeExtractor.
-- `data/YouTube.kt` `artworkUrl` asks `lh3.googleusercontent.com` and `yt3.ggpht.com` for the image size on screen (226, 544, or 1200 pixels). Other hosts keep their URL. Search suggestions come from NewPipe's `YoutubeSuggestionExtractor` after a 250 ms pause in typing.
+- `data/YouTube.kt` `artworkCandidates` requests Google artwork at 226, 544, or 1200 pixels and offers smaller fallbacks. Supported hosts include `yt3.googleusercontent.com`, `lh3.googleusercontent.com`, and `yt3.ggpht.com`. Radio reuses square covers cached for up to 512 video IDs. Other radio tracks use YouTube video frames.
+- For a square display, center-crop widescreen frames. `artworkCrop` describes the usual letterbox on unsigned `sddefault.jpg` and `hqdefault.jpg`. Apply its bounds before the center square when the downloaded frame has that padding. Older 4:3 frames can fill the image. Some videos return 404 for the larger variants, so Media3 and the widget use the reliable `hqdefault.jpg` for signed video frames. The widget gets its URL from Media3 when the player reports a track.
+- Search suggestions show matching history first. NewPipe's `YoutubeSuggestionExtractor` adds remote suggestions after a 250 ms pause in typing.
 - The redroid device has a release-signed `app.muzik`. A debug APK cannot replace it without an uninstall, which deletes its test data. For a live check, build `:app:assembleRelease` with the local key (`MUZIK_KEYSTORE=~/.config/muzik/muzik-release.p12`, alias `muzik`, the password file for both passwords) and run `adb install -r`.
 - Live checks on this host: the redroid devices (`adb devices`) share the server's IP address, which YouTube blocks. Search and album pages work there, but playback and downloads fail with "Sign in to confirm that you're not a bot". Test playback on a real phone.

@@ -3,6 +3,14 @@
 package app.muzik.ui
 
 import android.Manifest
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.FilterChip
+import app.muzik.data.TopResult
+import app.muzik.data.topResult
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -148,7 +156,8 @@ private val TrackListSaver = Saver<List<Track>?, String>(
 )
 
 private val GRID = GridCells.Adaptive(360.dp)
-private val LIST_PADDING = PaddingValues(bottom = 16.dp)
+@Composable
+private fun listPadding() = PaddingValues(bottom = 16.dp + LocalMiniPlayerInset.current)
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -240,59 +249,66 @@ fun MuzikRoot(model: MuzikViewModel) {
             },
         ) {
             Column(Modifier.fillMaxSize()) {
-                NavDisplay(
-                    backStack = backStack,
-                    onBack = { backStack.removeAt(backStack.lastIndex) },
-                    sceneStrategies = listOf(strategy),
-                    modifier = Modifier.weight(1f),
-                    transitionSpec = {
-                        slideInHorizontally(slide) { it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { -it / 6 } + fadeOut(fade)
-                    },
-                    popTransitionSpec = {
-                        slideInHorizontally(slide) { -it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { it / 6 } + fadeOut(fade)
-                    },
-                    predictivePopTransitionSpec = { edge ->
-                        val shift = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
-                        fadeIn(fade) + scaleIn(initialScale = 0.95f) togetherWith
-                            scaleOut(targetScale = 0.9f) + slideOutHorizontally { shift * it / 10 } + fadeOut()
-                    },
-                    entryProvider = entryProvider {
-                        entry<HomeKey>(metadata = placeholder) { HomeScreen(model, actions) }
-                        entry<SearchKey>(metadata = placeholder) {
-                            SearchScreen(model, actions, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
-                        }
-                        entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail) }
-                        entry<ScrobbleKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                            Screen("Scrobbling", back) { modifier -> ScrobbleSettings(model, modifier) }
-                        }
-                        entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                            val likes by model.likes.collectAsState()
-                            TrackListScreen(model, "Liked songs", likes, actions, back, empty = "Songs you like appear here.")
-                        }
-                        entry<DownloadsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                            val downloaded by model.downloadedTracks.collectAsState()
-                            TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.")
-                        }
-                        entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                            CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
-                        }
-                        entry<ArtistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                            ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
-                        }
-                        entry<PlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                            PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
-                        }
-                        entry<ImportPlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                            Screen("Import playlist", back) { modifier ->
-                                PlaylistImportContent(model, modifier) {
-                                    if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
+                Box(Modifier.weight(1f)) {
+                    CompositionLocalProvider(LocalMiniPlayerInset provides if (player.current != null) MINI_PLAYER_HEIGHT + 16.dp else 0.dp) {
+                        NavDisplay(
+                            backStack = backStack,
+                            onBack = { backStack.removeAt(backStack.lastIndex) },
+                            sceneStrategies = listOf(strategy),
+                            modifier = Modifier.fillMaxSize(),
+                            transitionSpec = {
+                                slideInHorizontally(slide) { it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { -it / 6 } + fadeOut(fade)
+                            },
+                            popTransitionSpec = {
+                                slideInHorizontally(slide) { -it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { it / 6 } + fadeOut(fade)
+                            },
+                            predictivePopTransitionSpec = { edge ->
+                                val shift = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
+                                fadeIn(fade) + scaleIn(initialScale = 0.95f) togetherWith
+                                    scaleOut(targetScale = 0.9f) + slideOutHorizontally { shift * it / 10 } + fadeOut()
+                            },
+                            entryProvider = entryProvider {
+                                entry<HomeKey>(metadata = placeholder) { HomeScreen(model, actions) }
+                                entry<SearchKey>(metadata = placeholder) {
+                                    SearchScreen(model, actions, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
                                 }
-                            }
-                        }
-                    },
-                )
-                if (player.current != null) {
-                    Box(Modifier.fillMaxWidth().padding(8.dp).height(MINI_PLAYER_HEIGHT).onGloballyPositioned { miniSlot = it.boundsInRoot() })
+                                entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail) }
+                                entry<ScrobbleKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                                    Screen("Scrobbling", back) { modifier -> ScrobbleSettings(model, modifier) }
+                                }
+                                entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                                    val likes by model.likes.collectAsState()
+                                    TrackListScreen(model, "Liked songs", likes, actions, back, empty = "Songs you like appear here.")
+                                }
+                                entry<DownloadsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                                    val downloaded by model.downloadedTracks.collectAsState()
+                                    TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.")
+                                }
+                                entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                                    CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
+                                }
+                                entry<ArtistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                                    ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
+                                }
+                                entry<PlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                                    PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
+                                }
+                                entry<ImportPlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                                    Screen("Import playlist", back) { modifier ->
+                                        PlaylistImportContent(model, modifier) {
+                                            if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    if (player.current != null) {
+                        Box(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp).height(MINI_PLAYER_HEIGHT)
+                                .onGloballyPositioned { miniSlot = it.boundsInRoot() },
+                        )
+                    }
                 }
                 SnackbarHost(snackbar)
             }
@@ -363,8 +379,9 @@ private fun LazyGridScope.tracks(
     keyPrefix: String,
     onRemove: ((Track) -> Unit)? = null,
     removeLabel: String = "Remove",
+    limit: Int = tracks.size,
 ) {
-    itemsIndexed(tracks, key = { index, track -> "$keyPrefix-$index-${track.id}" }) { index, track ->
+    itemsIndexed(tracks.take(limit), key = { index, track -> "$keyPrefix-$index-${track.id}" }) { index, track ->
         TrackRow(
             track, track.id in liked, downloads[track.id], track.id == currentId, actions,
             onClick = { model.play(tracks, index) },
@@ -374,6 +391,8 @@ private fun LazyGridScope.tracks(
     }
 }
 
+private enum class SearchFilter(val label: String) { All("All"), Songs("Songs"), Albums("Albums"), Artists("Artists"), Playlists("Playlists") }
+
 @Composable
 private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (MusicCollection) -> Unit, openArtist: (Artist) -> Unit) {
     val searchBar = rememberSearchBarState()
@@ -381,18 +400,27 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (Mu
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val search by model.search.collectAsState()
+    val query by model.searchQuery.collectAsState()
     val suggestions by model.searchSuggestions.collectAsState()
+    val recent by model.recentSearches.collectAsState()
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
+    var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
     val expanded = searchBar.currentValue == SearchBarValue.Expanded
     LaunchedEffect(text, searchBar) {
         snapshotFlow { if (searchBar.currentValue == SearchBarValue.Expanded) text.text.toString() else "" }.collect(model::suggest)
     }
-    val submit: (String) -> Unit = { query ->
-        keyboard?.hide()
-        model.search(query)
-        scope.launch { searchBar.animateToCollapsed() }
+    LaunchedEffect(query) { if (query.isNotEmpty() && !expanded) text.setTextAndPlaceCursorAtEnd(query) }
+    val submit: (String) -> Unit = { typed ->
+        val clean = typed.trim()
+        if (clean.isNotEmpty()) {
+            text.setTextAndPlaceCursorAtEnd(clean)
+            keyboard?.hide()
+            filter = SearchFilter.All
+            model.search(clean)
+            scope.launch { searchBar.animateToCollapsed() }
+        }
     }
     val inputField = @Composable {
         SearchBarDefaults.InputField(
@@ -413,54 +441,190 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, open: (Mu
         )
     }
     ExpandedFullScreenSearchBar(state = searchBar, inputField = inputField) {
+        val typing = text.text.isNotBlank()
         LazyColumn {
-            items(suggestions, key = { it }) { suggestion ->
-                ListItem(
-                    onClick = {
-                        text.setTextAndPlaceCursorAtEnd(suggestion)
-                        submit(suggestion)
-                    },
-                    leadingContent = { Icon(painterResource(R.drawable.ic_search), null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                ) { Text(suggestion, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            if (!typing && recent.isNotEmpty()) item(key = 0) { SearchSectionTitle("Recent searches") }
+            items(if (typing) suggestions else recent, key = { "term-$it" }) { item ->
+                val past = recent.any { it.equals(item, ignoreCase = true) }
+                SearchTermRow(item, past, onClick = { submit(item) }, onRemove = { model.removeRecentSearch(item) })
             }
         }
     }
-    Screen("Search", null) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
-            full("field") {
-                SearchBar(state = searchBar, inputField = inputField, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-            }
+    Column(Modifier.fillMaxSize()) {
+        SearchBar(
+            state = searchBar,
+            inputField = inputField,
+            modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        LazyVerticalGrid(GRID, Modifier.fillMaxSize(), contentPadding = listPadding()) {
             when (val state = search) {
-                Loadable.Idle -> full("idle") { Message("Search YouTube Music. Playback and downloads run on this phone.") }
+                Loadable.Idle -> {
+                    if (recent.isEmpty()) {
+                        full("idle") { Message("Find songs, albums, artists, and playlists. Playback and downloads run on this phone.") }
+                    } else {
+                        item(key = 0, span = { GridItemSpan(maxLineSpan) }) {
+                            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Recent searches",
+                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                    modifier = Modifier.weight(1f).semantics { heading() },
+                                )
+                                TextButton(model::clearRecentSearches) { Text("Clear all") }
+                            }
+                        }
+                        items(recent, key = { "term-$it" }) { item ->
+                            SearchTermRow(item, past = true, onClick = { submit(item) }, onRemove = { model.removeRecentSearch(item) })
+                        }
+                    }
+                }
                 Loadable.Loading -> full("loading") { Loading() }
-                is Loadable.Failed -> full("failed") { Message(state.message, "Try again") { model.search(text.text.toString()) } }
+                is Loadable.Failed -> full("failed") { Message(state.message, "Try again") { model.search(query) } }
                 is Loadable.Ready -> {
                     val results = state.value
-                    if (results.songs.isEmpty() && results.albums.isEmpty() && results.playlists.isEmpty() && results.artists.isEmpty()) {
-                        full("empty") { Message("No results. Try other words.") }
+                    val counts = mapOf(
+                        SearchFilter.Songs to results.songs.size,
+                        SearchFilter.Albums to results.albums.size,
+                        SearchFilter.Artists to results.artists.size,
+                        SearchFilter.Playlists to results.playlists.size,
+                    )
+                    if (counts.values.all { it == 0 }) {
+                        full("empty") { Message("No results for \"$query\". Check the spelling or try other words.") }
+                        return@LazyVerticalGrid
                     }
-                    if (results.artists.isNotEmpty()) {
-                        sectionTitle("Artists")
-                        full("row-artists") {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                items(results.artists, key = { it.id }) { artist -> ArtistCard(artist) { openArtist(artist) } }
+                    full("filters") {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SearchFilter.entries.filter { it == SearchFilter.All || (counts[it] ?: 0) > 0 }.forEach { option ->
+                                FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option.label) })
                             }
                         }
                     }
-                    for ((label, list) in listOf("Albums" to results.albums, "Playlists" to results.playlists)) {
-                        if (list.isEmpty()) continue
-                        sectionTitle(label)
-                        full("row-$label") {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                items(list, key = { it.id }) { collection -> CollectionCard(collection) { open(collection) } }
+                    val current = player.current?.id
+                    when (filter) {
+                        SearchFilter.All -> {
+                            topResult(query, results)?.let { top ->
+                                full("top") {
+                                    TopResultCard(top) {
+                                        when (top) {
+                                            is TopResult.ArtistResult -> openArtist(top.artist)
+                                            is TopResult.AlbumResult -> open(top.album)
+                                            is TopResult.SongResult -> model.play(results.songs, results.songs.indexOf(top.track).coerceAtLeast(0))
+                                        }
+                                    }
+                                }
+                            }
+                            if (results.songs.isNotEmpty()) {
+                                sectionTitle("Songs")
+                                tracks(model, results.songs, liked, downloads, current, actions, "song", limit = 4)
+                                if (results.songs.size > 4) full("all-songs") {
+                                    TextButton({ filter = SearchFilter.Songs }, Modifier.padding(horizontal = 8.dp)) { Text("Show all songs") }
+                                }
+                            }
+                            if (results.albums.isNotEmpty()) {
+                                sectionTitle("Albums")
+                                full("row-albums") {
+                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        items(results.albums, key = { it.id }) { collection -> CollectionCard(collection) { open(collection) } }
+                                    }
+                                }
+                            }
+                            if (results.artists.isNotEmpty()) {
+                                sectionTitle("Artists")
+                                full("row-artists") {
+                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        items(results.artists, key = { it.id }) { artist -> ArtistCard(artist) { openArtist(artist) } }
+                                    }
+                                }
+                            }
+                            if (results.playlists.isNotEmpty()) {
+                                sectionTitle("Playlists")
+                                full("row-playlists") {
+                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        items(results.playlists, key = { it.id }) { collection -> CollectionCard(collection) { open(collection) } }
+                                    }
+                                }
                             }
                         }
+                        SearchFilter.Songs -> tracks(model, results.songs, liked, downloads, current, actions, "song")
+                        SearchFilter.Albums, SearchFilter.Playlists -> {
+                            val list = if (filter == SearchFilter.Albums) results.albums else results.playlists
+                            items(list, key = { "collection-${it.id}" }) { collection ->
+                                ResultRow(collection.title, collection.subtitle, collection.thumbnail, round = false) { open(collection) }
+                            }
+                        }
+                        SearchFilter.Artists -> items(results.artists, key = { "artist-${it.id}" }) { artist ->
+                            ResultRow(artist.name, "Artist", artist.thumbnail, round = true) { openArtist(artist) }
+                        }
                     }
-                    if (results.songs.isNotEmpty()) {
-                        sectionTitle("Songs")
-                        tracks(model, results.songs, liked, downloads, player.current?.id, actions, "song")
-                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchSectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMediumEmphasized,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun SearchTermRow(term: String, past: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
+    ListItem(
+        onClick = onClick,
+        leadingContent = { Icon(painterResource(if (past) R.drawable.ic_history else R.drawable.ic_search), null) },
+        trailingContent = if (past) {
+            { IconButton(onRemove) { Icon(painterResource(R.drawable.ic_close), "Remove $term from recent searches") } }
+        } else {
+            null
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    ) { Text(term, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+}
+
+@Composable
+private fun ResultRow(title: String, subtitle: String, thumbnail: String?, round: Boolean, onClick: () -> Unit) {
+    ListItem(
+        onClick = onClick,
+        leadingContent = { Artwork(thumbnail, 56.dp, shape = if (round) CircleShape else artworkShape(56.dp)) },
+        supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    ) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+@Composable
+private fun TopResultCard(top: TopResult, onClick: () -> Unit) {
+    val (kind, title, subtitle, thumbnail) = when (top) {
+        is TopResult.ArtistResult -> listOf("Artist", top.artist.name, "", top.artist.thumbnail)
+        is TopResult.AlbumResult -> listOf("Album", top.album.title, top.album.subtitle, top.album.thumbnail)
+        is TopResult.SongResult -> listOf("Song", top.track.title, top.track.artist, top.track.thumbnail)
+    }
+    val song = top is TopResult.SongResult
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = RoundedCornerShape(28.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(
+            Modifier.clickable(role = Role.Button, onClickLabel = if (song) "Play" else "Open", onClick = onClick).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Artwork(thumbnail, 88.dp, shape = if (top is TopResult.ArtistResult) CircleShape else RoundedCornerShape(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Top result · ${kind.orEmpty()}", style = MaterialTheme.typography.labelLarge)
+                Text(title.orEmpty(), style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!subtitle.isNullOrEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (song) {
+                Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_play_arrow), null, tint = MaterialTheme.colorScheme.onPrimary)
                 }
             }
         }
@@ -477,7 +641,7 @@ private fun HomeScreen(model: MuzikViewModel, actions: TrackActions) {
     val player by model.player.collectAsState()
     LaunchedEffect(recent.firstOrNull()?.id) { model.loadSuggestions(recent) }
     Screen("Muzik", null, leading = { Logo() }) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
+        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             if (recent.isEmpty()) {
                 full("empty") { Message("Songs you play appear here. Search for music to start.") }
                 return@LazyVerticalGrid
@@ -555,7 +719,7 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
     Screen(artist.name, onBack) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
+        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             full("header") {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Artwork(artist.thumbnail, 200.dp, shape = MaterialShapes.Cookie12Sided.toShape())
@@ -601,7 +765,7 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit) {
         TextButton(onClick = { open(ScrobbleKey) }) { Text("Scrobbling") }
         LibraryBackupAction(model)
     }) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
+        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             full("collections") {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LibraryCard(
@@ -687,7 +851,7 @@ private fun TrackListScreen(model: MuzikViewModel, title: String, tracks: List<T
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
     Screen(title, onBack) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
+        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             if (tracks.isEmpty()) full("empty") { Message(empty) } else {
                 full("actions") { PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }) }
                 tracks(model, tracks, liked, downloads, player.current?.id, actions, "list")
@@ -749,7 +913,7 @@ private fun CollectionScreen(
             )
         }
     }) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
+        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             full("header") {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Artwork(collection.thumbnail, 240.dp)
@@ -813,7 +977,7 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
         IconButton({ renaming = true }) { Icon(painterResource(R.drawable.ic_edit), "Rename playlist") }
         IconButton({ deleting = true }) { Icon(painterResource(R.drawable.ic_delete), "Delete playlist") }
     }) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = LIST_PADDING) {
+        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") } else {
                 full("actions") {
                     PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }) {

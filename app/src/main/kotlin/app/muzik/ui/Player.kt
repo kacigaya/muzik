@@ -1,6 +1,23 @@
 package app.muzik.ui
 
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.animation.AnimatedVisibility
+import app.muzik.data.Track
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import kotlin.math.abs
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -172,41 +189,66 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
             }
         }
     }
-    val colors = MaterialTheme.colorScheme
+    val scheme = rememberArtworkScheme(state.current?.thumbnail)
     val showMini by remember { derivedStateOf { progress.value < 0.25f } }
     val showFull by remember { derivedStateOf { progress.value > 0f } }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val full = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        Box(
-            Modifier
-                .layout { measurable, _ ->
-                    val bounds = lerp(slot, full, progress.value.coerceIn(0f, 1f))
-                    val width = bounds.width.roundToInt()
-                    val height = bounds.height.roundToInt()
-                    val placeable = measurable.measure(Constraints.fixed(width, height))
-                    layout(width, height) { placeable.place(bounds.left.roundToInt(), bounds.top.roundToInt()) }
+    val expanded by remember { derivedStateOf { progress.value > 0.5f } }
+    SystemBarIcons(light = scheme.primaryContainer.luminance() > 0.5f, enabled = expanded)
+    MaterialTheme(colorScheme = scheme) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val full = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            Box(
+                Modifier
+                    .layout { measurable, _ ->
+                        val bounds = lerp(slot, full, progress.value.coerceIn(0f, 1f))
+                        val width = bounds.width.roundToInt()
+                        val height = bounds.height.roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(width, height))
+                        layout(width, height) { placeable.place(bounds.left.roundToInt(), bounds.top.roundToInt()) }
+                    }
+                    .graphicsLayer {
+                        shape = RoundedCornerShape(lerp(20.dp, 0.dp, progress.value.coerceIn(0f, 1f)))
+                        clip = true
+                        shadowElevation = (1f - progress.value.coerceIn(0f, 1f)) * 6.dp.toPx()
+                    }
+                    .drawBehind { drawRect(scheme.primaryContainer) }
+                    .nestedScroll(scroll)
+                    .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) }),
+            ) {
+                if (showFull) {
+                    FullPlayer(
+                        model, actions, state, onClose = { onOpenChange(false) },
+                        Modifier
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(Constraints.fixed(full.width.roundToInt(), full.height.roundToInt()))
+                                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+                            }
+                            .graphicsLayer { alpha = ((progress.value - 0.15f) / 0.6f).coerceIn(0f, 1f) },
+                    )
                 }
-                .graphicsLayer {
-                    shape = RoundedCornerShape(lerp(20.dp, 0.dp, progress.value.coerceIn(0f, 1f)))
-                    clip = true
+                if (showMini) {
+                    MiniPlayer(state, model, onOpen = { onOpenChange(true) }, Modifier.graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) })
                 }
-                .drawBehind { drawRect(lerp(colors.surfaceContainerHigh, colors.primaryContainer, progress.value.coerceIn(0f, 1f))) }
-                .nestedScroll(scroll)
-                .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) }),
-        ) {
-            if (showFull) {
-                FullPlayer(
-                    model, actions, state, onClose = { onOpenChange(false) },
-                    Modifier
-                        .layout { measurable, constraints ->
-                            val placeable = measurable.measure(Constraints.fixed(full.width.roundToInt(), full.height.roundToInt()))
-                            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
-                        }
-                        .graphicsLayer { alpha = ((progress.value - 0.15f) / 0.6f).coerceIn(0f, 1f) },
-                )
             }
-            if (showMini) {
-                MiniPlayer(state, model, onOpen = { onOpenChange(true) }, Modifier.graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) })
+    }
+    }
+}
+
+@Composable
+private fun SystemBarIcons(light: Boolean, enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, light, enabled) {
+        val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        val before = bars?.let { it.isAppearanceLightStatusBars to it.isAppearanceLightNavigationBars }
+        if (enabled && bars != null) {
+            bars.isAppearanceLightStatusBars = light
+            bars.isAppearanceLightNavigationBars = light
+        }
+        onDispose {
+            if (bars != null && before != null) {
+                bars.isAppearanceLightStatusBars = before.first
+                bars.isAppearanceLightNavigationBars = before.second
             }
         }
     }
@@ -222,39 +264,53 @@ fun sheetTarget(progress: Float, velocity: Float): Float = when {
 @Composable
 private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, onOpen: () -> Unit, modifier: Modifier) {
     val track = state.current ?: return
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-        Row(
-            modifier.fillMaxWidth().height(MINI_PLAYER_HEIGHT)
-                .clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen)
-                .padding(start = 8.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Artwork(track.thumbnail, 48.dp)
-            Column(Modifier.weight(1f)) {
-                Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    state.error ?: track.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                if (state.durationMs > 0) {
-                    CircularProgressIndicator(
-                        progress = { (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxSize(),
-                        strokeWidth = 3.dp,
-                        trackColor = MaterialTheme.colorScheme.secondaryContainer,
-                        gapSize = 0.dp,
+    val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val swipe = remember { Animatable(0f) }
+    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
+        BoxWithConstraints(modifier.fillMaxWidth().height(MINI_PLAYER_HEIGHT)) {
+            val skipAt = constraints.maxWidth * 0.3f
+            Row(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        translationX = swipe.value
+                        alpha = 1f - (abs(swipe.value) / constraints.maxWidth).coerceIn(0f, 0.6f)
+                    }
+                    .draggable(
+                        rememberDraggableState { delta -> scope.launch(start = CoroutineStart.UNDISPATCHED) { swipe.snapTo(swipe.value + delta) } },
+                        Orientation.Horizontal,
+                        onDragStopped = {
+                            when {
+                                swipe.value < -skipAt && state.hasNext -> model.next()
+                                swipe.value > skipAt -> model.previous()
+                            }
+                            swipe.animateTo(0f, spring)
+                        },
+                    )
+                    .clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen)
+                    .padding(start = 8.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Artwork(track.thumbnail, 48.dp, Modifier.padding(end = 8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        state.error ?: track.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (state.error != null) colors.error else colors.onPrimaryContainer.copy(alpha = 0.75f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                PlayPause(state, model, Modifier.size(36.dp), iconSize = 20.dp, playingCorner = 12.dp)
-            }
-            IconButton(model::next, enabled = state.hasNext) {
-                Icon(painterResource(R.drawable.ic_skip_next), "Next track")
+                IconButton(model::previous) {
+                    Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
+                }
+                PlayPause(state, model, Modifier.size(44.dp), iconSize = 22.dp, playingCorner = 14.dp)
+                IconButton(model::next, enabled = state.hasNext) {
+                    Icon(painterResource(R.drawable.ic_skip_next), "Next track")
+                }
             }
         }
     }
@@ -282,9 +338,17 @@ private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: Play
     CompositionLocalProvider(LocalContentColor provides onContainer) {
         Box(modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    IconButton(onClose, Modifier.align(Alignment.CenterStart).focusRequester(closeFocus)) { Icon(painterResource(R.drawable.ic_expand_more), "Close player") }
-                    Box(Modifier.align(Alignment.Center).size(32.dp, 4.dp).background(onContainer.copy(alpha = 0.4f), CircleShape))
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(64.dp, 48.dp)
+                            .focusRequester(closeFocus)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClick = onClose)
+                            .semantics { contentDescription = "Close player" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(32.dp, 4.dp).background(onContainer.copy(alpha = 0.4f), CircleShape))
+                    }
                 }
                 val labels = listOf("Playing", "Lyrics", "Queue")
                 Row(
@@ -327,80 +391,96 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
     val liked by model.likedIds.collectAsState()
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     val tint = onContainer.copy(alpha = 0.12f)
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        BoxWithConstraints { Artwork(track.thumbnail, minOf(320.dp, maxWidth)) }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(track.title, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, style = MaterialTheme.typography.bodyLarge, color = onContainer.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            val isLiked = track.id in liked
-            val likeCorner by animateDpAsState(if (isLiked) 16.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "like shape")
-            FilledIconButton(
-                { actions.onLike(track) },
-                Modifier.size(48.dp),
-                shape = RoundedCornerShape(likeCorner),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (isLiked) MaterialTheme.colorScheme.tertiaryContainer else tint,
-                    contentColor = if (isLiked) MaterialTheme.colorScheme.onTertiaryContainer else onContainer,
-                ),
-            ) {
-                Icon(
-                    painterResource(if (isLiked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline),
-                    if (isLiked) "Remove from liked songs" else "Add to liked songs",
-                )
-            }
-        }
-        val duration = state.durationMs.coerceAtLeast(1)
-        val slider = remember(duration) { SliderState(state.positionMs.toFloat().coerceIn(0f, duration.toFloat()), 0, 0f..duration.toFloat()) }
-        LaunchedEffect(slider, state.positionMs) { if (!slider.isDragging) slider.value = state.positionMs.toFloat() }
-        val shown = slider.value
-        Column {
-            Slider(
-                state = slider,
-                onValueChange = { slider.value = it },
-                onValueChangeFinished = { model.seek(slider.value.toLong()) },
-                enabled = state.durationMs > 0,
-                colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
-                track = {
-                    LinearWavyProgressIndicator(
-                        progress = { slider.coercedValueAsFraction },
-                        modifier = Modifier.fillMaxWidth(),
-                        trackColor = onContainer.copy(alpha = 0.22f),
-                        amplitude = { if (state.playing) 1f else 0f },
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val artwork = minOf(400.dp, maxWidth - 48.dp, maxHeight - 440.dp).coerceAtLeast(120.dp)
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        ) {
+            Artwork(track.thumbnail, artwork, shape = RoundedCornerShape(28.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, style = MaterialTheme.typography.bodyLarge, color = onContainer.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val isLiked = track.id in liked
+                val likeCorner by animateDpAsState(if (isLiked) 16.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "like shape")
+                FilledIconButton(
+                    { actions.onLike(track) },
+                    Modifier.size(48.dp),
+                    shape = RoundedCornerShape(likeCorner),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (isLiked) MaterialTheme.colorScheme.tertiaryContainer else tint,
+                        contentColor = if (isLiked) MaterialTheme.colorScheme.onTertiaryContainer else onContainer,
+                    ),
+                ) {
+                    Icon(
+                        painterResource(if (isLiked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline),
+                        if (isLiked) "Remove from liked songs" else "Add to liked songs",
                     )
-                },
-                modifier = Modifier.semantics { stateDescription = "${formatTime(shown.toLong())} of ${formatTime(state.durationMs)}" },
-            )
-            Row {
-                Text(formatTime(shown.toLong()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                Text(if (state.durationMs > 0) formatTime(state.durationMs) else "--:--", style = MaterialTheme.typography.labelMedium)
+                }
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val side = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = onContainer)
-            FilledIconButton(model::previous, Modifier.size(72.dp, 96.dp), shape = RoundedCornerShape(36.dp), colors = side) {
-                Icon(painterResource(R.drawable.ic_skip_previous), "Previous track", Modifier.size(32.dp))
+            val duration = state.durationMs.coerceAtLeast(1)
+            val slider = remember(duration) { SliderState(state.positionMs.toFloat().coerceIn(0f, duration.toFloat()), 0, 0f..duration.toFloat()) }
+            LaunchedEffect(slider, state.positionMs) { if (!slider.isDragging) slider.value = state.positionMs.toFloat() }
+            val shown = slider.value
+            val seekInteraction = remember { MutableInteractionSource() }
+            Column {
+                Slider(
+                    state = slider,
+                    onValueChange = { slider.value = it },
+                    onValueChangeFinished = { model.seek(slider.value.toLong()) },
+                    enabled = state.durationMs > 0,
+                    colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
+                    interactionSource = seekInteraction,
+                    thumb = {
+                        SliderDefaults.Thumb(
+                            interactionSource = seekInteraction,
+                            colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
+                            enabled = state.durationMs > 0,
+                            thumbSize = DpSize(10.dp, 44.dp),
+                        )
+                    },
+                    track = {
+                        val thick = with(LocalDensity.current) { Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round) }
+                        LinearWavyProgressIndicator(
+                            progress = { slider.coercedValueAsFraction },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(26.dp),
+                            trackColor = onContainer.copy(alpha = 0.22f),
+                            stroke = thick,
+                            trackStroke = thick,
+                            amplitude = { if (state.playing) 1f else 0f },
+                        )
+                    },
+                    modifier = Modifier.semantics { stateDescription = "${formatTime(shown.toLong())} of ${formatTime(state.durationMs)}" },
+                )
+                Row {
+                    Text(formatTime(shown.toLong()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                    Text(if (state.durationMs > 0) formatTime(state.durationMs) else "--:--", style = MaterialTheme.typography.labelMedium)
+                }
             }
-            PlayPause(state, model, Modifier.size(144.dp, 96.dp), iconSize = 40.dp, playingCorner = 28.dp)
-            FilledIconButton(model::next, Modifier.size(72.dp, 96.dp), enabled = state.hasNext, shape = RoundedCornerShape(36.dp), colors = side) {
-                Icon(painterResource(R.drawable.ic_skip_next), "Next track", Modifier.size(32.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val side = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = onContainer)
+                FilledIconButton(model::previous, Modifier.size(72.dp, 96.dp), shape = RoundedCornerShape(36.dp), colors = side) {
+                    Icon(painterResource(R.drawable.ic_skip_previous), "Previous track", Modifier.size(32.dp))
+                }
+                PlayPause(state, model, Modifier.size(144.dp, 96.dp), iconSize = 40.dp, playingCorner = 28.dp)
+                FilledIconButton(model::next, Modifier.size(72.dp, 96.dp), enabled = state.hasNext, shape = RoundedCornerShape(36.dp), colors = side) {
+                    Icon(painterResource(R.drawable.ic_skip_next), "Next track", Modifier.size(32.dp))
+                }
             }
-        }
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = CircleShape) {
-            Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                RepeatButton(state.repeatMode, model::cycleRepeat)
-                SleepButton(model)
+            Surface(color = tint, contentColor = onContainer, shape = CircleShape) {
+                Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    RepeatButton(state.repeatMode, model::cycleRepeat)
+                    SleepButton(model)
+                }
             }
-        }
-        SleepStatus(model)
-        state.error?.let { error ->
-            Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            TextButton(model::retry) { Text("Retry") }
+            SleepStatus(model)
+            state.error?.let { error ->
+                Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                TextButton(model::retry) { Text("Retry") }
+            }
         }
     }
 }
@@ -426,7 +506,7 @@ private fun ToggleIcon(on: Boolean, onClick: () -> Unit, modifier: Modifier, con
         shape = RoundedCornerShape(corner),
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-            contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else LocalContentColor.current,
         ),
         content = content,
     )
@@ -471,34 +551,34 @@ private fun SleepStatus(model: MuzikViewModel) {
             delay(1_000)
         }
     }
-    sleepLabel(sleep, now)?.let { Text(it, style = MaterialTheme.typography.labelLargeEmphasized) }
+    Text(sleepLabel(sleep, now).orEmpty(), style = MaterialTheme.typography.labelLargeEmphasized)
 }
 
 @Composable
 private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
+    val track = state.current ?: return
     val lyrics by model.lyrics.collectAsState()
     val offset by model.lyricsOffset.collectAsState()
-    when (val current = lyrics) {
-        Loadable.Idle, Loadable.Loading -> Loading()
-        is Loadable.Failed -> Message("Could not load lyrics.", "Try again") { state.current?.let(model::loadLyrics) }
-        is Loadable.Ready -> {
-            val value = current.value ?: return Message("No lyrics found for this song.")
-            if (!value.synced) {
-                val text = remember(value) { value.text.lines().joinToString("\n") { line -> romanize(line)?.let { "$line\n$it" } ?: line } }
-                Text(text, Modifier.verticalScroll(rememberScrollState()).padding(24.dp), style = MaterialTheme.typography.bodyLarge)
-                return
-            }
-            val romanized = remember(value) { value.lines.map { romanize(it.text) } }
-            val active = currentLine(value.lines, state.positionMs - offset)
-            val list = rememberLazyListState()
-            LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
-            Column {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatOffset(offset), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 2)
-                    TextButton({ model.shiftLyrics(-500) }) { Text("Earlier") }
-                    TextButton({ model.shiftLyrics(500) }) { Text("Later") }
-                    TextButton(model::resetLyricsOffset, enabled = offset != 0L) { Text("Reset") }
+    val synced = (lyrics as? Loadable.Ready)?.value?.synced == true
+    Column {
+        LyricsHeader(offset, synced, model)
+        when (val current = lyrics) {
+            Loadable.Idle, Loadable.Loading -> Loading()
+            is Loadable.Failed -> Message("Could not load lyrics.", "Try again") { model.loadLyrics(track) }
+            is Loadable.Ready -> {
+                val value = current.value ?: return@Column Message("No lyrics found for this song.")
+                if (!value.synced) {
+                    val text = remember(value) { value.text.lines().joinToString("\n") { line -> romanize(line)?.let { "$line\n$it" } ?: line } }
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
+                        Text(text, style = MaterialTheme.typography.titleLarge)
+                        LyricsCredit()
+                    }
+                    return@Column
                 }
+                val romanized = remember(value) { value.lines.map { romanize(it.text) } }
+                val active = currentLine(value.lines, state.positionMs - offset)
+                val list = rememberLazyListState()
+                LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
                 LazyColumn(state = list, modifier = Modifier.padding(horizontal = 24.dp)) {
                     itemsIndexed(value.lines) { index, line ->
                         Column(
@@ -508,17 +588,71 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
                             Text(
                                 line.text.ifBlank { "♪" },
                                 style = if (index == active) MaterialTheme.typography.headlineSmallEmphasized else MaterialTheme.typography.titleLarge,
-                                color = if (index == active) LocalContentColor.current else LocalContentColor.current.copy(alpha = 0.7f),
+                                color = if (index == active) LocalContentColor.current else LocalContentColor.current.copy(alpha = 0.55f),
                             )
                             romanized[index]?.let {
-                                Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.8f))
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
                             }
                         }
                     }
+                    item { LyricsCredit() }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun LyricsHeader(offset: Long, synced: Boolean, model: MuzikViewModel) {
+    var timing by rememberSaveable { mutableStateOf(false) }
+    val content = LocalContentColor.current
+    val quiet = content.copy(alpha = 0.7f)
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp).height(40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnimatedVisibility(timing && synced, Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ model.shiftLyrics(-500) }, Modifier.size(36.dp)) {
+                    Icon(painterResource(R.drawable.ic_remove), "Show lines earlier", Modifier.size(18.dp), tint = quiet)
+                }
+                Text(
+                    offsetLabel(offset),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = quiet,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(min = 52.dp).semantics { stateDescription = formatOffset(offset) },
+                )
+                IconButton({ model.shiftLyrics(500) }, Modifier.size(36.dp)) {
+                    Icon(painterResource(R.drawable.ic_add), "Show lines later", Modifier.size(18.dp), tint = quiet)
+                }
+                if (offset != 0L) TextButton(model::resetLyricsOffset) { Text("Reset", style = MaterialTheme.typography.labelLarge, color = quiet) }
+            }
+        }
+        if (!(timing && synced)) Spacer(Modifier.weight(1f))
+        if (synced) {
+            IconButton({ timing = !timing }, Modifier.size(40.dp).semantics { stateDescription = if (timing) "Open" else formatOffset(offset) }) {
+                Icon(
+                    painterResource(R.drawable.ic_timer),
+                    "Lyric timing",
+                    Modifier.size(20.dp),
+                    tint = content.copy(alpha = if (timing || offset != 0L) 0.9f else 0.55f),
+                )
+            }
+        }
+    }
+}
+
+fun offsetLabel(offsetMs: Long): String = if (offsetMs == 0L) "0.0 s" else "%+.1f s".format(java.util.Locale.US, offsetMs / 1000.0)
+
+@Composable
+private fun LyricsCredit() {
+    Text(
+        "Lyrics from LRCLIB",
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalContentColor.current.copy(alpha = 0.6f),
+        modifier = Modifier.padding(vertical = 24.dp),
+    )
 }
 
 @Composable

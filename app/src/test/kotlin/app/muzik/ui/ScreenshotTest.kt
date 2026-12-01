@@ -1,6 +1,8 @@
 package app.muzik.ui
 
+import android.content.Context
 import androidx.compose.material3.ExperimentalMaterial3Api
+import kotlinx.serialization.json.Json
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -11,7 +13,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.hasSetTextAction
@@ -58,16 +62,18 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private val tracks = listOf(
-    Track("aaaaaaaaaa1", "Morning Light", "The Harbor Lights", "Harbor Nights", null, 215),
-    Track("aaaaaaaaaa2", "Slow Tide", "The Harbor Lights", "Harbor Nights", null, 187),
-    Track("aaaaaaaaaa3", "Paper Boats", "Mira Vale", null, null, 242),
-    Track("aaaaaaaaaa4", "Lanterns", "Mira Vale", null, null, 199),
+    Track("aaaaaaaaaa1", "Morning Light", "The Harbor Lights", "Harbor Nights", coverUrl("dawn"), 215),
+    Track("aaaaaaaaaa2", "Slow Tide", "The Harbor Lights", "Harbor Nights", coverUrl("tide"), 187),
+    Track("aaaaaaaaaa3", "Paper Boats", "Mira Vale", null, coverUrl("paper"), 242),
+    Track("aaaaaaaaaa4", "Lanterns", "Mira Vale", null, coverUrl("lantern"), 199),
 )
-private val album = MusicCollection("OLAK5uy_album0001", CollectionKind.ALBUM, "Harbor Nights", "The Harbor Lights · 2 tracks", null)
-private val playlist = MusicCollection("PLplaylist000001", CollectionKind.PLAYLIST, "Quiet Evenings", "Muzik · 4 tracks", null)
-private val artist = Artist("UCharborlights00000000ab", "The Harbor Lights", null)
+private val album = MusicCollection("OLAK5uy_album0001", CollectionKind.ALBUM, "Harbor Nights", "The Harbor Lights · 2 tracks", coverUrl("dawn"))
+private val playlist = MusicCollection("PLplaylist000001", CollectionKind.PLAYLIST, "Quiet Evenings", "Muzik · 4 tracks", coverUrl("lantern"))
+private val artist = Artist("UCharborlights00000000ab", "The Harbor Lights", coverUrl("portrait"))
 private val results = SearchResults(tracks, listOf(album), listOf(playlist), listOf(artist))
 private val sampleLyrics = Lyrics("[00:00.00]First light on the water\n[00:30.00]Boats leave the harbor\n[01:00.00]We sing the slow tide home\n[01:30.00]Lanterns on the shore\n[02:00.00]Огни гавани\n")
+
+private fun chip(label: String) = hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
 
 private val openPlayer = SemanticsMatcher("opens the player") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open player" }
 
@@ -80,14 +86,23 @@ abstract class ScreenshotCase {
 
     @Before
     fun setUp() {
-        model = MuzikViewModel(app).apply {
+        prepareTestImages(app)
+        model = newModel()
+    }
+
+    protected fun seedRecentSearches(vararg queries: String) {
+        app.getSharedPreferences("search", Context.MODE_PRIVATE).edit().putString("recent", Json.encodeToString(queries.toList())).commit()
+        model = newModel()
+    }
+
+    private fun newModel() =
+        MuzikViewModel(app).apply {
             searchMusic = { results }
             collectionTracks = { tracks.take(2) }
             findLyrics = { sampleLyrics }
             artistPage = { ArtistPage(tracks.take(2), listOf(album)) }
             relatedTracks = { tracks.drop(2) }
         }
-    }
 
     protected fun show() = compose.setContent {
         MuzikTheme(dark = dark, dynamic = false) {
@@ -103,6 +118,7 @@ abstract class ScreenshotCase {
     }
 
     protected fun openAlbum() {
+        compose.onNode(chip("Albums")).performClick()
         compose.onNodeWithText("Harbor Nights").performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.collection.value is Loadable.Ready }
@@ -142,7 +158,37 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun searchRecent() {
+        seedRecentSearches("mira vale", "harbor nights", "paper boats")
+        show()
+        compose.onNodeWithText("Search").performClick()
+        capture("search_recent")
+    }
+
+    @Test
+    fun recentSearchesWithKeyLikeTextShowOnce() {
+        seedRecentSearches("recent-title", "0", "term-0")
+        show()
+        compose.onNodeWithText("Search").performClick()
+        compose.onNodeWithText("recent-title").assertExists()
+        compose.onNodeWithText("Songs, artists, albums").performClick()
+        compose.onAllNodes(hasText("term-0")).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+    }
+
+    @Test
+    fun searchTopArtistAndFilters() {
+        show()
+        compose.onNodeWithText("Search").performClick()
+        model.search("The Harbor Lights")
+        compose.waitUntil(5_000) { model.search.value is Loadable.Ready }
+        capture("search_top_artist")
+        compose.onNode(chip("Albums")).performClick()
+        capture("search_albums")
+    }
+
+    @Test
     fun searchSuggestions() {
+        seedRecentSearches("harbor nights")
         model.suggestSearch = { listOf("harbor lights", "harbor nights live") }
         show()
         compose.onNodeWithText("Search").performClick()
@@ -158,7 +204,7 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun backClosesThePlayerBeforeThePage() {
-        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000))
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
         show()
         search()
         openAlbum()
@@ -207,7 +253,8 @@ class ScreenshotTest : ScreenshotCase() {
     fun artistPage() {
         show()
         search()
-        compose.onNodeWithText("The Harbor Lights").performClick()
+        compose.onNode(chip("Artists")).performClick()
+        compose.onNode(hasText("The Harbor Lights") and hasText("Artist")).performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.artist.value is Loadable.Ready }
         capture("artist")
@@ -318,9 +365,8 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Lyrics").performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.lyrics.value is Loadable.Ready }
-        compose.onNodeWithText("Earlier").performClick()
-        compose.onNodeWithText("Earlier").performClick()
-        compose.onNodeWithText("Earlier").performClick()
+        compose.onNodeWithContentDescription("Lyric timing").performClick()
+        repeat(3) { compose.onNodeWithContentDescription("Show lines earlier").performClick() }
         capture("lyrics", wholeScreen = true)
     }
 

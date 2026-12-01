@@ -53,7 +53,7 @@ internal fun PlaylistImportContent(model: MuzikViewModel, modifier: Modifier, on
         }
     }
 
-    Column(modifier) {
+    Column(modifier.padding(bottom = LocalMiniPlayerInset.current)) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (val value = state) {
                 Loadable.Idle, is Loadable.Failed -> item {

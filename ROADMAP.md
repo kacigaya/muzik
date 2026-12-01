@@ -149,6 +149,14 @@ NewPipeExtractor already has `YoutubeSuggestionExtractor`. Wait for a short paus
 
 `bestImage` already picks the largest image that NewPipeExtractor returns. Covers on `lh3.googleusercontent.com` can request a larger size in the URL. Covers on `i.ytimg.com` are video thumbnails, so a song page can need its album cover instead. Keep `trustedArtworkUrl` checks for every new URL. The widget stays at 192 pixels.
 
+## v0.3.0: Player and search polish
+
+- [x] Take the player colors from the album cover.
+- [x] Load sharp covers for search, radio, and album songs.
+- [x] Let the mini player float above the page, with previous, play, and next buttons.
+- [x] Show recent searches, a top result, and filter chips in search.
+- [x] Move the lyric timing controls behind a small button.
+
 ## Not planned
 
 These features exist in the four projects but are not on this roadmap.

@@ -38,7 +38,7 @@ internal fun ScrobbleSettings(model: MuzikViewModel, modifier: Modifier) {
         if (change is Loadable.Ready) token = ""
     }
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = LocalMiniPlayerInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("ListenBrainz", style = MaterialTheme.typography.titleLarge)

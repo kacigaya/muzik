@@ -1,6 +1,20 @@
 package app.muzik
 
 import app.muzik.data.LyricLine
+import app.muzik.data.Artist
+import app.muzik.data.ArtworkCrop
+import app.muzik.data.CollectionKind
+import app.muzik.data.MusicCollection
+import app.muzik.data.SearchResults
+import app.muzik.data.TopResult
+import app.muzik.data.Track
+import app.muzik.data.artworkCandidates
+import app.muzik.data.artworkCrop
+import app.muzik.data.mediaArtworkUrl
+import app.muzik.data.mergeSearchSuggestions
+import app.muzik.data.recentSearchHistory
+import app.muzik.data.topResult
+import app.muzik.data.trustedArtworkUrl
 import app.muzik.data.artworkUrl
 import app.muzik.data.bestAudio
 import app.muzik.data.channelId
@@ -10,6 +24,8 @@ import app.muzik.download.contentRangeTotal
 import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
 import app.muzik.ui.queueTarget
+import app.muzik.ui.isDarkBand
+import app.muzik.ui.offsetLabel
 import app.muzik.ui.sheetTarget
 import app.muzik.ui.sleepLabel
 import app.muzik.playback.Sleep
@@ -151,10 +167,106 @@ class MuzikTest {
     }
 
     @Test
+    fun resizesSquareMusicCoversWithSmallerFallbacks() {
+        val root = "https://yt3.googleusercontent.com/CVvHUexm5663YPLyXe6B52BCivT33agz9wULampkVSrcmTHVtXnRpdSyA7SeK_xpreHg7MoBnj0VQMz0GQ"
+        val song = "$root=w120-h120-l90-rj"
+        assertEquals(
+            listOf("$root=w1200-h1200-l90-rj", "$root=w544-h544-l90-rj", "$root=w226-h226-l90-rj", song),
+            artworkCandidates(song, 960),
+        )
+        assertEquals(listOf("$root=w226-h226-l90-rj", song), artworkCandidates(song, 192))
+        assertEquals("$root=w1200-h1200-l90-rj", artworkUrl(song, 960))
+        assertEquals("$root=w544-h544-l90-rj", mediaArtworkUrl(song, 544))
+        assertEquals(song, trustedArtworkUrl(song))
+        assertEquals(ArtworkCrop(), artworkCrop(song))
+    }
+
+    @Test
+    fun usesVideoVariantsAndKeepsTheSignedFallback() {
+        val root = "https://i.ytimg.com/vi/YysBIuW9Ec4"
+        val frame = "$root/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBpGqvmetU_dWv5WOcZ19L7PSIWYA"
+        val hq = "$root/hqdefault.jpg"
+        val sd = "$root/sddefault.jpg"
+        val hd = "$root/maxresdefault.jpg"
+        assertEquals(listOf(hd, "$root/hq720.jpg", sd, hq, frame), artworkCandidates(frame, 960))
+        assertEquals(listOf(sd, hq, frame), artworkCandidates(frame, 320))
+        assertEquals(listOf(hq, frame), artworkCandidates(frame, 192))
+        assertEquals(hq, mediaArtworkUrl(frame, 544))
+        assertEquals(hd, mediaArtworkUrl(hd, 544))
+        assertEquals(ArtworkCrop(), artworkCrop(frame))
+        assertEquals(ArtworkCrop(), artworkCrop(hd))
+        assertEquals(ArtworkCrop(top = 0.125f, bottom = 0.875f), artworkCrop(sd))
+        assertEquals(ArtworkCrop(top = 46f / 360, bottom = 314f / 360), artworkCrop(hq))
+    }
+
+    @Test
+    fun onlyRewritesTrustedArtworkWithValidVideoIds() {
+        val urls = listOf(
+            "http://yt3.googleusercontent.com/cover=w120-h120-l90-rj",
+            "https://yt3.googleusercontent.com:444/cover=w120-h120-l90-rj",
+            "https://user@yt3.googleusercontent.com/cover=w120-h120-l90-rj",
+            "https://yt3.googleusercontent.com.example.org/cover=w120-h120-l90-rj",
+            "https://i.ytimg.com/vi/%2FYysBIuW9E/hqdefault.jpg",
+            "https://i.ytimg.com/vi/not-a-video-id/hqdefault.jpg",
+        )
+        urls.forEach { assertEquals(listOf(it), artworkCandidates(it, 960)) }
+        assertNull(mediaArtworkUrl(urls.first(), 544))
+        assertEquals(emptyList<String>(), artworkCandidates(null, 960))
+    }
+
+    @Test
+    fun ranksExactArtistAndAlbumMatchesBeforeFallbacks() {
+        val artist = Artist("artist", "Beyoncé", null)
+        val album = MusicCollection("album", CollectionKind.ALBUM, "Beyonce\u0301", "", null)
+        val song = Track("abcdefghijk", "Halo", artist.name, null, null, 0)
+        val results = SearchResults(listOf(song), listOf(album), emptyList(), listOf(artist))
+        assertEquals(TopResult.ArtistResult(artist), topResult("BEYONCE", results))
+        assertEquals(TopResult.AlbumResult(album), topResult("beyoncé", results.copy(artists = emptyList())))
+        assertEquals(TopResult.SongResult(song), topResult("halo", results))
+        assertEquals(TopResult.AlbumResult(album), topResult("other", results.copy(songs = emptyList())))
+        assertEquals(TopResult.ArtistResult(artist), topResult("other", results.copy(songs = emptyList(), albums = emptyList())))
+        val playlists = listOf(album.copy(kind = CollectionKind.PLAYLIST))
+        assertNull(topResult("beyonce", SearchResults(emptyList(), emptyList(), playlists)))
+    }
+
+    @Test
+    fun boundsRecentSearchesAndKeepsNewestSpelling() {
+        val longQuery = "a".repeat(99) + "🎵"
+        val queries = listOf("  Daft Punk ", "", "daft punk", longQuery) + (1..10).map { "query $it" }
+        assertEquals(listOf("Daft Punk", "a".repeat(99)) + (1..8).map { "query $it" }, recentSearchHistory(queries))
+        assertEquals(listOf("b".repeat(100)), recentSearchHistory(listOf("b".repeat(105))))
+    }
+
+    @Test
+    fun mergesMatchingHistoryBeforeDistinctRemoteSuggestions() {
+        val history = listOf("Daft Punk", "Idir", "Daft Punk Live")
+        val remote = listOf(" daft punk ", "", "Discovery", "DISCOVERY") + (1..8).map { "Daft $it" }
+        assertEquals(
+            listOf("Daft Punk", "Daft Punk Live", "Discovery") + (1..5).map { "Daft $it" },
+            mergeSearchSuggestions(" DAFT ", history, remote),
+        )
+        assertEquals(emptyList<String>(), mergeSearchSuggestions(" ", history, remote))
+    }
+
+    @Test
     fun playerSettlesByVelocityThenPosition() {
         assertEquals(1f, sheetTarget(0.2f, -2f))
         assertEquals(0f, sheetTarget(0.9f, 2f))
         assertEquals(1f, sheetTarget(0.6f, 0f))
         assertEquals(0f, sheetTarget(0.4f, 0.2f))
+    }
+
+    @Test
+    fun labelsTheLyricOffsetWithASign() {
+        assertEquals("0.0 s", offsetLabel(0))
+        assertEquals("-1.5 s", offsetLabel(-1500))
+        assertEquals("+0.5 s", offsetLabel(500))
+    }
+
+    @Test
+    fun cropsOnlyRealLetterboxBars() {
+        assertEquals(true, isDarkBand(IntArray(100) { 0xFF050505.toInt() }))
+        assertEquals(false, isDarkBand(IntArray(100) { if (it < 50) 0xFF000000.toInt() else 0xFF8899AA.toInt() }))
+        assertEquals(true, isDarkBand(IntArray(0)))
     }
 }
