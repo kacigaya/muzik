@@ -313,18 +313,16 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, onOpen: () -> 
                 Artwork(track.thumbnail, 48.dp, Modifier.padding(end = 8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        state.error ?: track.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (state.error != null) colors.error else colors.onPrimaryContainer.copy(alpha = 0.75f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (state.error != null) {
+                        Text(state.error, style = MaterialTheme.typography.bodyMedium, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 IconButton(model::previous) {
                     Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
                 }
-                PlayPause(state, model, Modifier.size(44.dp), iconSize = 22.dp, playingCorner = 14.dp)
+                PlayPause(state, model, Modifier.size(48.dp), iconSize = 22.dp, playingCorner = 14.dp)
                 IconButton(model::next, enabled = state.hasNext) {
                     Icon(painterResource(R.drawable.ic_skip_next), "Next track")
                 }
@@ -497,7 +495,7 @@ private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel) {
             Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        PlayPause(state, model, Modifier.size(44.dp), iconSize = 22.dp, playingCorner = 14.dp)
+        PlayPause(state, model, Modifier.size(48.dp), iconSize = 22.dp, playingCorner = 14.dp)
     }
 }
 
@@ -760,12 +758,12 @@ private fun LyricsHeader(offset: Long, synced: Boolean, model: MuzikViewModel) {
     val content = LocalContentColor.current
     val quiet = content.copy(alpha = 0.7f)
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp).height(40.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp).height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AnimatedVisibility(timing && synced, Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ model.shiftLyrics(-500) }, Modifier.size(36.dp)) {
+                IconButton({ model.shiftLyrics(-500) }, Modifier.size(48.dp)) {
                     Icon(painterResource(R.drawable.ic_remove), "Show lines earlier", Modifier.size(18.dp), tint = quiet)
                 }
                 Text(
@@ -775,7 +773,7 @@ private fun LyricsHeader(offset: Long, synced: Boolean, model: MuzikViewModel) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(min = 52.dp).semantics { stateDescription = formatOffset(offset) },
                 )
-                IconButton({ model.shiftLyrics(500) }, Modifier.size(36.dp)) {
+                IconButton({ model.shiftLyrics(500) }, Modifier.size(48.dp)) {
                     Icon(painterResource(R.drawable.ic_add), "Show lines later", Modifier.size(18.dp), tint = quiet)
                 }
                 if (offset != 0L) TextButton(model::resetLyricsOffset) { Text("Reset", style = MaterialTheme.typography.labelLarge, color = quiet) }
@@ -783,7 +781,7 @@ private fun LyricsHeader(offset: Long, synced: Boolean, model: MuzikViewModel) {
         }
         if (!(timing && synced)) Spacer(Modifier.weight(1f))
         if (synced) {
-            IconButton({ timing = !timing }, Modifier.size(40.dp).semantics { stateDescription = if (timing) "Open" else formatOffset(offset) }) {
+            IconButton({ timing = !timing }, Modifier.size(48.dp).semantics { stateDescription = if (timing) "Open" else formatOffset(offset) }) {
                 Icon(
                     painterResource(R.drawable.ic_timer),
                     "Lyric timing",

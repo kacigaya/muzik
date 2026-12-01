@@ -25,6 +25,7 @@ import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.download.DownloadWorker
 import app.muzik.download.SyncWorker
+import app.muzik.download.partialFile
 import app.muzik.playback.AudioResolver
 import app.muzik.playback.Sleep
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,6 +95,7 @@ class MuzikApp : Application(), Configuration.Provider {
         WorkManager.getInstance(this).cancelUniqueWork("download-$id")
         dao.removeDownload(id)
         downloadFile(id).delete()
+        partialFile(downloadFile(id)).delete()
         lyrics.cached(id).delete()
     }
 

@@ -16,6 +16,9 @@ import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -35,31 +38,42 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             try {
                 withContext(Dispatchers.IO) { fetchInChunks(app.http, YouTube.audio(id, m4aOnly = true).url, target) }
             } catch (cause: CancellationException) {
+                discardIfRemoved(app, id, target)
                 throw cause
             } catch (_: Exception) {
                 if (runAttemptCount < 2) return Result.retry()
+                partialFile(target).delete()
                 app.dao.setDownloadState(id, DownloadState.FAILED)
                 return Result.failure()
             }
         }
-        if (app.dao.download(id) == null) {
-            target.delete()
-            return Result.success()
-        }
+        if (discardIfRemoved(app, id, target)) return Result.success()
         app.lyrics.save(track)
         app.dao.setDownloadState(id, DownloadState.DONE)
         return Result.success()
     }
+
+    private suspend fun discardIfRemoved(app: MuzikApp, id: String, target: File): Boolean = withContext(NonCancellable) {
+        val removed = app.dao.download(id) == null
+        if (removed) {
+            partialFile(target).delete()
+            target.delete()
+        }
+        removed
+    }
 }
 
+fun partialFile(target: File) = File(target.path + ".part")
+
 // Small ranges keep googlevideo from throttling one long response.
-fun fetchInChunks(client: OkHttpClient, url: String, target: File) {
-    val partial = File(target.path + ".part")
+suspend fun fetchInChunks(client: OkHttpClient, url: String, target: File) {
+    val partial = partialFile(target)
     partial.delete()
     var position = 0L
     var total = -1L
     partial.outputStream().use { output ->
         while (total < 0 || position < total) {
+            currentCoroutineContext().ensureActive()
             val request = Request.Builder().url(url)
                 .header("User-Agent", YouTube.mediaUserAgent)
                 .header("Range", "bytes=$position-${position + CHUNK_BYTES - 1}")
@@ -88,7 +102,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         for (collection in follows) {
             try {
                 val tracks = YouTube.tracks(collection)
-                val known = tracks.mapNotNull { app.dao.download(it.id) }.map { it.trackId }.toSet()
+                val known = tracks.mapNotNull { app.dao.download(it.id) }.filter { it.state != DownloadState.FAILED }.map { it.trackId }.toSet()
                 val added = tracks.filter { it.id !in known }
                 app.queueDownloads(added)
                 if (only == null && added.isNotEmpty()) notify(collection.title, added.size)

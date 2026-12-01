@@ -282,7 +282,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             buffering = player.playbackState == Player.STATE_BUFFERING,
             positionMs = player.currentPosition,
             durationMs = player.duration.takeIf { it > 0 } ?: (queue.getOrNull(player.currentMediaItemIndex)?.durationSeconds ?: 0) * 1000,
-            error = if (player.playerError == null) null else _player.value.error,
+            error = player.playerError?.let(::playbackMessage),
             repeatMode = player.repeatMode,
             hasNext = player.hasNextMediaItem(),
         )
