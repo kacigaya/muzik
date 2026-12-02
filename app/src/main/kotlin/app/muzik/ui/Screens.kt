@@ -441,12 +441,12 @@ private fun LazyGridScope.tracks(
 private enum class SearchFilter(val label: String) { All("All"), Songs("Songs"), Albums("Albums"), Artists("Artists"), Playlists("Playlists") }
 
 private val MOODS = listOf(
-    "Chill" to MaterialShapes.Cookie9Sided,
-    "Focus" to MaterialShapes.Clover4Leaf,
-    "Workout" to MaterialShapes.Burst,
-    "Party" to MaterialShapes.Sunny,
-    "Sleep" to MaterialShapes.Pill,
-    "Throwback" to MaterialShapes.Flower,
+    Triple("Chill", "chill playlist", MaterialShapes.Cookie9Sided),
+    Triple("Focus", "focus music", MaterialShapes.Clover4Leaf),
+    Triple("Workout", "workout playlist", MaterialShapes.Burst),
+    Triple("Party", "party hits", MaterialShapes.Sunny),
+    Triple("Sleep", "sleep music", MaterialShapes.Pill),
+    Triple("Throwback", "throwback hits", MaterialShapes.Flower),
 )
 
 @Composable
@@ -858,10 +858,10 @@ private fun MoodTiles(onSearch: (String) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MOODS.chunked(columns).forEachIndexed { row, chunk ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    chunk.forEachIndexed { column, (label, shape) ->
+                    chunk.forEachIndexed { column, (label, query, shape) ->
                         val (container, content) = palettes[(row * columns + column) % palettes.size]
                         Surface(
-                            onClick = { onSearch(label) },
+                            onClick = { onSearch(query) },
                             color = container,
                             contentColor = content,
                             shape = RoundedCornerShape(24.dp),
