@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.runtime.State
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -762,26 +763,29 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
     val lyrics by model.lyrics.collectAsState()
     val offset by model.lyricsOffset.collectAsState()
     val synced = (lyrics as? Loadable.Ready)?.value?.synced == true
-    Column {
-        LyricsHeader(offset, synced, model)
+    Box(Modifier.fillMaxSize()) {
         when (val current = lyrics) {
-            Loadable.Idle, Loadable.Loading -> Loading()
+            Loadable.Idle, Loadable.Loading -> LyricsSkeleton()
             is Loadable.Failed -> Message("Could not load lyrics.", "Try again") { model.loadLyrics(track) }
             is Loadable.Ready -> {
-                val value = current.value ?: return@Column Message("No lyrics found for this song.")
+                val value = current.value ?: return@Box Message("No lyrics found for this song.")
                 if (!value.synced) {
                     val text = remember(value) { value.text.lines().joinToString("\n") { line -> romanize(line)?.let { "$line\n$it" } ?: line } }
                     Column(Modifier.fadeEdges().verticalScroll(rememberScrollState()).padding(24.dp)) {
                         Text(text, style = MaterialTheme.typography.titleLarge)
                         LyricsCredit()
                     }
-                    return@Column
+                    return@Box
                 }
                 val romanized = remember(value) { value.lines.map { romanize(it.text) } }
                 val active = currentLine(value.lines, state.positionMs - offset)
                 val list = rememberLazyListState()
                 LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
-                LazyColumn(state = list, modifier = Modifier.fadeEdges().padding(horizontal = 24.dp), contentPadding = PaddingValues(vertical = 24.dp)) {
+                LazyColumn(
+                    state = list,
+                    modifier = Modifier.fadeEdges(bottom = 88.dp).padding(horizontal = 24.dp),
+                    contentPadding = PaddingValues(top = 24.dp, bottom = 88.dp),
+                ) {
                     itemsIndexed(value.lines) { index, line ->
                         Column(
                             Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Play from this line") { model.seek((line.timeMs + offset).coerceAtLeast(0)) }
@@ -801,56 +805,68 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
                 }
             }
         }
+        if (synced) LyricsTiming(offset, model, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
     }
 }
 
 @Composable
-private fun LyricsHeader(offset: Long, synced: Boolean, model: MuzikViewModel) {
-    var timing by rememberSaveable { mutableStateOf(false) }
+private fun LyricsSkeleton() {
+    val color = LocalContentColor.current.copy(alpha = 0.14f)
+    Column(Modifier.fillMaxWidth().padding(24.dp).skeleton(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        for (width in listOf(0.72f, 0.5f, 0.84f, 0.6f, 0.42f, 0.68f)) Bone(width, 20.dp, color)
+    }
+}
+
+@Composable
+private fun LyricsTiming(offset: Long, model: MuzikViewModel, modifier: Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
     val content = LocalContentColor.current
-    val quiet = content.copy(alpha = 0.7f)
+    val quiet = content.copy(alpha = 0.72f)
+    val background by animateColorAsState(
+        content.copy(alpha = if (open) 0.12f else 0.06f),
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "timing background",
+    )
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp).height(48.dp),
+        modifier.clip(CircleShape).background(background)
+            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AnimatedVisibility(timing && synced, Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ model.shiftLyrics(-500) }, Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.ic_remove), "Show lines earlier", Modifier.size(18.dp), tint = quiet)
-                }
-                Text(
-                    offsetLabel(offset),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = quiet,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(min = 52.dp).semantics { stateDescription = formatOffset(offset) },
-                )
-                IconButton({ model.shiftLyrics(500) }, Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.ic_add), "Show lines later", Modifier.size(18.dp), tint = quiet)
-                }
-                if (offset != 0L) TextButton(model::resetLyricsOffset) { Text("Reset", style = MaterialTheme.typography.labelLarge, color = quiet) }
+        if (open) {
+            IconButton({ model.shiftLyrics(-500) }) {
+                Icon(painterResource(R.drawable.ic_remove), "Show lines earlier", Modifier.size(18.dp), tint = quiet)
             }
+            Text(
+                offsetLabel(offset),
+                style = MaterialTheme.typography.labelLarge,
+                color = quiet,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 48.dp).semantics { stateDescription = formatOffset(offset) },
+            )
+            IconButton({ model.shiftLyrics(500) }) {
+                Icon(painterResource(R.drawable.ic_add), "Show lines later", Modifier.size(18.dp), tint = quiet)
+            }
+            if (offset != 0L) TextButton(model::resetLyricsOffset) { Text("Reset", style = MaterialTheme.typography.labelLarge, color = quiet) }
         }
-        if (!(timing && synced)) Spacer(Modifier.weight(1f))
-        if (synced) {
-            IconButton({ timing = !timing }, Modifier.size(48.dp).semantics { stateDescription = if (timing) "Open" else formatOffset(offset) }) {
-                Icon(
-                    painterResource(R.drawable.ic_timer),
-                    "Lyric timing",
-                    Modifier.size(20.dp),
-                    tint = content.copy(alpha = if (timing || offset != 0L) 0.9f else 0.55f),
-                )
-            }
+        IconButton({ open = !open }, Modifier.semantics { stateDescription = if (open) "Open" else formatOffset(offset) }) {
+            Icon(
+                painterResource(R.drawable.ic_timer),
+                "Lyric timing",
+                Modifier.size(20.dp),
+                tint = content.copy(alpha = if (open || offset != 0L) 0.9f else 0.55f),
+            )
         }
     }
 }
 
-private fun Modifier.fadeEdges(edge: Dp = 32.dp) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+private fun Modifier.fadeEdges(top: Dp = 32.dp, bottom: Dp = top) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
-        val stop = (edge.toPx() / size.height).coerceIn(0f, 0.5f)
+        val start = (top.toPx() / size.height).coerceIn(0f, 0.5f)
+        val end = (bottom.toPx() / size.height).coerceIn(0f, 0.5f)
         drawRect(
-            Brush.verticalGradient(0f to Color.Transparent, stop to Color.Black, 1f - stop to Color.Black, 1f to Color.Transparent),
+            Brush.verticalGradient(0f to Color.Transparent, start to Color.Black, 1f - end to Color.Black, 1f to Color.Transparent),
             blendMode = BlendMode.DstIn,
         )
     }
@@ -876,7 +892,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
             Text("${state.queue.size} in queue", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             TextButton(model::clearQueue) { Text("Clear queue") }
         }
-        LazyColumn {
+        LazyColumn(Modifier.fadeEdges(), contentPadding = PaddingValues(vertical = 16.dp)) {
             itemsIndexed(state.queue, key = { index, track -> "$index-${track.id}" }) { index, track ->
                 val playing = index == state.index
                 val moving = dragged == index

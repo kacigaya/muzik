@@ -75,6 +75,18 @@ import coil3.size.Size
 import coil3.transform.Transformation
 import kotlin.math.roundToInt
 import coil3.compose.AsyncImage
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 
 val LocalMiniPlayerInset = staticCompositionLocalOf { 0.dp }
 
@@ -148,6 +160,39 @@ fun Message(text: String, action: String? = null, onAction: () -> Unit = {}) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Loading() = Centered { LoadingIndicator() }
+
+@Composable
+fun Modifier.skeleton(): Modifier {
+    val pulse = rememberInfiniteTransition(label = "skeleton")
+    val alpha by pulse.animateFloat(1f, 0.45f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "skeleton pulse")
+    return graphicsLayer { this.alpha = alpha }.clearAndSetSemantics {
+        contentDescription = "Loading"
+        progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+    }
+}
+
+@Composable
+fun Bone(width: Float, height: Dp, color: Color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth(width).height(height).background(color, CircleShape))
+}
+
+private val BONE_WIDTHS = listOf(0.62f, 0.48f, 0.7f, 0.54f, 0.66f, 0.44f)
+
+@Composable
+fun TrackSkeleton(count: Int, modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.surfaceContainerHighest
+    Column(modifier.fillMaxWidth().skeleton()) {
+        repeat(count) { index ->
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).background(color, artworkShape(56.dp)))
+                Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Bone(BONE_WIDTHS[index % BONE_WIDTHS.size], 14.dp, color)
+                    Bone(0.36f, 10.dp, color)
+                }
+            }
+        }
+    }
+}
 
 class TrackActions(
     val onPlayNext: (Track) -> Unit,

@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         model.connect()
+        model.checkForUpdate()
         setContent {
             MuzikTheme {
                 MuzikRoot(model)

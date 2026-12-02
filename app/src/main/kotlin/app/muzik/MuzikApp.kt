@@ -21,6 +21,7 @@ import app.muzik.data.LyricsRepository
 import app.muzik.data.MusicCollection
 import app.muzik.data.MuzikDatabase
 import app.muzik.data.Track
+import app.muzik.data.Updates
 import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.download.DownloadWorker
@@ -44,6 +45,8 @@ class MuzikApp : Application(), Configuration.Provider {
         private set
     lateinit var resolver: AudioResolver
         private set
+    lateinit var updates: Updates
+        private set
     val sleep = MutableStateFlow<Sleep>(Sleep.Off)
     val dao get() = database.music()
     internal val controls by lazy { PlaybackControls(this) }
@@ -61,6 +64,7 @@ class MuzikApp : Application(), Configuration.Provider {
         database = Room.databaseBuilder(this, MuzikDatabase::class.java, "muzik.db").build()
         lyrics = LyricsRepository(http, "Muzik/${BuildConfig.VERSION_NAME} ( https://github.com/kacigaya/muzik )", downloadsDir)
         resolver = AudioResolver(::downloadFile)
+        updates = Updates(this, http, "Muzik/${BuildConfig.VERSION_NAME}")
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(RELEASES_CHANNEL, "New tracks", NotificationManager.IMPORTANCE_DEFAULT),
         )

@@ -34,7 +34,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
   2. Inspect each changed PNG file in both themes.
   3. Run the normal checks again. They compare without recording.
   4. Commit the references with the change.
-- Do not record new references to hide an unexplained failure. Rendering can differ between host architectures.
+- Do not record new references to hide an unexplained failure. Rendering can differ between host architectures. CI runs on x86, and the references come from an arm64 host. Each comparison allows 0.01% of the pixels to differ, because offscreen layers such as the faded list edges anti-alias a few pixels differently on each architecture.
 
 ## Design mockups
 
@@ -65,6 +65,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 - `data/PlaylistImport.kt`: Validates YouTube and Spotify playlist URLs and reads CSV or Spotify's public embed data. Spotify and CSV songs go through YouTube Music song search for review. A local playlist keeps one copy of each song ID.
 - `data/SongExport.kt`: Copies completed private downloads and writes M4A tags with JAudioTagger. Android 10 and later publish through MediaStore to `Music/Muzik`. Older versions use the system file picker.
 - `controls/`: Glance 1.2.0 widget and Android Quick Settings tile. Both control the same Media3 session. The widget uses the same letterbox check as the app and center-crops artwork before scaling it to 192 pixels. It updates when the song or playback state changes.
+- `data/Updates.kt` checks GitHub for new releases. The update dialog shows the release notes and download progress. Muzik verifies the APK before it opens the Android installer.
 - `data/Lyrics.kt`: LRCLIB lookup and the LRC parser. Downloads save an `.lrc` file next to the audio.
 - `data/Scrobbles.kt`: Opt-in ListenBrainz delivery. Room version 4 adds the offline queue. WorkManager sends listens when a network is available. The token stays in private preferences outside backups. Each token has its own queue. Turning off scrobbling or replacing the token clears its old queue.
 - `playback/Playback.kt`: Media3 `MediaLibraryService`. Media items use `muzik://track/<videoId>`. `AudioResolver` turns that into a downloaded file or a fresh stream URL on the device. The service saves the queue to Room and the current index and position to the `playback` shared preferences. It records each play in the `plays` table. It restores the queue on start and leaves the player idle until the listener presses play. The sleep timer state is `MuzikApp.sleep`. The service runs it with `runSleepTimer` and ExoPlayer's `pauseAtEndOfMediaItems`. The library callback serves liked songs, playlists, and downloads to the app and trusted Android Auto clients.
@@ -79,6 +80,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 
 - Only validated YouTube IDs (`VIDEO_ID`, `LIST_ID`, `CHANNEL_ID` in `Music.kt`) reach file paths, URLs, or the player.
 - LRCLIB gets the `Muzik/<version> ( https://github.com/kacigaya/muzik )` User-Agent. YouTube requests use a generic browser User-Agent. Send no personal data.
+- GitHub update requests send only the generic `Muzik/<version>` User-Agent.
 - Downloads are private to the app. Other apps cannot read them, and uninstalling Muzik deletes them.
 - The app is GPL-3.0 because it ships NewPipeExtractor.
 - `data/YouTube.kt` `artworkCandidates` requests Google artwork at 226, 544, or 1200 pixels and offers smaller fallbacks. Supported hosts include `yt3.googleusercontent.com`, `lh3.googleusercontent.com`, and `yt3.ggpht.com`. Radio reuses square covers cached for up to 512 video IDs. Other radio tracks use YouTube video frames.
