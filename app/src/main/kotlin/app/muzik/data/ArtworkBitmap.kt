@@ -1,6 +1,7 @@
 package app.muzik.data
 
 import android.graphics.Bitmap
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal fun isDarkBand(pixels: IntArray): Boolean =
@@ -18,6 +19,33 @@ internal fun cropLetterbox(input: Bitmap, crop: ArtworkCrop): Bitmap {
     input.getPixels(below, 0, input.width, 0, top + height, input.width, input.height - top - height)
     if (!isDarkBand(bars) || !isDarkBand(below)) return input
     return Bitmap.createBitmap(input, left, top, width, height)
+}
+
+private fun near(a: Int, b: Int) =
+    abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF)) + abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF)) + abs((a and 0xFF) - (b and 0xFF)) < 48
+
+internal fun trimBands(input: Bitmap): Bitmap {
+    val width = input.width
+    val height = input.height
+    if (width < 2 || height < 8) return input
+    val limit = height / 4
+    val row = IntArray(width)
+    fun bandRows(rows: IntProgression): Int {
+        input.getPixels(row, 0, width, 0, rows.first, width, 1)
+        val color = row[0]
+        var count = 0
+        for (y in rows) {
+            if (count >= limit) break
+            input.getPixels(row, 0, width, 0, y, width, 1)
+            if (row.count { near(it, color) } < width * 0.85) break
+            count++
+        }
+        return count
+    }
+    val top = bandRows(0 until height)
+    val bottom = bandRows(height - 1 downTo 0)
+    if (top == 0 && bottom == 0) return input
+    return Bitmap.createBitmap(input, 0, top, width, height - top - bottom)
 }
 
 internal fun centerSquare(input: Bitmap): Bitmap {

@@ -3,6 +3,7 @@ package app.muzik.ui
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.MuzikApp
 import app.muzik.data.AppUpdate
+import app.muzik.data.Artist
 import app.muzik.data.HiddenKind
 import app.muzik.data.Recommendations
 import app.muzik.data.SearchResults
@@ -12,6 +13,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
@@ -70,16 +72,142 @@ class ViewModelRefreshTest {
     }
 
     @Test
-    fun keepsSuggestionsWhileTheNextSongLoads() {
+    fun keepsSuggestionsForAnHourAfterLoading() {
+        var time = 0L
+        val seeds = mutableListOf<Track>()
+        val model = MuzikViewModel(app).apply {
+            now = { time }
+            relatedTracks = {
+                seeds += it
+                listOf(songs[3])
+            }
+        }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value.picked() == listOf(songs[3]) }
+
+        time = TimeUnit.HOURS.toMillis(1)
+        model.loadSuggestions(listOf(songs[1], songs[0]))
+        time++
+        model.loadSuggestions(listOf(songs[2], songs[1], songs[0]))
+        await { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.single()?.seed?.track == songs[2] }
+        assertEquals(listOf(songs[0], songs[2]), seeds)
+    }
+
+    @Test
+    fun forcedRefreshUsesNewestHistoryAndKeepsReadyWhileLoading() {
+        val started = CompletableDeferred<Unit>()
         val next = CompletableDeferred<List<Track>>()
-        val model = MuzikViewModel(app).apply { relatedTracks = { if (it == songs[0]) listOf(songs[2]) else next.await() } }
+        val model = MuzikViewModel(app).apply {
+            now = { 0L }
+            relatedTracks = {
+                if (it == songs[0]) listOf(songs[2]) else {
+                    started.complete(Unit)
+                    next.await()
+                }
+            }
+        }
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value.picked() == listOf(songs[2]) }
         model.loadSuggestions(listOf(songs[1], songs[0]))
-        ShadowLooper.idleMainLooper()
+        model.setNewArtists(false)
+        await { started.isCompleted }
         assertEquals(listOf(songs[2]), model.suggestions.value.picked())
         next.complete(listOf(songs[3]))
         await { model.suggestions.value.picked() == listOf(songs[3]) }
+    }
+
+    @Test
+    fun retriesFailedSuggestionsForTheSameSong() {
+        val model = MuzikViewModel(app).apply { relatedTracks = { throw IOException("offline") } }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value is Loadable.Failed }
+        model.relatedTracks = { listOf(songs[2]) }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value.picked() == listOf(songs[2]) }
+    }
+
+    @Test
+    fun historyLoadsEvenWhenRoomReturnsAnEmptyList() {
+        val model = MuzikViewModel(app)
+        assertFalse(model.historyLoaded.value)
+        await { model.historyLoaded.value }
+        assertEquals(emptyList<Track>(), model.recentlyPlayed.value)
+        runBlocking { app.dao.recordPlay(songs[0]) }
+        await { model.recentlyPlayed.value == listOf(songs[0]) }
+    }
+
+    @Test
+    fun artistLookupPrefersExactNameAndCachesNormalizedName() = runBlocking {
+        val exact = Artist("UC" + "1".repeat(22), "Artist\tName", null)
+        val partial = Artist("UC" + "2".repeat(22), "Artist Name Tribute", null)
+        val invalid = Artist("invalid", "Artist Name", null)
+        val queries = mutableListOf<String>()
+        val model = MuzikViewModel(app).apply {
+            findArtists = {
+                queries += it
+                listOf(partial, invalid, exact)
+            }
+        }
+        assertEquals(exact, model.artistOf(songs[0].copy(artist = " Artist  Name ")))
+        assertEquals(exact, model.artistOf(songs[1].copy(artist = "artist name")))
+        assertEquals(listOf("Artist Name"), queries)
+    }
+
+    @Test
+    fun artistLookupTriesTheFirstCreditForEachSeparator() = runBlocking {
+        val first = Artist("UC" + "1".repeat(22), "First Artist", null)
+        val partial = Artist("UC" + "2".repeat(22), "First Artist and Guests", null)
+        val queries = mutableListOf<String>()
+        val model = MuzikViewModel(app).apply {
+            findArtists = {
+                queries += it
+                if (it == first.name) listOf(first) else listOf(partial)
+            }
+        }
+        for (separator in listOf(", ", " & ", " x ", " FEAT. ", " ft. ")) {
+            val name = "First Artist${separator}Guest"
+            assertEquals(first, model.artistOf(songs[0].copy(artist = name)))
+            assertEquals(listOf(name, first.name), queries.takeLast(2))
+        }
+    }
+
+    @Test
+    fun artistLookupStripsCommonAffixes() = runBlocking {
+        val artist = Artist("UC" + "1".repeat(22), "Artist", null)
+        val model = MuzikViewModel(app).apply {
+            findArtists = { if (it == artist.name) listOf(artist) else emptyList() }
+        }
+        for (name in listOf("Artist - topic", "Artist - Official", "Artist - Officiel", "OFFICIAL Artist", "Artist Official", "ArtistVEVO")) {
+            assertEquals(artist, model.artistOf(songs[0].copy(artist = name)))
+        }
+        assertEquals(artist, model.artistOf(songs[0].copy(artist = "Artist - Topic feat. Guest")))
+    }
+
+    @Test
+    fun artistLookupAcceptsARelatedFirstResultAndCachesUnrelatedMisses() = runBlocking {
+        val related = Artist("UC" + "1".repeat(22), "The Artist", null)
+        val unrelated = Artist("UC" + "2".repeat(22), "Other", null)
+        val lowerRanked = Artist("UC" + "3".repeat(22), "Unknown Tribute", null)
+        val queries = mutableListOf<String>()
+        val model = MuzikViewModel(app).apply {
+            findArtists = {
+                queries += it
+                if (it == "Artist") listOf(related) else listOf(unrelated, lowerRanked)
+            }
+        }
+        assertEquals(related, model.artistOf(songs[0]))
+        assertNull(model.artistOf(songs[0].copy(artist = "Unknown")))
+        assertNull(model.artistOf(songs[1].copy(artist = " UNKNOWN ")))
+        assertEquals(listOf("Artist", "Unknown"), queries)
+    }
+
+    @Test
+    fun artistLookupReturnsNullOnNetworkErrorAndCanRetry() = runBlocking {
+        val model = MuzikViewModel(app).apply { findArtists = { throw IOException("offline") } }
+        assertNull(model.artistOf(songs[0]))
+        val artist = Artist("UC" + "1".repeat(22), "Artist", null)
+        model.findArtists = { listOf(artist) }
+        assertEquals(artist, model.artistOf(songs[0]))
     }
 
     @Test

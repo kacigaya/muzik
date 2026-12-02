@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.ContentResolver
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
@@ -20,6 +21,7 @@ import app.muzik.MuzikApp
 import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
+import app.muzik.data.CHANNEL_ID
 import app.muzik.data.DownloadState
 import app.muzik.data.Hidden
 import app.muzik.data.HiddenKind
@@ -100,6 +102,12 @@ sealed interface UpdateState {
 }
 
 private const val UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000L
+private const val SUGGESTIONS_MAX_AGE_MS = 60 * 60 * 1000L
+private val ARTIST_WHITESPACE = Regex("[\\p{Z}\\s]+")
+private val ARTIST_CREDIT_SEPARATOR = Regex(", | & | x | feat\\. | ft\\. ", RegexOption.IGNORE_CASE)
+private val ARTIST_AFFIX = Regex("^Official |(?: - (?:Topic|Official|Officiel)| Official|VEVO)+$", RegexOption.IGNORE_CASE)
+
+private fun String.artistName() = replace(ARTIST_WHITESPACE, " ").trim()
 
 data class PlayerState(
     val queue: List<Track> = emptyList(),
@@ -183,10 +191,13 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val _artist = MutableStateFlow<Loadable<ArtistPage>>(Loadable.Idle)
     val artist: StateFlow<Loadable<ArtistPage>> = _artist.asStateFlow()
     private var artistJob: Job? = null
+    private val artistCache = object : LinkedHashMap<String, Artist?>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Artist?>) = size > 64
+    }
 
     private val _suggestions = MutableStateFlow<Loadable<Recommendations>>(Loadable.Idle)
     val suggestions: StateFlow<Loadable<Recommendations>> = _suggestions.asStateFlow()
-    private var suggestionsFor: String? = null
+    private var suggestionsLoadedAt: Long? = null
     private var suggestionsJob: Job? = null
     private var lastRecent: List<Track> = emptyList()
     private var lastSeeds: List<Seed> = emptyList()
@@ -213,6 +224,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     @VisibleForTesting internal var suggestSearch: suspend (String) -> List<String> = YouTube::suggestions
     @VisibleForTesting internal var collectionTracks: suspend (MusicCollection) -> List<Track> = YouTube::tracks
     @VisibleForTesting internal var artistPage: suspend (Artist) -> ArtistPage = YouTube::artist
+    @VisibleForTesting internal var findArtists: suspend (String) -> List<Artist> = YouTube::searchArtists
+    @VisibleForTesting internal var now: () -> Long = SystemClock::elapsedRealtime
     @VisibleForTesting internal var relatedTracks: suspend (Track) -> List<Track> = YouTube::radio
     @VisibleForTesting internal var findLyrics: suspend (Track) -> Lyrics? = app.lyrics::lyrics
     @VisibleForTesting internal var importYouTube: suspend (String) -> ImportReview = YouTube::importPlaylist
@@ -270,12 +283,21 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-    val recentlyPlayed = dao.recentlyPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _recentlyPlayed = MutableStateFlow<List<Track>>(emptyList())
+    val recentlyPlayed: StateFlow<List<Track>> = _recentlyPlayed.asStateFlow()
+    private val _historyLoaded = MutableStateFlow(false)
+    val historyLoaded: StateFlow<Boolean> = _historyLoaded.asStateFlow()
     val mostPlayed = dao.mostPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val playedArtists = dao.playedArtists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val hidden = dao.hidden().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
+        viewModelScope.launch {
+            dao.recentlyPlayed().collect {
+                _recentlyPlayed.value = it
+                _historyLoaded.value = true
+            }
+        }
         viewModelScope.launch { likedIds.drop(1).collect { refreshRecommendations() } }
     }
 
@@ -417,22 +439,57 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    suspend fun artistOf(track: Track): Artist? {
+        val name = track.artist.artistName()
+        if (name.isEmpty()) return null
+        val key = name.lowercase()
+        synchronized(artistCache) {
+            if (key in artistCache) return artistCache[key]
+        }
+
+        val firstCredit = ARTIST_CREDIT_SEPARATOR.split(name, limit = 2).first()
+        val names = listOf(name, firstCredit)
+        val queries = (names + names.map { it.replace(ARTIST_AFFIX, "").trim() })
+            .filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+        val result = load {
+            var fallback: Artist? = null
+            for (query in queries) {
+                val normalizedQuery = query.lowercase()
+                val results = findArtists(query).filter { CHANNEL_ID.matches(it.id) }
+                results.firstOrNull { it.name.artistName().lowercase() == normalizedQuery }?.let { return@load it }
+                if (fallback == null) {
+                    fallback = results.firstOrNull()?.takeIf {
+                        val candidate = it.name.artistName().lowercase()
+                        candidate.isNotEmpty() && (candidate.contains(normalizedQuery) || normalizedQuery.contains(candidate))
+                    }
+                }
+            }
+            fallback
+        } as? Loadable.Ready ?: return null
+        synchronized(artistCache) { artistCache[key] = result.value }
+        return result.value
+    }
+
     fun loadSuggestions(recent: List<Track>, force: Boolean = false) {
-        val latest = recent.firstOrNull() ?: return
-        if (!force && suggestionsFor == latest.id && _suggestions.value !is Loadable.Failed) return
-        suggestionsFor = latest.id
         lastRecent = recent
+        val latest = recent.firstOrNull() ?: return
+        if (!force && suggestionsJob?.isActive == true) return
+        val loadedAt = suggestionsLoadedAt
+        if (!force && loadedAt != null && now() - loadedAt <= SUGGESTIONS_MAX_AGE_MS) return
         val played = recent.map { it.id }.toSet()
         suggestionsJob?.cancel()
         suggestionsJob = viewModelScope.launch {
             if (_suggestions.value !is Loadable.Ready) _suggestions.value = Loadable.Loading
             val result = load {
                 val input = recommendationInput()
-                val seeds = recommendationSeeds(latest, input.stats).also { lastSeeds = it }
-                recommendFrom(seeds, input, played)
+                val seeds = recommendationSeeds(latest, input.stats)
+                recommendFrom(seeds, input, played).also {
+                    ensureActive()
+                    lastSeeds = seeds
+                }
             }
             ensureActive()
-            if (result is Loadable.Failed) suggestionsFor = null
+            if (result is Loadable.Ready) suggestionsLoadedAt = now()
             if (result is Loadable.Ready || _suggestions.value !is Loadable.Ready) _suggestions.value = result
         }
     }

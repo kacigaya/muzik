@@ -50,8 +50,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.ExpandedFullScreenSearchBar
-import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
@@ -110,6 +108,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -127,6 +126,19 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -140,6 +152,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -189,6 +205,11 @@ import kotlinx.serialization.json.Json
 @Serializable data object SuggestionsKey : NavKey
 
 private val TOP_LEVEL = listOf(HomeKey, SearchKey, LibraryKey)
+private val TABS = listOf(
+    Triple(HomeKey, "Home", R.drawable.ic_home),
+    Triple(SearchKey, "Search", R.drawable.ic_search),
+    Triple(LibraryKey, "Library", R.drawable.ic_library_music),
+)
 private val TrackListSaver = Saver<List<Track>?, String>(
     save = { tracks -> tracks?.let { Json.encodeToString(it) } },
     restore = { Json.decodeFromString<List<Track>>(it) },
@@ -259,7 +280,18 @@ fun MuzikRoot(model: MuzikViewModel) {
             artistPlays = model::artistPlaysThisMonth,
         )
     }
-    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
+    val adaptive = currentWindowAdaptiveInfo()
+    val directive = calculatePaneScaffoldDirective(adaptive)
+    val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptive)
+    val floatingBar = suiteType == NavigationSuiteType.NavigationBar ||
+        suiteType == NavigationSuiteType.ShortNavigationBarCompact ||
+        suiteType == NavigationSuiteType.ShortNavigationBarMedium
+    val barSpace = if (floatingBar) {
+        FloatingToolbarDefaults.ContainerSize + FloatingToolbarDefaults.ScreenOffset + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    } else {
+        0.dp
+    }
+    val miniSpace = if (player.current != null) MINI_PLAYER_HEIGHT + 16.dp else 0.dp
     val twoPane = directive.maxHorizontalPartitions > 1
     val strategy = rememberListDetailSceneStrategy<NavKey>(directive = directive)
     val openDetail: (NavKey) -> Unit = { key ->
@@ -282,6 +314,25 @@ fun MuzikRoot(model: MuzikViewModel) {
         backStack.add(SearchKey)
         Unit
     }
+    val selectTab: (NavKey) -> Unit = { key ->
+        if (key == SearchKey) {
+            openSearch()
+        } else {
+            backStack.clear()
+            backStack.add(key)
+        }
+    }
+    val openArtist: (Track) -> Unit = { track ->
+        scope.launch {
+            val artist = model.artistOf(track)
+            if (artist != null) {
+                nowPlaying = false
+                openDetail(ArtistKey(artist))
+            } else {
+                snackbar.showSnackbar("Couldn't find ${track.artist} on YouTube Music.")
+            }
+        }
+    }
     LaunchedEffect(player.current == null) { if (player.current == null) nowPlaying = false }
 
     Box(Modifier.fillMaxSize()) {
@@ -292,106 +343,101 @@ fun MuzikRoot(model: MuzikViewModel) {
                 Modifier
             },
             navigationSuiteItems = {
-                for ((key, label, icon) in listOf(
-                        Triple(HomeKey, "Home", R.drawable.ic_home),
-                        Triple(SearchKey, "Search", R.drawable.ic_search),
-                        Triple(LibraryKey, "Library", R.drawable.ic_library_music),
-                    )) {
+                for ((key, label, icon) in TABS) {
                     item(
                         selected = backStack.firstOrNull() == key,
-                        onClick = {
-                            if (key == SearchKey) {
-                                openSearch()
-                            } else {
-                                backStack.clear()
-                                backStack.add(key)
-                            }
-                        },
+                        onClick = { selectTab(key) },
                         icon = { Icon(painterResource(icon), null) },
                         label = { Text(label) },
                     )
                 }
             },
+            layoutType = if (floatingBar) NavigationSuiteType.None else suiteType,
         ) {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) {
-                    CompositionLocalProvider(LocalMiniPlayerInset provides if (player.current != null) MINI_PLAYER_HEIGHT + 16.dp else 0.dp) {
-                        NavDisplay(
-                            backStack = backStack,
-                            onBack = { backStack.removeAt(backStack.lastIndex) },
-                            sceneStrategies = listOf(strategy),
-                            modifier = Modifier.fillMaxSize(),
-                            transitionSpec = {
-                                slideInHorizontally(slide) { it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { -it / 6 } + fadeOut(fade)
-                            },
-                            popTransitionSpec = {
-                                slideInHorizontally(slide) { -it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { it / 6 } + fadeOut(fade)
-                            },
-                            predictivePopTransitionSpec = { edge ->
-                                val shift = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
-                                fadeIn(fade) + scaleIn(initialScale = 0.95f) togetherWith
-                                    scaleOut(targetScale = 0.9f) + slideOutHorizontally { shift * it / 10 } + fadeOut()
-                            },
-                            entryProvider = entryProvider {
-                                entry<HomeKey>(metadata = placeholder) {
-                                    HomeScreen(
-                                        model, actions,
-                                        selectedMix = (currentScreen as? MixKey)?.seed?.track?.id?.takeIf { twoPane },
-                                        openMix = { openDetail(MixKey(it)) },
-                                        onSearch = openSearch,
-                                        onImport = { model.resetPlaylistImport(); openDetail(ImportPlaylistKey) },
-                                        onRestore = openBackup,
-                                    )
-                                }
-                                entry<SearchKey>(metadata = placeholder) {
-                                    SearchScreen(model, actions, searchTaps, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
-                                }
-                                entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail, onBackup = openBackup) }
-                                entry<SuggestionsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                                    Screen("Suggestions", back) { modifier -> SuggestionSettings(model, modifier) }
-                                }
-                                entry<MixKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                                    MixScreen(model, key.seed, actions, back) { addToPlaylist = it }
-                                }
-                                entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                                    val likes by model.likes.collectAsState()
-                                    TrackListScreen(model, "Liked songs", likes, actions, back, empty = "Songs you like appear here.")
-                                }
-                                entry<DownloadsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                                    val downloaded by model.downloadedTracks.collectAsState()
-                                    TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.")
-                                }
-                                entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                                    CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
-                                }
-                                entry<ArtistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                                    ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
-                                }
-                                entry<PlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                                    PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
-                                }
-                                entry<ImportPlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                                    Screen("Import playlist", back) { modifier ->
-                                        PlaylistImportContent(model, modifier) {
-                                            if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
-                                        }
+            Box(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalMiniPlayerInset provides miniSpace + barSpace) {
+                    NavDisplay(
+                        backStack = backStack,
+                        onBack = { backStack.removeAt(backStack.lastIndex) },
+                        sceneStrategies = listOf(strategy),
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            slideInHorizontally(slide) { it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { -it / 6 } + fadeOut(fade)
+                        },
+                        popTransitionSpec = {
+                            slideInHorizontally(slide) { -it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { it / 6 } + fadeOut(fade)
+                        },
+                        predictivePopTransitionSpec = { edge ->
+                            val shift = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
+                            fadeIn(fade) + scaleIn(initialScale = 0.95f) togetherWith
+                                scaleOut(targetScale = 0.9f) + slideOutHorizontally { shift * it / 10 } + fadeOut()
+                        },
+                        entryProvider = entryProvider {
+                            entry<HomeKey>(metadata = placeholder) {
+                                HomeScreen(
+                                    model, actions,
+                                    selectedMix = (currentScreen as? MixKey)?.seed?.track?.id?.takeIf { twoPane },
+                                    openMix = { openDetail(MixKey(it)) },
+                                    onSearch = openSearch,
+                                    onImport = { model.resetPlaylistImport(); openDetail(ImportPlaylistKey) },
+                                    onRestore = openBackup,
+                                )
+                            }
+                            entry<SearchKey>(metadata = placeholder) {
+                                SearchScreen(model, actions, searchTaps, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
+                            }
+                            entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail, onBackup = openBackup) }
+                            entry<SuggestionsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                                Screen("Suggestions", back) { modifier -> SuggestionSettings(model, modifier) }
+                            }
+                            entry<MixKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                                MixScreen(model, key.seed, actions, back) { addToPlaylist = it }
+                            }
+                            entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                                val likes by model.likes.collectAsState()
+                                TrackListScreen(model, "Liked songs", likes, actions, back, empty = "Songs you like appear here.")
+                            }
+                            entry<DownloadsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                                val downloaded by model.downloadedTracks.collectAsState()
+                                TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.")
+                            }
+                            entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                                CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
+                            }
+                            entry<ArtistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                                ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
+                            }
+                            entry<PlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                                PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
+                            }
+                            entry<ImportPlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                                Screen("Import playlist", back) { modifier ->
+                                    PlaylistImportContent(model, modifier) {
+                                        if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
                                     }
                                 }
-                            },
-                        )
-                    }
-                    if (player.current != null) {
-                        Box(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp).height(MINI_PLAYER_HEIGHT)
-                                .onGloballyPositioned { miniSlot = it.boundsInRoot() },
-                        )
-                    }
+                            }
+                        },
+                    )
                 }
-                SnackbarHost(snackbar)
+                if (player.current != null) {
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + barSpace).height(MINI_PLAYER_HEIGHT)
+                            .onGloballyPositioned { miniSlot = it.boundsInRoot() },
+                    )
+                }
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = miniSpace + barSpace))
+                if (floatingBar) {
+                    FloatingNavBar(
+                        backStack.firstOrNull(),
+                        selectTab,
+                        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = FloatingToolbarDefaults.ScreenOffset),
+                    )
+                }
             }
         }
         miniSlot?.takeIf { player.current != null }?.let { slot ->
-            PlayerSheet(model, actions, slot, nowPlaying) { nowPlaying = it }
+            PlayerSheet(model, actions, slot, nowPlaying, openArtist) { nowPlaying = it }
         }
     }
     LibraryBackupDialog(model, backup) { backup = false }
@@ -406,6 +452,44 @@ fun MuzikRoot(model: MuzikViewModel) {
     }
 }
 
+@Composable
+private fun FloatingNavBar(selected: NavKey?, onSelect: (NavKey) -> Unit, modifier: Modifier) {
+    HorizontalFloatingToolbar(expanded = true, modifier = modifier, colors = FloatingToolbarDefaults.standardFloatingToolbarColors()) {
+        val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+        val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val scheme = MaterialTheme.colorScheme
+        for ((key, label, icon) in TABS) {
+            val on = selected == key
+            val padding by animateDpAsState(if (on) 20.dp else 12.dp, spatial, label = "tab padding")
+            val container by animateColorAsState(if (on) scheme.primaryContainer else Color.Transparent, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab container")
+            val content by animateColorAsState(if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab content")
+            Row(
+                Modifier.height(48.dp).clip(CircleShape).background(container)
+                    .selectable(on, role = Role.Tab) { onSelect(key) }
+                    .semantics { contentDescription = label }
+                    .padding(horizontal = padding)
+                    .animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(icon), null, Modifier.size(24.dp), tint = content)
+                AnimatedVisibility(
+                    on,
+                    enter = fadeIn(effects) + expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                    exit = fadeOut(effects) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        color = content,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Screen(
@@ -413,6 +497,7 @@ private fun Screen(
     onBack: (() -> Unit)?,
     actions: @Composable () -> Unit = {},
     leading: @Composable () -> Unit = {},
+    large: Boolean = false,
     content: @Composable (Modifier) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -424,9 +509,15 @@ private fun Screen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         leading()
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            title,
+                            style = if (large) MaterialTheme.typography.displaySmallEmphasized else LocalTextStyle.current,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 },
+                expandedHeight = if (large) 88.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
                 navigationIcon = {
                     if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
                 },
@@ -443,7 +534,7 @@ private fun LazyGridScope.full(key: String, content: @Composable () -> Unit) =
 private fun LazyGridScope.sectionTitle(text: String, key: String = "title-$text") = full(key) {
     Text(
         text,
-        style = MaterialTheme.typography.titleLargeEmphasized,
+        style = MaterialTheme.typography.headlineMediumEmphasized,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
     )
 }
@@ -481,32 +572,30 @@ private val MOODS = listOf(
     Triple("Throwback", "throwback hits", MaterialShapes.Flower),
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int, open: (MusicCollection) -> Unit, openArtist: (Artist) -> Unit) {
-    val searchBar = rememberSearchBarState()
     val query by model.searchQuery.collectAsState()
     val text = rememberTextFieldState(query)
-    val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val fieldFocus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
     val search by model.search.collectAsState()
-    val suggestions by model.searchSuggestions.collectAsState()
     val recent by model.recentSearches.collectAsState()
-    val typedMatches by model.typedMatches.collectAsState()
-    val typedResults by model.typedResults.collectAsState()
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
     var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
-    val expanded = searchBar.currentValue == SearchBarValue.Expanded
     val idle = search is Loadable.Idle
-    LaunchedEffect(text, searchBar) {
-        snapshotFlow { if (searchBar.currentValue == SearchBarValue.Expanded) text.text.toString() else "" }.collect(model::suggest)
+    val editing = focused && text.text.isNotBlank()
+    LaunchedEffect(text) {
+        snapshotFlow { if (focused) text.text.toString() else "" }.collect(model::suggest)
     }
-    LaunchedEffect(query) { if (query.isNotEmpty() && !expanded) text.setTextAndPlaceCursorAtEnd(query) }
+    LaunchedEffect(query) { if (query.isNotEmpty() && !focused) text.setTextAndPlaceCursorAtEnd(query) }
     var handledTaps by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(taps) {
         if (taps != handledTaps) {
             handledTaps = taps
-            searchBar.animateToExpanded()
+            fieldFocus.requestFocus()
+            keyboard?.show()
         }
     }
     val submit: (String) -> Unit = { typed ->
@@ -514,99 +603,29 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
         if (clean.isNotEmpty()) {
             text.setTextAndPlaceCursorAtEnd(clean)
             keyboard?.hide()
+            focusManager.clearFocus()
             filter = SearchFilter.All
             model.search(clean)
-            scope.launch { searchBar.animateToCollapsed() }
         }
     }
     val back = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         back,
-        isBackEnabled = !idle && !expanded,
+        isBackEnabled = focused || !idle,
         onBackCompleted = {
-            if (filter != SearchFilter.All) {
-                filter = SearchFilter.All
-            } else {
-                text.clearText()
-                model.clearSearch()
+            when {
+                focused -> focusManager.clearFocus()
+                filter != SearchFilter.All -> filter = SearchFilter.All
+                else -> {
+                    text.clearText()
+                    model.clearSearch()
+                }
             }
         },
     )
-    val backProgress = (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress ?: 0f
-    val inputField = @Composable {
-        SearchBarDefaults.InputField(
-            textFieldState = text,
-            searchBarState = searchBar,
-            onSearch = submit,
-            placeholder = { Text("Songs, artists, albums") },
-            leadingIcon = {
-                if (expanded) {
-                    IconButton({ scope.launch { searchBar.animateToCollapsed() } }) { Icon(painterResource(R.drawable.ic_arrow_back), "Close search") }
-                } else {
-                    Icon(painterResource(R.drawable.ic_search), null)
-                }
-            },
-            trailingIcon = {
-                if (text.text.isNotEmpty()) IconButton({ text.clearText() }) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
-            },
-        )
-    }
-    ExpandedFullScreenSearchBar(state = searchBar, inputField = inputField) {
-        val typed = text.text.toString().trim()
-        if (typed.isEmpty()) {
-            SearchBrowse(model, recent, submit)
-        } else {
-            LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                if (typedMatches.isNotEmpty()) {
-                    item(key = 0) { SearchSectionTitle("In your library") }
-                    itemsIndexed(typedMatches, key = { _, track -> "library-${track.id}" }) { index, track ->
-                        val where = when {
-                            downloads[track.id] == DownloadState.DONE -> "Downloaded"
-                            track.id in liked -> "Liked"
-                            else -> "In a playlist"
-                        }
-                        SuggestionRow(track.title, "$where · ${track.artist}", track.thumbnail, playable = true) {
-                            keyboard?.hide()
-                            model.play(typedMatches, index)
-                        }
-                    }
-                }
-                val songs = typedResults?.songs.orEmpty().filter { song -> typedMatches.none { it.id == song.id } }.take(3)
-                val albums = typedResults?.albums.orEmpty().take(2)
-                if (songs.isNotEmpty() || albums.isNotEmpty()) {
-                    item(key = 2) { SearchSectionTitle("Songs and albums") }
-                    itemsIndexed(songs, key = { _, track -> "song-${track.id}" }) { index, track ->
-                        SuggestionRow(track.title, "Song · ${track.artist}", track.thumbnail, playable = true) {
-                            keyboard?.hide()
-                            model.play(songs, index)
-                        }
-                    }
-                    items(albums, key = { "album-${it.id}" }) { album ->
-                        SuggestionRow(album.title, "Album · ${album.subtitle}", album.thumbnail, playable = false) {
-                            submit(typed)
-                            open(album)
-                        }
-                    }
-                }
-                if (suggestions.isNotEmpty() && (typedMatches.isNotEmpty() || songs.isNotEmpty() || albums.isNotEmpty())) {
-                    item(key = 1) { SearchSectionTitle("Suggestions") }
-                }
-                items(suggestions, key = { "term-$it" }) { item ->
-                    val past = recent.any { it.equals(item, ignoreCase = true) }
-                    SearchTermRow(
-                        item,
-                        typed,
-                        past,
-                        onClick = { submit(item) },
-                        onRemove = if (past) ({ model.removeRecentSearch(item) }) else null,
-                        onEdit = if (past) null else ({ text.setTextAndPlaceCursorAtEnd(item) }),
-                    )
-                }
-            }
-        }
-    }
+    val backProgress = if (focused) 0f else (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress ?: 0f
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-        AnimatedVisibility(idle) {
+        AnimatedVisibility(idle && !editing) {
             Text(
                 "Search",
                 style = MaterialTheme.typography.displaySmallEmphasized,
@@ -614,8 +633,27 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
             )
         }
         SearchBar(
-            state = searchBar,
-            inputField = inputField,
+            state = rememberSearchBarState(),
+            inputField = {
+                SearchBarDefaults.InputField(
+                    text,
+                    submit,
+                    focused,
+                    { expand: Boolean -> if (!expand) focusManager.clearFocus() },
+                    modifier = Modifier.focusRequester(fieldFocus).onFocusChanged { focused = it.isFocused },
+                    placeholder = { Text("Songs, artists, albums") },
+                    leadingIcon = {
+                        if (focused) {
+                            IconButton({ focusManager.clearFocus() }) { Icon(painterResource(R.drawable.ic_arrow_back), "Close search") }
+                        } else {
+                            Icon(painterResource(R.drawable.ic_search), null)
+                        }
+                    },
+                    trailingIcon = {
+                        if (text.text.isNotEmpty()) IconButton({ text.clearText() }) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
+                    },
+                )
+            },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
         Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
@@ -646,6 +684,75 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
                         .background(MaterialTheme.colorScheme.surface),
                 )
             }
+            if (editing) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                    TypedSuggestions(model, text.text.toString().trim(), recent, submit, open, onEdit = { text.setTextAndPlaceCursorAtEnd(it) }, hideKeyboard = { keyboard?.hide() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypedSuggestions(
+    model: MuzikViewModel,
+    typed: String,
+    recent: List<String>,
+    submit: (String) -> Unit,
+    open: (MusicCollection) -> Unit,
+    onEdit: (String) -> Unit,
+    hideKeyboard: () -> Unit,
+) {
+    val suggestions by model.searchSuggestions.collectAsState()
+    val typedMatches by model.typedMatches.collectAsState()
+    val typedResults by model.typedResults.collectAsState()
+    val liked by model.likedIds.collectAsState()
+    val downloads by model.downloads.collectAsState()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding()) {
+        if (typedMatches.isNotEmpty()) {
+            item(key = 0) { SearchSectionTitle("In your library") }
+            itemsIndexed(typedMatches, key = { _, track -> "library-${track.id}" }) { index, track ->
+                val where = when {
+                    downloads[track.id] == DownloadState.DONE -> "Downloaded"
+                    track.id in liked -> "Liked"
+                    else -> "In a playlist"
+                }
+                SuggestionRow(track.title, "$where · ${track.artist}", track.thumbnail, playable = true) {
+                    hideKeyboard()
+                    model.play(typedMatches, index)
+                }
+            }
+        }
+        val songs = typedResults?.songs.orEmpty().filter { song -> typedMatches.none { it.id == song.id } }.take(3)
+        val albums = typedResults?.albums.orEmpty().take(2)
+        if (songs.isNotEmpty() || albums.isNotEmpty()) {
+            item(key = 2) { SearchSectionTitle("Songs and albums") }
+            itemsIndexed(songs, key = { _, track -> "song-${track.id}" }) { index, track ->
+                SuggestionRow(track.title, "Song · ${track.artist}", track.thumbnail, playable = true) {
+                    hideKeyboard()
+                    model.play(songs, index)
+                }
+            }
+            items(albums, key = { "album-${it.id}" }) { album ->
+                SuggestionRow(album.title, "Album · ${album.subtitle}", album.thumbnail, playable = false) {
+                    submit(typed)
+                    open(album)
+                }
+            }
+        }
+        if (suggestions.isNotEmpty() && (typedMatches.isNotEmpty() || songs.isNotEmpty() || albums.isNotEmpty())) {
+            item(key = 1) { SearchSectionTitle("Suggestions") }
+        }
+        items(suggestions, key = { "term-$it" }) { item ->
+            val past = recent.any { it.equals(item, ignoreCase = true) }
+            SearchTermRow(
+                item,
+                typed,
+                past,
+                onClick = { submit(item) },
+                onRemove = if (past) ({ model.removeRecentSearch(item) }) else null,
+                onEdit = if (past) null else ({ onEdit(item) }),
+            )
         }
     }
 }
@@ -1077,6 +1184,7 @@ private fun HomeScreen(
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
+    val historyLoaded by model.historyLoaded.collectAsState()
     val recentRow = rememberLazyListState()
     LaunchedEffect(recent.firstOrNull()?.id) {
         model.loadSuggestions(recent)
@@ -1084,14 +1192,17 @@ private fun HomeScreen(
     }
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    Screen("Muzik", null, leading = { Logo() }) { modifier ->
+    Screen("", null, leading = { Logo() }) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
+            if (!historyLoaded) return@LazyVerticalGrid
             if (recent.isEmpty()) {
                 full("empty") { FirstStart(onSearch, onImport, onRestore) }
                 return@LazyVerticalGrid
             }
             when (val state = suggestions) {
                 Loadable.Idle, Loadable.Loading -> {
+                    sectionTitle("Your mixes", "title-mixes-loading")
+                    full("mixes-loading") { MixSkeleton() }
                     sectionTitle("Suggested for you", "title-suggestions-loading")
                     full("suggestions-loading") { TrackSkeleton(3) }
                 }
@@ -1115,8 +1226,12 @@ private fun HomeScreen(
                             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Suggested for you", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
-                            if (picks.isNotEmpty()) TextButton({ model.play(picks.map { it.track }) }) { Text("Play all") }
+                            Text("Suggested for you", style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
+                            if (picks.isNotEmpty()) {
+                                FilledIconButton({ model.play(picks.map { it.track }) }, shapes = IconButtonDefaults.shapes()) {
+                                    Icon(painterResource(R.drawable.ic_play_arrow), "Play all suggestions")
+                                }
+                            }
                         }
                     }
                     if (picks.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
@@ -1199,6 +1314,18 @@ private fun MixProgress(ready: Int) {
 
 private fun Mix.title() = "${seed.track.title} mix"
 
+@Composable
+private fun MixSkeleton() {
+    val color = MaterialTheme.colorScheme.surfaceContainerHighest
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(220.dp).skeleton(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.weight(0.62f).fillMaxSize().background(color, MaterialTheme.shapes.extraLarge))
+        Box(Modifier.weight(0.38f).fillMaxSize().background(color, MaterialTheme.shapes.extraLarge))
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Unit) {
@@ -1220,7 +1347,7 @@ private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Uni
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
                 if (mix.seed.track.id == selected) Box(Modifier.fillMaxSize().border(4.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    Text(mix.title(), style = MaterialTheme.typography.titleMediumEmphasized, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(mix.title(), style = MaterialTheme.typography.titleLargeEmphasized, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(mix.seed.reason.label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -1240,7 +1367,7 @@ private fun MixWideCard(mix: Mix, selected: Boolean, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Artwork(mix.seed.track.thumbnail, 160.dp, shape = MaterialTheme.shapes.extraLarge)
             Column(Modifier.padding(16.dp)) {
-                Text(mix.title(), style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(mix.title(), style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     "${mix.seed.reason.label} · ${count(mix.picks.size, "song")}",
                     style = MaterialTheme.typography.bodySmall,
@@ -1367,12 +1494,7 @@ private fun FirstStart(onSearch: () -> Unit, onImport: () -> Unit, onRestore: ()
 
 @Composable
 private fun Logo() {
-    Box(
-        Modifier.padding(end = 12.dp).size(40.dp).background(MaterialTheme.colorScheme.primary, MaterialShapes.Cookie9Sided.toShape()),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_logo), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimary)
-    }
+    Icon(painterResource(R.drawable.ic_logo), "Muzik", Modifier.size(36.dp).semantics { heading() }, tint = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
@@ -1471,7 +1593,7 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
     val follows by model.follows.collectAsState()
     var creating by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
-    Screen("Library", null, actions = {
+    Screen("Library", null, large = true, actions = {
         IconButton({ settings = true }) { Icon(painterResource(R.drawable.ic_settings), "Library settings") }
     }) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {

@@ -90,6 +90,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.MarqueeSpacing
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -171,7 +175,7 @@ import kotlinx.coroutines.delay
 val MINI_PLAYER_HEIGHT = 64.dp
 
 @Composable
-fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: Boolean, onOpenChange: (Boolean) -> Unit) {
+fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: Boolean, openArtist: (Track) -> Unit, onOpenChange: (Boolean) -> Unit) {
     val state by model.player.collectAsState()
     if (state.current == null) return
     val scope = rememberCoroutineScope()
@@ -252,7 +256,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
             ) {
                 if (showFull) {
                     FullPlayer(
-                        model, actions, state, onClose = { onOpenChange(false) },
+                        model, actions, state, openArtist, onClose = { onOpenChange(false) },
                         Modifier
                             .layout { measurable, constraints ->
                                 val placeable = measurable.measure(Constraints.fixed(full.width.roundToInt(), full.height.roundToInt()))
@@ -443,7 +447,7 @@ private fun SkipButton(next: Boolean, enabled: Boolean, onClick: () -> Unit, col
 }
 
 @Composable
-private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: PlayerState, onClose: () -> Unit, modifier: Modifier) {
+private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: PlayerState, openArtist: (Track) -> Unit, onClose: () -> Unit, modifier: Modifier) {
     val track = state.current ?: return
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
@@ -481,7 +485,7 @@ private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: Play
                         Column(Modifier.fillMaxSize()) {
                             if (shown != 0) NowPlayingHeader(state, model, artwork, play)
                             when (shown) {
-                                0 -> Playing(model, state, actions, artwork, play)
+                                0 -> Playing(model, state, actions, artwork, play, openArtist)
                                 1 -> LyricsView(model, state)
                                 else -> QueueView(model, state)
                             }
@@ -590,7 +594,7 @@ private fun WavySeekTrack(fraction: () -> Float, playing: Boolean, color: Color,
 }
 
 @Composable
-private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackActions, artworkModifier: Modifier, play: Modifier) {
+private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackActions, artworkModifier: Modifier, play: Modifier, openArtist: (Track) -> Unit) {
     val track = state.current ?: return
     val liked by model.likedIds.collectAsState()
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
@@ -606,8 +610,14 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
             Artwork(track.thumbnail, artwork, artworkModifier, shape = RoundedCornerShape(32.dp))
             Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, style = MaterialTheme.typography.bodyLarge, color = onContainer.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    MarqueeText(track.title, MaterialTheme.typography.headlineMediumEmphasized)
+                    Box(
+                        Modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button, onClickLabel = "Open artist") { openArtist(track) },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        MarqueeText(track.artist, MaterialTheme.typography.bodyLarge, onContainer.copy(alpha = 0.8f))
+                    }
                 }
                 val isLiked = track.id in liked
                 val likeCorner by animateDpAsState(if (isLiked) 16.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "like shape")
@@ -870,6 +880,38 @@ private fun Modifier.fadeEdges(top: Dp = 32.dp, bottom: Dp = top) = graphicsLaye
             blendMode = BlendMode.DstIn,
         )
     }
+
+private fun Modifier.fadeSides(width: Dp) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val edge = (width.toPx() / size.width).coerceIn(0f, 0.5f)
+        drawRect(
+            Brush.horizontalGradient(0f to Color.Transparent, edge to Color.Black, 1f - edge to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
+@Composable
+private fun MarqueeText(text: String, style: TextStyle, color: Color = Color.Unspecified) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val overflows = remember(text, style, constraints.maxWidth) {
+            measurer.measure(text, style, maxLines = 1, softWrap = false).size.width > constraints.maxWidth
+        }
+        Text(
+            text,
+            style = style,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            modifier = if (overflows) {
+                Modifier.fadeSides(16.dp).basicMarquee(Int.MAX_VALUE, initialDelayMillis = 2000, spacing = MarqueeSpacing(48.dp))
+            } else {
+                Modifier
+            },
+        )
+    }
+}
 
 fun offsetLabel(offsetMs: Long): String = if (offsetMs == 0L) "0.0 s" else "%+.1f s".format(java.util.Locale.US, offsetMs / 1000.0)
 
