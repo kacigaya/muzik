@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0
+
+- Phones have a new navigation bar. It floats at the bottom, and the open tab shows its name. Tablets keep the side rail.
+- Search is one screen. The search field stays on the page, with your recent searches, artists, and moods below it. Results for what you type show in the same place.
+- Home keeps your mixes and suggestions for one hour. They no longer change each time a new song starts. A like, a hidden song, or a settings change still updates them at once.
+- Home no longer shows the wrong screen for a moment when the app opens. While suggestions load, Home shows the shape of your mixes and songs.
+- Home has larger section titles and a play button in place of Play all. The logo at the top has no background and no name.
+- Suggested songs no longer show "You play this artist often" or a New artist badge.
+- In the player, tap the artist name to open the artist page.
+- In the player, a long song title or artist name stays on one line and scrolls. The controls no longer move when the title is long.
+- Covers made from video frames lose the solid white or black bands that some videos have at the top and bottom. This also applies to the home screen widget.
+- The Library title is large and bold, like Search.
+- Muzik has its own set of icons, and the logo is bolder.
+
+Requires Android 8.0 or later. Install `muzik-0.9.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.8.0
 
 - Home has a new section, Your mixes. Muzik makes up to 4 mixes from your last song and the songs you play and like most. Each mix comes from the YouTube radio of one song. Tap a mix to see its songs, play it, shuffle it, or save it as a playlist.
