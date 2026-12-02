@@ -443,10 +443,10 @@ class ScreenshotTest : ScreenshotCase() {
     fun updateDialog() {
         model.latestUpdate = {
             AppUpdate(
-                "0.8.0",
-                "- Songs and albums appear while you type a search.\n- Lyric timing sits at the bottom of the lyrics.\n\nRequires Android 8.0 or later. Install `muzik-0.8.0.apk` over the previous version.",
-                "https://github.com/kacigaya/muzik/releases/download/v0.8.0/muzik-0.8.0.apk",
-                "https://github.com/kacigaya/muzik/releases/download/v0.8.0/SHA256SUMS.txt",
+                "0.9.0",
+                "- Songs and albums appear while you type a search.\n- Lyric timing sits at the bottom of the lyrics.\n\nRequires Android 8.0 or later. Install `muzik-0.9.0.apk` over the previous version.",
+                "https://github.com/kacigaya/muzik/releases/download/v0.9.0/muzik-0.9.0.apk",
+                "https://github.com/kacigaya/muzik/releases/download/v0.9.0/SHA256SUMS.txt",
             )
         }
         model.downloadUpdate = { _, progress ->

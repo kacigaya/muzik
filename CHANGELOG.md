@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0
+
+- Home has a new section, Your mixes. Muzik makes up to 4 mixes from your last song and the songs you play and like most. Each mix comes from the YouTube radio of one song. Tap a mix to see its songs, play it, shuffle it, or save it as a playlist.
+- Suggested for you ranks songs on your phone. A song that is on more of your mixes comes first. Each song shows why it is there, and artists you have not played yet get a New artist badge. Play all plays the whole list.
+- Muzik learns from skips. If you go to another song in the first 30 seconds, that play counts against the song. Old plays count less than new ones.
+- Open the menu on a suggested song to see why you see it. Tap Not interested to hide the song, or Suggest less to rank that artist lower. Both show Undo.
+- Library settings has a new Suggestions page. Turn Learn from skips and Mix in new artists on or off, show hidden songs and artists again, or clear your skip history.
+- Liking a song updates Home at once.
+- Backups now include skips and hidden songs and artists. Muzik still restores older backup files.
+- ListenBrainz scrobbling is removed. After the update, Muzik deletes the saved ListenBrainz token. Listens that were still waiting to be sent are not sent.
+- Fixed: in release builds, Home suggestions could stay empty without an error.
+
+Requires Android 8.0 or later. Install `muzik-0.8.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.7.0
 
 - Muzik checks for a new version at most once every 12 hours. It asks before it updates. If you tap Update, it downloads the new version, checks the file against `SHA256SUMS.txt`, and opens the Android installer. Android may ask you to allow installs from Muzik first.
