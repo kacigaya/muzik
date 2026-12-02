@@ -35,6 +35,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.MuzikApp
 import app.muzik.MuzikTheme
+import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
 import app.muzik.data.CollectionKind
@@ -53,6 +54,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -348,6 +350,55 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         compose.waitUntil(5_000) { model.mostPlayed.value.isNotEmpty() && model.suggestions.value is Loadable.Ready }
         capture("home")
+    }
+
+    @Test
+    fun homeLoading() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking { tracks.take(2).forEachIndexed { index, track -> dao.recordPlay(track, index.toLong()) } }
+        model.relatedTracks = { awaitCancellation() }
+        show()
+        compose.waitUntil(5_000) { model.recentlyPlayed.value.size == 2 && model.suggestions.value == Loadable.Loading }
+        compose.onNodeWithContentDescription("Loading").assertExists()
+        capture("home_loading")
+    }
+
+    @Test
+    fun homeShowsTheNewSongFirst() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking { tracks.take(2).forEachIndexed { index, track -> dao.recordPlay(track, index.toLong()) } }
+        show()
+        compose.waitUntil(5_000) { model.recentlyPlayed.value.size == 2 && model.suggestions.value == Loadable.Ready(tracks.drop(2)) }
+        runBlocking { dao.recordPlay(tracks[2], 10) }
+        awaitRoom { model.recentlyPlayed.value.firstOrNull() == tracks[2] && model.suggestions.value == Loadable.Ready(listOf(tracks[3])) }
+        compose.waitForIdle()
+        capture("home_new_song")
+    }
+
+    @Test
+    fun updateDialog() {
+        model.latestUpdate = {
+            AppUpdate(
+                "0.8.0",
+                "- Songs and albums appear while you type a search.\n- Lyric timing sits at the bottom of the lyrics.\n\nRequires Android 8.0 or later. Install `muzik-0.8.0.apk` over the previous version.",
+                "https://github.com/kacigaya/muzik/releases/download/v0.8.0/muzik-0.8.0.apk",
+                "https://github.com/kacigaya/muzik/releases/download/v0.8.0/SHA256SUMS.txt",
+            )
+        }
+        model.downloadUpdate = { _, progress ->
+            progress(0.42f)
+            awaitCancellation()
+        }
+        model.checkForUpdate()
+        show()
+        compose.waitUntil(5_000) { model.update.value is UpdateState.Available }
+        capture("update", wholeScreen = true)
+        compose.onNodeWithText("Update").performClick()
+        compose.waitUntil(5_000) { (model.update.value as? UpdateState.Downloading)?.progress == 0.42f }
+        capture("update_downloading", wholeScreen = true)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertEquals(UpdateState.None, model.update.value)
     }
 
     @Test

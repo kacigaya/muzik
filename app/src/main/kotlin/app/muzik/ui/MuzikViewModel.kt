@@ -15,7 +15,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import app.muzik.BuildConfig
 import app.muzik.MuzikApp
+import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
 import app.muzik.data.DownloadState
@@ -63,6 +65,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.io.File
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 
@@ -72,6 +75,15 @@ sealed interface Loadable<out T> {
     data class Ready<T>(val value: T) : Loadable<T>
     data class Failed(val message: String) : Loadable<Nothing>
 }
+
+sealed interface UpdateState {
+    data object None : UpdateState
+    data class Available(val update: AppUpdate) : UpdateState
+    data class Downloading(val update: AppUpdate, val progress: Float) : UpdateState
+    data class Failed(val update: AppUpdate) : UpdateState
+}
+
+private const val UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000L
 
 data class PlayerState(
     val queue: List<Track> = emptyList(),
@@ -160,6 +172,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private var suggestJob: Job? = null
     private val _typedMatches = MutableStateFlow<List<Track>>(emptyList())
     val typedMatches: StateFlow<List<Track>> = _typedMatches.asStateFlow()
+    private val _typedResults = MutableStateFlow<SearchResults?>(null)
+    val typedResults: StateFlow<SearchResults?> = _typedResults.asStateFlow()
+    private var typedResultsQuery = ""
     private var suggestionQuery = ""
     private var remoteSuggestions = emptyList<String>()
 
@@ -174,6 +189,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val _suggestions = MutableStateFlow<Loadable<List<Track>>>(Loadable.Idle)
     val suggestions: StateFlow<Loadable<List<Track>>> = _suggestions.asStateFlow()
     private var suggestionsFor: String? = null
+    private var suggestionsJob: Job? = null
 
     private val _lyrics = MutableStateFlow<Loadable<Lyrics?>>(Loadable.Idle)
     val lyrics: StateFlow<Loadable<Lyrics?>> = _lyrics.asStateFlow()
@@ -304,9 +320,10 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         _searchQuery.value = text
         saveRecentSearches(recentSearchHistory(listOf(text) + _recentSearches.value))
         searchJob?.cancel()
+        val preview = _typedResults.value?.takeIf { typedResultsQuery == text }
         searchJob = viewModelScope.launch {
             _search.value = Loadable.Loading
-            val result = load { searchMusic(text) }
+            val result = preview?.let { Loadable.Ready(it) } ?: load { searchMusic(text) }
             ensureActive()
             _search.value = result
         }
@@ -345,6 +362,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         suggestJob?.cancel()
         suggestionQuery = query.trim()
         remoteSuggestions = emptyList()
+        if (typedResultsQuery != text || text.isEmpty()) _typedResults.value = null
         updateSearchSuggestions()
         if (text.isEmpty()) {
             _typedMatches.value = emptyList()
@@ -353,6 +371,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         suggestJob = viewModelScope.launch {
             _typedMatches.value = (load { dao.searchLibrary(text) } as? Loadable.Ready)?.value.orEmpty().take(3)
             delay(250)
+            launch {
+                val results = (load { searchMusic(text) } as? Loadable.Ready)?.value
+                ensureActive()
+                typedResultsQuery = text
+                _typedResults.value = results
+            }
             val result = load { suggestSearch(text) } as? Loadable.Ready
             ensureActive()
             remoteSuggestions = result?.value.orEmpty()
@@ -381,10 +405,13 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         if (suggestionsFor == seed.id && _suggestions.value !is Loadable.Failed) return
         suggestionsFor = seed.id
         val played = recent.map { it.id }.toSet()
-        viewModelScope.launch {
-            _suggestions.value = Loadable.Loading
+        suggestionsJob?.cancel()
+        suggestionsJob = viewModelScope.launch {
+            if (_suggestions.value !is Loadable.Ready) _suggestions.value = Loadable.Loading
             val result = load { relatedTracks(seed).filter { it.id !in played }.take(20) }
-            if (suggestionsFor == seed.id) _suggestions.value = result
+            ensureActive()
+            if (result is Loadable.Failed) suggestionsFor = null
+            if (result is Loadable.Ready || _suggestions.value !is Loadable.Ready) _suggestions.value = result
         }
     }
 
@@ -594,6 +621,60 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     internal fun clearExportStatus() {
         if (_exportStatus.value != Loadable.Loading) _exportStatus.value = Loadable.Idle
+    }
+
+    private val _update = MutableStateFlow<UpdateState>(UpdateState.None)
+    val update: StateFlow<UpdateState> = _update.asStateFlow()
+    private var updateJob: Job? = null
+    private val updatePreferences = app.getSharedPreferences("updates", Context.MODE_PRIVATE)
+    @VisibleForTesting internal var latestUpdate: suspend () -> AppUpdate? = { app.updates.latest(BuildConfig.VERSION_NAME) }
+    @VisibleForTesting internal var downloadUpdate: suspend (AppUpdate, suspend (Float) -> Unit) -> File = app.updates::download
+
+    fun checkForUpdate(now: Long = System.currentTimeMillis()) {
+        if (now - updatePreferences.getLong("checked", 0) in 0 until UPDATE_CHECK_INTERVAL_MS) return
+        updatePreferences.edit { putLong("checked", now) }
+        viewModelScope.launch {
+            val update = (load { latestUpdate() } as? Loadable.Ready)?.value ?: return@launch
+            if (_update.value == UpdateState.None) _update.value = UpdateState.Available(update)
+        }
+    }
+
+    fun installUpdate() {
+        val update = when (val state = _update.value) {
+            is UpdateState.Available -> state.update
+            is UpdateState.Failed -> state.update
+            else -> return
+        }
+        _update.value = UpdateState.Downloading(update, 0f)
+        updateJob = viewModelScope.launch {
+            var pending: File? = null
+            try {
+                val file = downloadUpdate(update) { progress ->
+                    withContext(Dispatchers.Main.immediate) {
+                        this@launch.ensureActive()
+                        _update.value = UpdateState.Downloading(update, progress)
+                    }
+                }
+                pending = file
+                ensureActive()
+                app.updates.install(file)
+                pending = null
+                _update.value = UpdateState.None
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                ensureActive()
+                Log.w("MuzikUpdate", cause.javaClass.name)
+                _update.value = UpdateState.Failed(update)
+            } finally {
+                pending?.delete()
+            }
+        }
+    }
+
+    fun dismissUpdate() {
+        updateJob?.cancel()
+        _update.value = UpdateState.None
     }
 
     fun toggleFollow(collection: MusicCollection) = viewModelScope.launch {

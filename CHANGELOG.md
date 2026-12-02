@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+- Muzik checks for a new version at most once every 12 hours. It asks before it updates. If you tap Update, it downloads the new version, checks the file against `SHA256SUMS.txt`, and opens the Android installer. Android may ask you to allow installs from Muzik first.
+- The media controls in the notification and Quick Settings show the Muzik logo.
+- When the song changes, Recently played scrolls back to show it first. Suggested for you keeps its songs until the new ones are ready.
+- Lists show gray placeholder rows while they load: Home suggestions, search results, albums, artists, and lyrics.
+- While you type a search, songs and albums from YouTube Music appear under the songs from your library. Tap a song to play it, or an album to open it. When you search for the same text, the results appear at once.
+- Lyric timing is a small button at the bottom of the lyrics. Tap it to move the lines earlier or later. The lyrics fade out below it.
+- The queue fades out at the top and bottom.
+
+Requires Android 8.0 or later. Install `muzik-0.7.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.6.0
 
 - Search has a new start page. It shows your recent searches, the artists you play most, and six mood and genre tiles. Tap a tile or an artist to search for it.

@@ -19,10 +19,12 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import app.muzik.MainActivity
 import app.muzik.MuzikApp
+import app.muzik.R
 import app.muzik.data.AudioSource
 import app.muzik.data.Track
 import app.muzik.data.VIDEO_ID
@@ -188,6 +190,7 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_logo) })
         session = MediaLibrarySession.Builder(this, player, LibraryCallback(app, scope) { savedItems(app) })
             .setSessionActivity(open)
             .build()

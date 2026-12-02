@@ -92,6 +92,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -364,6 +365,7 @@ fun MuzikRoot(model: MuzikViewModel) {
         }
     }
     LibraryBackupDialog(model, backup) { backup = false }
+    UpdateDialog(model)
     addToPlaylist?.let { tracks ->
         AddToPlaylistDialog(
             playlists,
@@ -460,6 +462,7 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
     val suggestions by model.searchSuggestions.collectAsState()
     val recent by model.recentSearches.collectAsState()
     val typedMatches by model.typedMatches.collectAsState()
+    val typedResults by model.typedResults.collectAsState()
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
     var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
@@ -532,12 +535,31 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
                             track.id in liked -> "Liked"
                             else -> "In a playlist"
                         }
-                        LibraryMatchRow(track, where) {
+                        SuggestionRow(track.title, "$where · ${track.artist}", track.thumbnail, playable = true) {
                             keyboard?.hide()
                             model.play(typedMatches, index)
                         }
                     }
-                    if (suggestions.isNotEmpty()) item(key = 1) { SearchSectionTitle("Suggestions") }
+                }
+                val songs = typedResults?.songs.orEmpty().filter { song -> typedMatches.none { it.id == song.id } }.take(3)
+                val albums = typedResults?.albums.orEmpty().take(2)
+                if (songs.isNotEmpty() || albums.isNotEmpty()) {
+                    item(key = 2) { SearchSectionTitle("Songs and albums") }
+                    itemsIndexed(songs, key = { _, track -> "song-${track.id}" }) { index, track ->
+                        SuggestionRow(track.title, "Song · ${track.artist}", track.thumbnail, playable = true) {
+                            keyboard?.hide()
+                            model.play(songs, index)
+                        }
+                    }
+                    items(albums, key = { "album-${it.id}" }) { album ->
+                        SuggestionRow(album.title, "Album · ${album.subtitle}", album.thumbnail, playable = false) {
+                            submit(typed)
+                            open(album)
+                        }
+                    }
+                }
+                if (suggestions.isNotEmpty() && (typedMatches.isNotEmpty() || songs.isNotEmpty() || albums.isNotEmpty())) {
+                    item(key = 1) { SearchSectionTitle("Suggestions") }
                 }
                 items(suggestions, key = { "term-$it" }) { item ->
                     val past = recent.any { it.equals(item, ignoreCase = true) }
@@ -618,7 +640,7 @@ private fun SearchResultList(
     LazyVerticalGrid(GRID, modifier.fillMaxSize(), contentPadding = listPadding()) {
         when (search) {
             Loadable.Idle -> Unit
-            Loadable.Loading -> full("loading") { Loading() }
+            Loadable.Loading -> full("loading") { TrackSkeleton(6, Modifier.padding(top = 8.dp)) }
             is Loadable.Failed -> {
                 full("failed") { SearchFailed(search.message) { model.search(query) } }
                 if (downloadMatches.isNotEmpty()) {
@@ -941,14 +963,14 @@ private fun SearchTermRow(term: String, typed: String, past: Boolean, onClick: (
 }
 
 @Composable
-private fun LibraryMatchRow(track: Track, where: String, onClick: () -> Unit) {
+private fun SuggestionRow(title: String, subtitle: String, thumbnail: String?, playable: Boolean, onClick: () -> Unit) {
     ListItem(
         onClick = onClick,
-        leadingContent = { Artwork(track.thumbnail, 48.dp) },
-        supportingContent = { Text("$where · ${track.artist}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = { Icon(painterResource(R.drawable.ic_play_arrow), null) },
+        leadingContent = { Artwork(thumbnail, 48.dp) },
+        supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        trailingContent = if (playable) ({ Icon(painterResource(R.drawable.ic_play_arrow), null) }) else null,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) { Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    ) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -1017,7 +1039,13 @@ private fun HomeScreen(model: MuzikViewModel, actions: TrackActions, onSearch: (
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
-    LaunchedEffect(recent.firstOrNull()?.id) { model.loadSuggestions(recent) }
+    val recentRow = rememberLazyListState()
+    LaunchedEffect(recent.firstOrNull()?.id) {
+        model.loadSuggestions(recent)
+        if (recentRow.firstVisibleItemIndex <= 1) recentRow.animateScrollToItem(0)
+    }
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     Screen("Muzik", null, leading = { Logo() }) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             if (recent.isEmpty()) {
@@ -1026,13 +1054,15 @@ private fun HomeScreen(model: MuzikViewModel, actions: TrackActions, onSearch: (
             }
             sectionTitle("Recently played")
             full("row-recent") {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    itemsIndexed(recent, key = { _, track -> track.id }) { index, track -> TrackCard(track) { model.play(recent, index) } }
+                LazyRow(state = recentRow, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    itemsIndexed(recent, key = { _, track -> track.id }) { index, track ->
+                        TrackCard(track, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recent, index) }
+                    }
                 }
             }
             sectionTitle("Suggested for you")
             when (val state = suggestions) {
-                Loadable.Idle, Loadable.Loading -> full("suggestions-loading") { Loading() }
+                Loadable.Idle, Loadable.Loading -> full("suggestions-loading") { TrackSkeleton(3) }
                 is Loadable.Failed -> full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }
                 is Loadable.Ready ->
                     if (state.value.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
@@ -1108,9 +1138,9 @@ private fun Logo() {
 }
 
 @Composable
-private fun TrackCard(track: Track, onClick: () -> Unit) {
+private fun TrackCard(track: Track, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
-        Modifier.width(144.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "Play", onClick = onClick).padding(bottom = 8.dp),
+        modifier.width(144.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "Play", onClick = onClick).padding(bottom = 8.dp),
     ) {
         Artwork(track.thumbnail, 144.dp)
         CardText(track.title, track.artist)
@@ -1169,7 +1199,7 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                 }
             }
             when (val current = state) {
-                Loadable.Idle, Loadable.Loading -> full("loading") { Loading() }
+                Loadable.Idle, Loadable.Loading -> full("loading") { TrackSkeleton(5) }
                 is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openArtist(artist) } }
                 is Loadable.Ready -> {
                     val page = current.value
@@ -1393,7 +1423,7 @@ private fun CollectionScreen(
                 }
             }
             when (val current = state) {
-                Loadable.Idle, Loadable.Loading -> full("loading") { Loading() }
+                Loadable.Idle, Loadable.Loading -> full("loading") { TrackSkeleton(5) }
                 is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openCollection(collection) } }
                 is Loadable.Ready -> {
                     full("actions") {
