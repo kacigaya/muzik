@@ -34,7 +34,7 @@ export function DownloadCard({ initial }: { initial: Downloads }) {
   return (
     <div className="download" id="download">
       <p className="release">
-        <b>{d.tag ? `muzik ${version}` : "Latest release"}</b>
+        <b>{d.tag ? `Muzik ${version}` : "Latest release"}</b>
         <span>
           {d.prerelease ? "Prerelease" : "Release"}
           {date && <> · {date}</>}

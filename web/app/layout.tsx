@@ -10,15 +10,15 @@ const sans = localFont({
 });
 
 const description =
-  "Muzik is a YouTube Music app for Android that runs on your phone. No server, no account, no ads. Open source.";
+  "Open-source music for Android. Muzik searches, streams, and downloads YouTube Music on your phone, with no ads.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://kacigaya.github.io/"),
-  title: "muzik: YouTube Music for Android",
+  title: "Muzik: open-source music for Android",
   description,
   icons: { icon: `${process.env.BASE_PATH}/logo.svg` },
   openGraph: {
-    title: "muzik",
+    title: "Muzik",
     description,
     type: "website",
     images: [{ url: `${process.env.BASE_PATH}/muzik-og.png`, width: 1200, height: 630 }],

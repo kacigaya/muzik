@@ -145,11 +145,11 @@ export default async function Home() {
         <section className="hero" aria-labelledby="title">
           <div className="hero-text rv">
             <h1 id="title">
-              YouTube Music for Android, <span className="hl">no server, no account</span>.
+              <span className="hl">Open-source</span> music for Android.
             </h1>
             <p className="lead">
               Muzik searches, streams, and downloads YouTube Music on your phone. Likes, playlists, downloads, and play
-              history stay on your device. Open source, no ads, no analytics.
+              history stay on your device. No ads, no analytics.
             </p>
 
             <DownloadCard initial={d} />
@@ -230,7 +230,7 @@ export default async function Home() {
               <span>Open the file. If Android asks, allow installs from your browser or file manager.</span>
             </li>
             <li className="rv pop">
-              <span>Open muzik. No account needed. If playback fails with a bot check, try another network.</span>
+              <span>Open Muzik. No account needed. If playback fails with a bot check, try another network.</span>
             </li>
           </ol>
         </section>
@@ -240,7 +240,7 @@ export default async function Home() {
         <div className="cols">
           <div>
             <p>
-              muzik is free software under the <a href={fileUrl("LICENSE")}>GNU GPL, version 3 or later</a>.
+              Muzik is free software under the <a href={fileUrl("LICENSE")}>GNU GPL, version 3 or later</a>.
             </p>
             <p className="credits">
               YouTube search, pages, and streams:{" "}
