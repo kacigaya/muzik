@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0
+
+- Menus open as sheets from the bottom of the screen. Each sheet names the song or playlist. Remove and Delete come last, in red.
+- An empty Home page offers three ways to start: search, import a playlist, or restore a backup.
+- Playlists show a grid of their covers and their total length. Rename and Delete moved to the playlist's More menu.
+- Library has a settings button for Scrobbling and backups. New and Import sit next to the Playlists title.
+- When you import a playlist, a song without a match has a Find button. Pick the right song from the results. Tap the pen to rename the playlist.
+- The cover and the play button move between the player, the lyrics, and the queue. The player controls use a color from the cover.
+- The play button shows a loading animation while a song loads. Lyrics fade out at the top and bottom.
+- A cancelled download stops and deletes its file. Failed downloads of followed albums and playlists try again at the next sync.
+- The player shows an error that happened before you opened the app. Player buttons are at least 48 dp.
+
+Requires Android 8.0 or later. Install `muzik-0.5.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.4.0
 
 - Albums open again. The release build removed data that album pages need, so they showed "YouTube did not answer".
