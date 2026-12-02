@@ -27,6 +27,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.heading
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -239,16 +241,25 @@ class SheetAction(val label: String, val icon: Int, val destructive: Boolean = f
 fun ActionSheet(onDismiss: () -> Unit, actions: List<SheetAction>, header: @Composable () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismiss, sheetState = sheet) {
-        header()
-        HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        val (safe, destructive) = actions.partition { !it.destructive }
-        for (action in safe) SheetItem(action) { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); action.onClick() } }
-        if (destructive.isNotEmpty()) {
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            for (action in destructive) SheetItem(action) { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); action.onClick() } }
+    var chosen by remember { mutableStateOf(false) }
+    val choose = { action: SheetAction ->
+        if (!chosen) {
+            chosen = true
+            scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); action.onClick() }
         }
-        Spacer(Modifier.height(16.dp))
+    }
+    ModalBottomSheet(onDismiss, sheetState = sheet) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            header()
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            val (safe, destructive) = actions.partition { !it.destructive }
+            for (action in safe) SheetItem(action) { choose(action) }
+            if (destructive.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                for (action in destructive) SheetItem(action) { choose(action) }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 
