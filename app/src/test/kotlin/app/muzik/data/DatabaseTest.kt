@@ -89,9 +89,10 @@ class DatabaseTest {
         dao.like(c)
         dao.upsertTracks(listOf(Track("aaaaaaaaaa4", "D", "Artist", null, null, 100)))
         assertEquals(
-            listOf(TrackStats(a, 2, 1, 2, false), TrackStats(b, 1, 0, 3, false), TrackStats(c, 0, 0, 0, true)),
-            dao.trackStats().sortedBy { it.track.id },
+            listOf(TrackStats(a, 2, 1, 2, false, 0.0), TrackStats(b, 1, 0, 3, false, 1.0), TrackStats(c, 0, 0, 0, true, 0.0)),
+            dao.trackStats(now = 3, learnFromSkips = true, halfLifeMs = 1e18).sortedBy { it.track.id },
         )
+        assertEquals(2.0, dao.trackStats(now = 3, learnFromSkips = false, halfLifeMs = 1e18).first { it.track == a }.score, 0.0)
         assertEquals(listOf(BackupPlay(a.id, 1), BackupPlay(a.id, 2, skipped = true), BackupPlay(b.id, 3)), dao.backupPlays())
         db.close()
     }
@@ -125,6 +126,21 @@ class DatabaseTest {
         dao.recordPlay(c, 6)
         assertEquals(listOf(c, b, a), dao.recentlyPlayed().first())
         assertEquals(listOf(b, a), dao.mostPlayed().first())
+        db.close()
+    }
+
+    @Test
+    fun fadesEachPlayByItsOwnAge() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        val day = 86_400_000L
+        val now = 400 * day
+        repeat(100) { dao.recordPlay(a, now - 364 * day) }
+        dao.recordPlay(a, now)
+        dao.recordPlay(b, now - 14 * day)
+        val stats = dao.trackStats(now, learnFromSkips = true).associateBy { it.track }
+        assertEquals(1.0 + 100 / 27.0, stats.getValue(a).score, 1e-9)
+        assertEquals(0.5, stats.getValue(b).score, 1e-9)
         db.close()
     }
 

@@ -58,7 +58,7 @@ internal fun decodeBackup(text: String): DecodedBackup {
     val root = backupJson.parseToJsonElement(text) as? JsonObject ?: throw IllegalArgumentException()
     val version = root["version"] as? JsonPrimitive
     require(version != null && !version.isString && version.intOrNull in 1..BACKUP_VERSION)
-    val sections = listOfNotNull("tracks", "likes", "playlists", "follows", "plays", "hidden".takeIf { version.intOrNull == BACKUP_VERSION })
+    val sections = listOfNotNull("tracks", "likes", "playlists", "follows", "plays", "hidden".takeIf { it in root })
     val tracks = root.readRows<Track>("tracks")
         .filter { VIDEO_ID.matches(it.id) && it.title.isNotBlank() && it.durationSeconds in 0..Long.MAX_VALUE / 1000 }
         .distinctBy { it.id }

@@ -7,7 +7,7 @@ class RecommendationsTest {
     private val now = 100L * 86_400_000
     private fun track(n: Int, artist: String = "Artist $n") = Track("aaaaaaaa%03d".format(n), "Song $n", artist, null, null, 100)
     private fun stats(track: Track, plays: Int, skips: Int = 0, liked: Boolean = false, daysAgo: Int = 0) =
-        TrackStats(track, plays, skips, now - daysAgo * 86_400_000L, liked)
+        TrackStats(track, plays, skips, now - daysAgo * 86_400_000L, liked, (plays - 2.0 * skips) / (1 + daysAgo / 14.0))
     private fun seed(track: Track) = Seed(track, MixReason.PLAYED)
     private fun Recommendations.tracks() = picks.map { it.track }
 
@@ -28,7 +28,7 @@ class RecommendationsTest {
         )
         assertEquals(
             listOf(Seed(latest, MixReason.LATEST), Seed(loved, MixReason.PLAYED), Seed(liked, MixReason.LIKED), Seed(old, MixReason.PLAYED)),
-            recommendationSeeds(latest, list, now),
+            recommendationSeeds(latest, list),
         )
     }
 
@@ -41,7 +41,6 @@ class RecommendationsTest {
             stats = listOf(stats(d, 2, skips = 1)),
             hidden = emptyList(),
             exclude = setOf(b.id),
-            now = now,
             newArtists = false,
         )
         assertEquals(listOf(c, a, e), result.tracks())
@@ -58,7 +57,6 @@ class RecommendationsTest {
             stats = listOf(stats(track(9, "Favorite"), 20)),
             hidden = emptyList(),
             exclude = emptySet(),
-            now = now,
             newArtists = false,
         )
         assertEquals(listOf(favorite[0], favorite[1], other), result.tracks())
@@ -74,7 +72,6 @@ class RecommendationsTest {
             stats = emptyList(),
             hidden = listOf(b.toHidden(HiddenKind.TRACK, now), a.toHidden(HiddenKind.ARTIST, now)),
             exclude = emptySet(),
-            now = now,
             newArtists = false,
         )
         assertEquals(listOf(c, a), result.tracks())
@@ -90,10 +87,9 @@ class RecommendationsTest {
             stats = known.map { stats(it, 1) },
             hidden = emptyList(),
             exclude = emptySet(),
-            now = now,
         )
         assertEquals(known.take(4) + fresh + known.drop(4), result.tracks())
-        val off = recommend(listOf(seed(track(8)) to known + fresh), known.map { stats(it, 1) }, emptyList(), emptySet(), now, newArtists = false)
+        val off = recommend(listOf(seed(track(8)) to known + fresh), known.map { stats(it, 1) }, emptyList(), emptySet(), newArtists = false)
         assertEquals(known + fresh, off.tracks())
     }
 }

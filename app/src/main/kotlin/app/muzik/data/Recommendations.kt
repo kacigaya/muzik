@@ -3,9 +3,8 @@ package app.muzik.data
 import androidx.room.Embedded
 import androidx.room.Entity
 import kotlinx.serialization.Serializable
-import kotlin.math.pow
 
-data class TrackStats(@Embedded val track: Track, val playCount: Int, val skipCount: Int, val lastPlayed: Long, val liked: Boolean)
+data class TrackStats(@Embedded val track: Track, val playCount: Int, val skipCount: Int, val lastPlayed: Long, val liked: Boolean, val score: Double)
 
 @Serializable
 enum class HiddenKind { TRACK, ARTIST }
@@ -31,7 +30,7 @@ const val LEARN_FROM_SKIPS = "learn_from_skips"
 const val NEW_ARTISTS = "new_artists"
 const val MIX_TARGET = 4
 
-private const val HALF_LIFE_MS = 14 * 86_400_000.0
+const val HALF_LIFE_MS = 14 * 86_400_000.0
 private const val PER_ARTIST = 2
 private const val LESS_PENALTY = 1.5
 
@@ -39,16 +38,15 @@ val Track.artistKey get() = artist.trim().lowercase()
 
 private val TrackStats.disliked get() = !liked && skipCount > 0 && skipCount * 2 >= playCount
 
-private fun TrackStats.weight(now: Long): Double =
-    (playCount - 2 * skipCount) * 0.5.pow((now - lastPlayed).coerceAtLeast(0) / HALF_LIFE_MS) + if (liked) 3 else 0
+private val TrackStats.weight get() = score + if (liked) 3 else 0
 
 fun Track.toHidden(kind: HiddenKind, now: Long) = when (kind) {
     HiddenKind.TRACK -> Hidden(kind, id, title, artist, thumbnail, now)
     HiddenKind.ARTIST -> Hidden(kind, artistKey, artist, "", thumbnail, now)
 }
 
-fun recommendationSeeds(latest: Track, stats: List<TrackStats>, now: Long): List<Seed> =
-    (listOf(Seed(latest, MixReason.LATEST)) + stats.map { it to it.weight(now) }.filter { it.second > 0 }.sortedByDescending { it.second }
+fun recommendationSeeds(latest: Track, stats: List<TrackStats>): List<Seed> =
+    (listOf(Seed(latest, MixReason.LATEST)) + stats.map { it to it.weight }.filter { it.second > 0 }.sortedByDescending { it.second }
         .map { (stat) -> Seed(stat.track, if (stat.liked) MixReason.LIKED else MixReason.PLAYED) })
         .distinctBy { it.track.artistKey }
         .take(MIX_TARGET)
@@ -58,14 +56,13 @@ fun recommend(
     stats: List<TrackStats>,
     hidden: List<Hidden>,
     exclude: Set<String>,
-    now: Long,
     newArtists: Boolean = true,
     limit: Int = 20,
 ): Recommendations {
     val disliked = stats.filter { it.disliked }.mapTo(HashSet()) { it.track.id }
     val hiddenTracks = hidden.filter { it.kind == HiddenKind.TRACK }.mapTo(HashSet()) { it.key }
     val lessArtists = hidden.filter { it.kind == HiddenKind.ARTIST }.mapTo(HashSet()) { it.key }
-    val artists = stats.groupBy { it.track.artistKey }.mapValues { (_, tracks) -> tracks.sumOf { it.weight(now) }.coerceIn(-3.0, 3.0) }
+    val artists = stats.groupBy { it.track.artistKey }.mapValues { (_, tracks) -> tracks.sumOf { it.weight }.coerceIn(-3.0, 3.0) }
     val scores = LinkedHashMap<String, Double>()
     val sources = HashMap<String, MutableList<Track>>()
     val tracks = HashMap<String, Track>()

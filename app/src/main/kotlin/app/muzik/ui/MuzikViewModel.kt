@@ -428,7 +428,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             if (_suggestions.value !is Loadable.Ready) _suggestions.value = Loadable.Loading
             val result = load {
                 val input = recommendationInput()
-                val seeds = recommendationSeeds(latest, input.stats, input.now).also { lastSeeds = it }
+                val seeds = recommendationSeeds(latest, input.stats).also { lastSeeds = it }
                 recommendFrom(seeds, input, played)
             }
             ensureActive()
@@ -487,19 +487,16 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         (_mix.value as? Loadable.Ready)?.value?.let { openMix(it.seed) }
     }
 
-    private class RecommendationInput(val stats: List<TrackStats>, val hidden: List<Hidden>, val now: Long)
+    private class RecommendationInput(val stats: List<TrackStats>, val hidden: List<Hidden>)
 
     private suspend fun recommendationInput(): RecommendationInput {
-        val stats = dao.trackStats()
-        return RecommendationInput(
-            if (_learnFromSkips.value) stats else stats.map { it.copy(skipCount = 0) },
-            dao.hiddenList(),
-            System.currentTimeMillis(),
-        )
+        val learn = _learnFromSkips.value
+        val stats = dao.trackStats(System.currentTimeMillis(), learn)
+        return RecommendationInput(if (learn) stats else stats.map { it.copy(skipCount = 0) }, dao.hiddenList())
     }
 
     private suspend fun recommendFrom(seeds: List<Seed>, input: RecommendationInput, exclude: Set<String>) =
-        recommend(radios(seeds), input.stats, input.hidden, exclude, input.now, _newArtists.value)
+        recommend(radios(seeds), input.stats, input.hidden, exclude, _newArtists.value)
 
     private suspend fun radios(seeds: List<Seed>): List<Pair<Seed, List<Track>>> = coroutineScope {
         val results = seeds.map { seed ->

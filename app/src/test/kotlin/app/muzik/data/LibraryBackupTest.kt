@@ -37,10 +37,19 @@ class LibraryBackupTest {
     fun rejectsUnsupportedVersionAndMissingSections() {
         assertThrows(IllegalArgumentException::class.java) { decodeBackup("""{"version":1}""") }
         assertThrows(IllegalArgumentException::class.java) {
-            decodeBackup("""{"version":2,"tracks":[],"likes":[],"playlists":[],"follows":[],"plays":[]}""")
+            decodeBackup("""{"version":2,"tracks":[],"likes":[],"playlists":[],"follows":[],"plays":[],"hidden":{}}""")
         }
         val backup = LibraryBackup(3, emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
         assertThrows(IllegalArgumentException::class.java) { backup.encode().inputStream().decodeBackup() }
+    }
+
+    @Test
+    fun restoresABackupWithNothingHidden() {
+        val track = Track("aaaaaaaaaa1", "A", "Artist", null, null, 42)
+        val backup = LibraryBackup(BACKUP_VERSION, listOf(track), emptyList(), emptyList(), emptyList(), listOf(BackupPlay(track.id, 1)))
+        val decoded = backup.encode().inputStream().decodeBackup()
+        assertEquals(backup, decoded.library)
+        assertEquals(0, decoded.skipped)
     }
 
     @Test
