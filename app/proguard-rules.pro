@@ -6,3 +6,4 @@
 -dontwarn jdk.dynalink.**
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
 -keepnames class * extends java.lang.Throwable
+-keep class org.schabi.newpipe.extractor.** { *; }

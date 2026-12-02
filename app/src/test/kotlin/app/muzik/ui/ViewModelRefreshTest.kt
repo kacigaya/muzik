@@ -49,6 +49,16 @@ class ViewModelRefreshTest {
     }
 
     @Test
+    fun likingASongAddsAMix() {
+        val other = Track("bbbbbbbbbb2", "Other", "Other artist", null, null, 100)
+        val model = MuzikViewModel(app).apply { relatedTracks = { listOf(songs[2]) } }
+        model.loadSuggestions(listOf(songs[0]))
+        await { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 1 }
+        model.toggleLike(other)
+        await { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.map { it.seed.track } == listOf(songs[0], other) }
+    }
+
+    @Test
     fun hidesASuggestionAndBringsItBackOnUndo() {
         val model = MuzikViewModel(app).apply { relatedTracks = { listOf(songs[2], songs[3]) } }
         model.loadSuggestions(listOf(songs[0]))

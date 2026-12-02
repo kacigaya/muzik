@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
@@ -290,6 +291,10 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val mostPlayed = dao.mostPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val playedArtists = dao.playedArtists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val hidden = dao.hidden().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        viewModelScope.launch { likedIds.drop(1).collect { refreshRecommendations() } }
+    }
 
     val sleep: StateFlow<Sleep> = app.sleep.asStateFlow()
 
@@ -522,6 +527,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {
+                    Log.w("MuzikLoad", "${cause.javaClass.name}: One mix could not load.")
                     Result.failure(cause)
                 }
             }
