@@ -13,7 +13,8 @@ import okio.buffer
 import okio.source
 import java.io.InputStream
 
-internal const val BACKUP_VERSION = 1
+internal const val BACKUP_VERSION = 2
+private const val MAX_ARTIST_KEY = 200
 private const val MAX_BACKUP_BYTES = 4L * 1024 * 1024
 private const val MAX_JSON_ITEMS = 250_000
 
@@ -31,13 +32,14 @@ data class LibraryBackup(
     val playlists: List<BackupPlaylist>,
     val follows: List<MusicCollection>,
     val plays: List<BackupPlay>,
+    val hidden: List<Hidden> = emptyList(),
 )
 
 @Serializable
 data class BackupPlaylist(val name: String, val trackIds: List<String>)
 
 @Serializable
-data class BackupPlay(val trackId: String, val playedAt: Long)
+data class BackupPlay(val trackId: String, val playedAt: Long, val skipped: Boolean = false)
 
 internal data class DecodedBackup(val library: LibraryBackup, val skipped: Int)
 
@@ -55,7 +57,8 @@ internal fun decodeBackup(text: String): DecodedBackup {
     requireBoundedJson(text)
     val root = backupJson.parseToJsonElement(text) as? JsonObject ?: throw IllegalArgumentException()
     val version = root["version"] as? JsonPrimitive
-    require(version != null && !version.isString && version.intOrNull == BACKUP_VERSION)
+    require(version != null && !version.isString && version.intOrNull in 1..BACKUP_VERSION)
+    val sections = listOfNotNull("tracks", "likes", "playlists", "follows", "plays", "hidden".takeIf { it in root })
     val tracks = root.readRows<Track>("tracks")
         .filter { VIDEO_ID.matches(it.id) && it.title.isNotBlank() && it.durationSeconds in 0..Long.MAX_VALUE / 1000 }
         .distinctBy { it.id }
@@ -71,10 +74,19 @@ internal fun decodeBackup(text: String): DecodedBackup {
         .distinctBy { it.id }
         .map { it.copy(thumbnail = trustedArtworkUrl(it.thumbnail)) }
     val plays = root.readRows<BackupPlay>("plays").filter { it.trackId in ids && it.playedAt >= 0 }
-    val library = LibraryBackup(BACKUP_VERSION, tracks, likes, playlists, follows, plays)
-    val totalRows = listOf("tracks", "likes", "playlists", "follows", "plays").sumOf { (root.getValue(it) as JsonArray).size }
+    val hidden = (if ("hidden" in sections) root.readRows<Hidden>("hidden") else emptyList())
+        .filter { it.title.isNotBlank() && it.hiddenAt >= 0 && it.validKey() }
+        .distinctBy { it.kind to it.key }
+        .map { it.copy(thumbnail = trustedArtworkUrl(it.thumbnail)) }
+    val library = LibraryBackup(BACKUP_VERSION, tracks, likes, playlists, follows, plays, hidden)
+    val totalRows = sections.sumOf { (root.getValue(it) as JsonArray).size }
     val skippedSongs = playlistRows.sumOf { it.trackIds.size } - playlists.sumOf { it.trackIds.size }
-    return DecodedBackup(library, totalRows - tracks.size - likes.size - playlists.size - follows.size - plays.size + skippedSongs)
+    return DecodedBackup(library, totalRows - tracks.size - likes.size - playlists.size - follows.size - plays.size - hidden.size + skippedSongs)
+}
+
+private fun Hidden.validKey() = when (kind) {
+    HiddenKind.TRACK -> VIDEO_ID.matches(key)
+    HiddenKind.ARTIST -> key.isNotBlank() && key.length <= MAX_ARTIST_KEY && key == key.trim().lowercase()
 }
 
 private fun requireBoundedJson(text: String) {
@@ -105,11 +117,11 @@ private inline fun <reified T> JsonObject.readRows(key: String): List<T> {
     }
 }
 
-internal fun <T> List<T>.missingFrom(existing: List<T>): List<T> {
-    val copies = existing.groupingBy { it }.eachCount().toMutableMap()
+internal fun <T> List<T>.missingFrom(existing: List<T>, key: (T) -> Any? = { it }): List<T> {
+    val copies = existing.groupingBy(key).eachCount().toMutableMap()
     return filter { item ->
-        val count = copies[item] ?: return@filter true
-        if (count == 1) copies.remove(item) else copies[item] = count - 1
+        val count = copies[key(item)] ?: return@filter true
+        if (count == 1) copies.remove(key(item)) else copies[key(item)] = count - 1
         false
     }
 }

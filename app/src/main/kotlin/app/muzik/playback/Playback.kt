@@ -26,6 +26,8 @@ import app.muzik.MainActivity
 import app.muzik.MuzikApp
 import app.muzik.R
 import app.muzik.data.AudioSource
+import app.muzik.data.LEARN_FROM_SKIPS
+import app.muzik.data.RECOMMENDATION_PREFS
 import app.muzik.data.Track
 import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
@@ -79,6 +81,40 @@ internal class PlayHistory {
     }
 }
 
+private const val SKIP_MS = 30_000L
+
+internal class ListenTime {
+    private var elapsed = 0L
+    private var runningSince: Long? = null
+
+    fun update(playing: Boolean, now: Long) {
+        elapsed = playedAt(now)
+        runningSince = now.takeIf { playing }
+    }
+
+    fun playedAt(now: Long) = elapsed + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
+}
+
+internal class SkipTracker {
+    private var id: String? = null
+    private var time = ListenTime()
+
+    fun update(id: String?, playing: Boolean, now: Long) {
+        if (id != this.id) {
+            this.id = id
+            time = ListenTime()
+        }
+        time.update(playing, now)
+    }
+
+    fun transition(byUser: Boolean, now: Long): String? {
+        val skipped = id.takeIf { byUser && it != null && VIDEO_ID.matches(it) && time.playedAt(now) in 1 until SKIP_MS }
+        id = null
+        time = ListenTime()
+        return skipped
+    }
+}
+
 sealed interface Sleep {
     data object Off : Sleep
     data class At(val elapsedMs: Long) : Sleep
@@ -124,7 +160,9 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = MutableStateFlow<List<Track>?>(null)
     private val saved by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
+    private val recommendations by lazy { getSharedPreferences(RECOMMENDATION_PREFS, MODE_PRIVATE) }
     private val history = PlayHistory()
+    private val skips = SkipTracker()
 
     override fun onCreate() {
         super.onCreate()
@@ -140,7 +178,6 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        val listens = ListenMonitor(app, scope)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
 
@@ -150,10 +187,15 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
 
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val skipped = skips.transition(reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, SystemClock.elapsedRealtime())
+                if (skipped != null && recommendations.getBoolean(LEARN_FROM_SKIPS, true)) scope.launch { app.dao.markSkipped(skipped) }
+            }
+
             override fun onEvents(player: Player, events: Player.Events) {
                 app.controls.update(player)
-                listens.update(player, events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION))
                 if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                    skips.update(player.currentMediaItem?.mediaId, player.isPlaying, SystemClock.elapsedRealtime())
                     val track = history.played(
                         player.currentMediaItem?.toTrack(),
                         player.isPlaying,
@@ -183,10 +225,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             while (true) {
                 delay(15_000)
-                if (player.isPlaying) {
-                    savePosition(player)
-                    listens.update(player)
-                }
+                if (player.isPlaying) savePosition(player)
             }
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

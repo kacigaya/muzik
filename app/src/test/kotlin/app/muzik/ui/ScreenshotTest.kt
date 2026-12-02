@@ -57,6 +57,10 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import app.muzik.data.HiddenKind
+import app.muzik.data.toHidden
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -72,6 +76,12 @@ private val tracks = listOf(
     Track("aaaaaaaaaa3", "Paper Boats", "Mira Vale", null, coverUrl("paper"), 242),
     Track("aaaaaaaaaa4", "Lanterns", "Mira Vale", null, coverUrl("lantern"), 199),
 )
+private val mixSongs = listOf(
+    Track("bbbbbbbbbb1", "Cold Water", "Ada Quinn", null, coverUrl("tide"), 201),
+    Track("bbbbbbbbbb2", "Signal Fires", "Northbound", null, coverUrl("lantern"), 224),
+    Track("bbbbbbbbbb3", "Glasshouse", "Juniper Row", null, coverUrl("paper"), 189),
+    Track("bbbbbbbbbb4", "Undertow", "The Harbor Lights", null, coverUrl("tide"), 247),
+)
 private val album = MusicCollection("OLAK5uy_album0001", CollectionKind.ALBUM, "Harbor Nights", "The Harbor Lights · 2 tracks", coverUrl("dawn"))
 private val playlist = MusicCollection("PLplaylist000001", CollectionKind.PLAYLIST, "Quiet Evenings", "Muzik · 4 tracks", coverUrl("lantern"))
 private val artist = Artist("UCharborlights00000000ab", "The Harbor Lights", coverUrl("portrait"))
@@ -85,7 +95,7 @@ private val openPlayer = SemanticsMatcher("opens the player") { it.config.getOrN
 @OptIn(ExperimentalMaterial3Api::class)
 abstract class ScreenshotCase {
     @get:Rule val compose = createComposeRule()
-    private val app get() = ApplicationProvider.getApplicationContext<MuzikApp>()
+    protected val app: MuzikApp get() = ApplicationProvider.getApplicationContext()
     protected lateinit var model: MuzikViewModel
     private var dark by mutableStateOf(false)
 
@@ -119,6 +129,18 @@ abstract class ScreenshotCase {
     protected fun awaitRoom(condition: () -> Boolean) = compose.waitUntil(5_000) {
         ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
         condition()
+    }
+
+    protected fun seedMixes() {
+        val dao = app.dao
+        val now = System.currentTimeMillis()
+        runBlocking {
+            dao.recordPlay(tracks[2], now - 3_000)
+            dao.recordPlay(tracks[2], now - 2_000)
+            dao.like(tracks[3])
+            dao.recordPlay(tracks[0], now - 1_000)
+        }
+        model.relatedTracks = { seed -> if (seed.id == tracks[0].id) mixSongs else listOf(mixSongs[0], mixSongs[3], tracks[1]) }
     }
 
     protected fun openSearch() = compose.onNode(hasText("Search") and hasClickAction()).performClick()
@@ -185,7 +207,8 @@ class ScreenshotTest : ScreenshotCase() {
             dao.recordPlay(tracks[1], 3)
         }
         show()
-        compose.waitUntil(5_000) { model.playedArtists.value.size == 2 }
+        awaitRoom { model.playedArtists.value.size == 2 && model.suggestions.value is Loadable.Ready }
+        compose.waitForIdle()
         openSearch()
         capture("search_recent")
     }
@@ -348,8 +371,49 @@ class ScreenshotTest : ScreenshotCase() {
             dao.recordPlay(tracks[0], 3)
         }
         show()
-        compose.waitUntil(5_000) { model.mostPlayed.value.isNotEmpty() && model.suggestions.value is Loadable.Ready }
+        awaitRoom { model.mostPlayed.value.isNotEmpty() && model.suggestions.value is Loadable.Ready }
         capture("home")
+    }
+
+    @Test
+    fun homeMixes() {
+        seedMixes()
+        show()
+        awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
+        capture("home_mixes")
+        compose.onNodeWithText("Morning Light mix").performSemanticsAction(SemanticsActions.OnClick)
+        awaitRoom { model.mix.value is Loadable.Ready }
+        capture("mix")
+    }
+
+    @Test
+    fun suggestionMenuAndUndo() {
+        seedMixes()
+        show()
+        awaitRoom { model.suggestions.value.picked()?.firstOrNull() == mixSongs[0] }
+        compose.onNodeWithContentDescription("More for Cold Water").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Why you see this").fetchSemanticsNodes().isNotEmpty() }
+        capture("suggestion_menu", wholeScreen = true)
+        compose.onNodeWithText("Not interested").performClick()
+        awaitRoom { model.suggestions.value.picked()?.contains(mixSongs[0]) == false }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
+        capture("suggestion_hidden")
+        compose.onNodeWithText("Undo").performClick()
+        awaitRoom { model.suggestions.value.picked()?.firstOrNull() == mixSongs[0] && model.hidden.value.isEmpty() }
+    }
+
+    @Test
+    fun suggestionSettings() {
+        runBlocking { app.dao.hide(mixSongs[1].toHidden(HiddenKind.TRACK, 2)) }
+        runBlocking { app.dao.hide(mixSongs[0].toHidden(HiddenKind.ARTIST, 1)) }
+        show()
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithContentDescription("Library settings").performClick()
+        compose.onNodeWithText("Suggestions").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Mix in new artists").performClick()
+        awaitRoom { !model.newArtists.value && model.hidden.value.size == 2 }
+        capture("suggestion_settings")
     }
 
     @Test
@@ -368,9 +432,9 @@ class ScreenshotTest : ScreenshotCase() {
         val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking { tracks.take(2).forEachIndexed { index, track -> dao.recordPlay(track, index.toLong()) } }
         show()
-        compose.waitUntil(5_000) { model.recentlyPlayed.value.size == 2 && model.suggestions.value == Loadable.Ready(tracks.drop(2)) }
+        awaitRoom { model.recentlyPlayed.value.size == 2 && model.suggestions.value.picked() == tracks.drop(2) }
         runBlocking { dao.recordPlay(tracks[2], 10) }
-        awaitRoom { model.recentlyPlayed.value.firstOrNull() == tracks[2] && model.suggestions.value == Loadable.Ready(listOf(tracks[3])) }
+        awaitRoom { model.recentlyPlayed.value.firstOrNull() == tracks[2] && model.suggestions.value.picked() == listOf(tracks[3]) }
         compose.waitForIdle()
         capture("home_new_song")
     }
@@ -449,14 +513,11 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
-    fun scrobblingSettings() {
+    fun librarySettings() {
         show()
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithContentDescription("Library settings").performClick()
         capture("library_settings", wholeScreen = true)
-        compose.onNodeWithText("Scrobbling").performClick()
-        compose.waitForIdle()
-        capture("scrobbling")
     }
 
     @Test
@@ -573,5 +634,15 @@ class LargeScreenshotTest : ScreenshotCase() {
         search()
         openAlbum()
         capture("album_large")
+    }
+
+    @Test
+    fun mixListDetail() {
+        seedMixes()
+        show()
+        awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
+        compose.onNodeWithText("Morning Light mix").performSemanticsAction(SemanticsActions.OnClick)
+        awaitRoom { model.mix.value is Loadable.Ready }
+        capture("mix_large")
     }
 }

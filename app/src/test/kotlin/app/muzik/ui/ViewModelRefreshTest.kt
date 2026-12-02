@@ -3,10 +3,13 @@ package app.muzik.ui
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.MuzikApp
 import app.muzik.data.AppUpdate
+import app.muzik.data.HiddenKind
+import app.muzik.data.Recommendations
 import app.muzik.data.SearchResults
 import app.muzik.data.Track
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,16 +38,48 @@ class ViewModelRefreshTest {
     }
 
     @Test
+    fun mixesRadiosFromSeveralSeedsAndSkipsASeedThatFails() {
+        val other = Track("bbbbbbbbbb1", "Other", "Other artist", null, null, 100)
+        runBlocking { repeat(3) { app.dao.recordPlay(other) } }
+        val model = MuzikViewModel(app).apply {
+            relatedTracks = { if (it == songs[0]) throw IOException("offline") else listOf(songs[3], songs[2]) }
+        }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value.picked() == listOf(songs[3], songs[2]) }
+    }
+
+    @Test
+    fun likingASongAddsAMix() {
+        val other = Track("bbbbbbbbbb2", "Other", "Other artist", null, null, 100)
+        val model = MuzikViewModel(app).apply { relatedTracks = { listOf(songs[2]) } }
+        model.loadSuggestions(listOf(songs[0]))
+        await { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 1 }
+        model.toggleLike(other)
+        await { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.map { it.seed.track } == listOf(songs[0], other) }
+    }
+
+    @Test
+    fun hidesASuggestionAndBringsItBackOnUndo() {
+        val model = MuzikViewModel(app).apply { relatedTracks = { listOf(songs[2], songs[3]) } }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value.picked() == listOf(songs[2], songs[3]) }
+        val hidden = model.hide(songs[2], HiddenKind.TRACK)
+        await { model.suggestions.value.picked() == listOf(songs[3]) && model.hidden.value == listOf(hidden) }
+        model.unhide(hidden)
+        await { model.suggestions.value.picked() == listOf(songs[2], songs[3]) && model.hidden.value.isEmpty() }
+    }
+
+    @Test
     fun keepsSuggestionsWhileTheNextSongLoads() {
         val next = CompletableDeferred<List<Track>>()
         val model = MuzikViewModel(app).apply { relatedTracks = { if (it == songs[0]) listOf(songs[2]) else next.await() } }
         model.loadSuggestions(listOf(songs[0]))
-        await { model.suggestions.value == Loadable.Ready(listOf(songs[2])) }
+        await { model.suggestions.value.picked() == listOf(songs[2]) }
         model.loadSuggestions(listOf(songs[1], songs[0]))
         ShadowLooper.idleMainLooper()
-        assertEquals(Loadable.Ready(listOf(songs[2])), model.suggestions.value)
+        assertEquals(listOf(songs[2]), model.suggestions.value.picked())
         next.complete(listOf(songs[3]))
-        await { model.suggestions.value == Loadable.Ready(listOf(songs[3])) }
+        await { model.suggestions.value.picked() == listOf(songs[3]) }
     }
 
     @Test
@@ -125,3 +160,5 @@ class ViewModelRefreshTest {
         assertEquals(UpdateState.None, model.update.value)
     }
 }
+
+internal fun Loadable<Recommendations>.picked(): List<Track>? = (this as? Loadable.Ready)?.value?.picks?.map { it.track }

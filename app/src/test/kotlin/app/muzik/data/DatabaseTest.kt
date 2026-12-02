@@ -58,6 +58,46 @@ class DatabaseTest {
     }
 
     @Test
+    fun migratesFromVersionFourKeepsPlaysAndDropsQueuedListens() {
+        migrations.createDatabase("migration4.db", 4).use { db ->
+            db.execSQL("INSERT INTO tracks (id, title, artist, durationSeconds) VALUES ('aaaaaaaaaa1', 'A', 'Artist', 120)")
+            db.execSQL("INSERT INTO plays (trackId, playedAt) VALUES ('aaaaaaaaaa1', 42)")
+            db.execSQL("INSERT INTO pending_listens (account, listenedAt, title, artist) VALUES ('user', 42, 'A', 'Artist')")
+        }
+        migrations.runMigrationsAndValidate("migration4.db", 5, true).use { db ->
+            db.query("SELECT playedAt, skipped FROM plays").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(42L, cursor.getLong(0))
+                assertEquals(0, cursor.getInt(1))
+            }
+            db.execSQL("INSERT INTO hidden (kind, `key`, title, subtitle, hiddenAt) VALUES ('ARTIST', 'artist', 'Artist', '', 1)")
+            db.query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'pending_listens'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun countsPlaysSkipsAndLikesPerTrack() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        dao.recordPlay(a, 1)
+        dao.recordPlay(a, 2)
+        dao.markSkipped(a.id)
+        dao.recordPlay(b, 3)
+        dao.like(c)
+        dao.upsertTracks(listOf(Track("aaaaaaaaaa4", "D", "Artist", null, null, 100)))
+        assertEquals(
+            listOf(TrackStats(a, 2, 1, 2, false, 0.0), TrackStats(b, 1, 0, 3, false, 1.0), TrackStats(c, 0, 0, 0, true, 0.0)),
+            dao.trackStats(now = 3, learnFromSkips = true, halfLifeMs = 1e18).sortedBy { it.track.id },
+        )
+        assertEquals(2.0, dao.trackStats(now = 3, learnFromSkips = false, halfLifeMs = 1e18).first { it.track == a }.score, 0.0)
+        assertEquals(listOf(BackupPlay(a.id, 1), BackupPlay(a.id, 2, skipped = true), BackupPlay(b.id, 3)), dao.backupPlays())
+        db.close()
+    }
+
+    @Test
     fun migratesFromVersionTwoAndKeepsTheQueue() {
         migrations.createDatabase("migration2.db", 2).use { db ->
             db.execSQL("INSERT INTO tracks (id, title, artist, album, thumbnail, durationSeconds) VALUES ('aaaaaaaaaa1', 'A', 'Artist', NULL, NULL, 100)")
@@ -86,6 +126,21 @@ class DatabaseTest {
         dao.recordPlay(c, 6)
         assertEquals(listOf(c, b, a), dao.recentlyPlayed().first())
         assertEquals(listOf(b, a), dao.mostPlayed().first())
+        db.close()
+    }
+
+    @Test
+    fun fadesEachPlayByItsOwnAge() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        val day = 86_400_000L
+        val now = 400 * day
+        repeat(100) { dao.recordPlay(a, now - 364 * day) }
+        dao.recordPlay(a, now)
+        dao.recordPlay(b, now - 14 * day)
+        val stats = dao.trackStats(now, learnFromSkips = true).associateBy { it.track }
+        assertEquals(1.0 + 100 / 27.0, stats.getValue(a).score, 1e-9)
+        assertEquals(0.5, stats.getValue(b).score, 1e-9)
         db.close()
     }
 
@@ -148,6 +203,8 @@ class DatabaseTest {
             dao.follow(follow)
             dao.recordPlay(b, 1)
             dao.recordPlay(b, 1)
+            dao.markSkipped(b.id)
+            dao.hide(c.toHidden(HiddenKind.ARTIST, 1))
             dao.setDownload(Download(a.id, DownloadState.DONE, 1))
             dao.saveQueue(listOf(c))
             dao.backupLibrary().encode().inputStream().decodeBackup().library
@@ -169,7 +226,8 @@ class DatabaseTest {
             assertEquals(likeTime, dao.backupLikes().single().likedAt)
             assertEquals(listOf(BackupPlaylist("Mix", listOf(c.id)), BackupPlaylist("Mix", listOf(b.id, a.id))), dao.backupPlaylistContents())
             assertEquals(listOf(follow.copy(title = "Existing follow")), dao.followList())
-            assertEquals(List(2) { BackupPlay(b.id, 1) }, dao.backupPlays())
+            assertEquals(listOf(BackupPlay(b.id, 1), BackupPlay(b.id, 1, skipped = true)), dao.backupPlays())
+            assertEquals(listOf(c.toHidden(HiddenKind.ARTIST, 1)), dao.backupHidden())
             assertEquals(emptyList<Download>(), dao.downloads().first())
             assertEquals(emptyList<Track>(), dao.queue())
         } finally {

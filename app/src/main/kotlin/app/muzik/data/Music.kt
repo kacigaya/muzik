@@ -1,7 +1,9 @@
 package app.muzik.data
 
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.DeleteTable
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -13,6 +15,7 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.AutoMigrationSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -92,22 +95,15 @@ data class QueueItem(@PrimaryKey val position: Int, val trackId: String)
     foreignKeys = [ForeignKey(Track::class, ["id"], ["trackId"], onDelete = ForeignKey.CASCADE)],
     indices = [Index("trackId"), Index("playedAt")],
 )
-data class Play(@PrimaryKey(autoGenerate = true) val id: Long = 0, val trackId: String, val playedAt: Long)
+data class Play(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val trackId: String,
+    val playedAt: Long,
+    @ColumnInfo(defaultValue = "0") val skipped: Boolean = false,
+)
 
 @Dao
 interface MusicDao {
-    @Insert
-    suspend fun queueListen(listen: PendingListen)
-
-    @Query("SELECT * FROM pending_listens WHERE account = :account ORDER BY id LIMIT 25")
-    suspend fun queuedListens(account: String): List<PendingListen>
-
-    @Query("DELETE FROM pending_listens WHERE id IN (:ids)")
-    suspend fun deleteListens(ids: List<Long>)
-
-    @Query("DELETE FROM pending_listens WHERE account != :account")
-    suspend fun deleteListensExcept(account: String)
-
     @Upsert
     suspend fun upsertTracks(tracks: List<Track>)
 
@@ -238,6 +234,36 @@ interface MusicDao {
         insertPlay(Play(trackId = track.id, playedAt = playedAt))
     }
 
+    @Query("UPDATE plays SET skipped = 1 WHERE id = (SELECT MAX(id) FROM plays WHERE trackId = :trackId)")
+    suspend fun markSkipped(trackId: String)
+
+    @Query("UPDATE plays SET skipped = 0 WHERE skipped = 1")
+    suspend fun clearSkips()
+
+    @Query("SELECT COUNT(*) FROM plays JOIN tracks ON tracks.id = plays.trackId WHERE tracks.artist = :artist AND plays.playedAt >= :since")
+    suspend fun artistPlayCount(artist: String, since: Long): Int
+
+    @Query("SELECT * FROM hidden ORDER BY hiddenAt DESC")
+    fun hidden(): Flow<List<Hidden>>
+
+    @Query("SELECT * FROM hidden")
+    suspend fun hiddenList(): List<Hidden>
+
+    @Upsert
+    suspend fun hide(hidden: Hidden)
+
+    @Query("DELETE FROM hidden WHERE kind = :kind AND `key` = :key")
+    suspend fun unhide(kind: HiddenKind, key: String)
+
+    @Query(
+        "SELECT tracks.*, COUNT(plays.id) AS playCount, COALESCE(SUM(plays.skipped), 0) AS skipCount, " +
+            "COALESCE(MAX(plays.playedAt), 0) AS lastPlayed, likes.trackId IS NOT NULL AS liked, " +
+            "COALESCE(SUM((1.0 - 2.0 * plays.skipped * :learnFromSkips) / (1.0 + MAX(0, :now - plays.playedAt) / :halfLifeMs)), 0.0) AS score " +
+            "FROM tracks LEFT JOIN plays ON plays.trackId = tracks.id LEFT JOIN likes ON likes.trackId = tracks.id " +
+            "WHERE plays.id IS NOT NULL OR likes.trackId IS NOT NULL GROUP BY tracks.id",
+    )
+    suspend fun trackStats(now: Long, learnFromSkips: Boolean, halfLifeMs: Double = HALF_LIFE_MS): List<TrackStats>
+
     @Query(
         "SELECT tracks.* FROM tracks JOIN (SELECT trackId, MAX(playedAt) AS lastPlayed FROM plays GROUP BY trackId) AS p " +
             "ON p.trackId = tracks.id ORDER BY p.lastPlayed DESC LIMIT 20",
@@ -277,7 +303,7 @@ interface MusicDao {
     @Query("SELECT * FROM playlist_tracks ORDER BY playlistId, position, trackId")
     suspend fun backupPlaylistTracks(): List<PlaylistTrack>
 
-    @Query("SELECT trackId, playedAt FROM plays ORDER BY id")
+    @Query("SELECT trackId, playedAt, skipped FROM plays ORDER BY id")
     suspend fun backupPlays(): List<BackupPlay>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -291,6 +317,12 @@ interface MusicDao {
 
     @Insert
     suspend fun restorePlays(plays: List<Play>)
+
+    @Query("SELECT * FROM hidden ORDER BY kind, `key`")
+    suspend fun backupHidden(): List<Hidden>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreHidden(items: List<Hidden>)
 
     suspend fun backupPlaylistContents(): List<BackupPlaylist> {
         val tracks = backupPlaylistTracks().groupBy { it.playlistId }
@@ -307,6 +339,7 @@ interface MusicDao {
         playlists = backupPlaylistContents(),
         follows = followList(),
         plays = backupPlays(),
+        hidden = backupHidden(),
     )
 
     @Transaction
@@ -320,14 +353,21 @@ interface MusicDao {
                 PlaylistTrack(id, trackId, position)
             })
         }
-        restorePlays(backup.plays.missingFrom(backupPlays()).map { Play(trackId = it.trackId, playedAt = it.playedAt) })
+        restorePlays(
+            backup.plays.missingFrom(backupPlays()) { it.trackId to it.playedAt }
+                .map { Play(trackId = it.trackId, playedAt = it.playedAt, skipped = it.skipped) },
+        )
+        restoreHidden(backup.hidden)
     }
 }
 
+@DeleteTable(tableName = "pending_listens")
+class DropPendingListens : AutoMigrationSpec
+
 @Database(
-    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class, PendingListen::class],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class, Hidden::class],
+    version = 5,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5, spec = DropPendingListens::class)],
 )
 abstract class MuzikDatabase : RoomDatabase() {
     abstract fun music(): MusicDao
