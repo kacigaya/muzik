@@ -27,6 +27,7 @@ import app.muzik.data.PlaylistLink
 import app.muzik.data.PreparedExport
 import app.muzik.data.SearchResults
 import app.muzik.data.Track
+import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.data.decodeBackup
 import app.muzik.data.encode
@@ -184,6 +185,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     @VisibleForTesting internal var relatedTracks: suspend (Track) -> List<Track> = YouTube::radio
     @VisibleForTesting internal var findLyrics: suspend (Track) -> Lyrics? = app.lyrics::lyrics
     @VisibleForTesting internal var importYouTube: suspend (String) -> ImportReview = YouTube::importPlaylist
+    @VisibleForTesting internal var searchSongs: suspend (String) -> List<Track> = YouTube::searchSongs
 
     @VisibleForTesting internal fun showPlayer(state: PlayerState) {
         _player.value = state
@@ -495,6 +497,16 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
                 Loadable.Failed(error)
             }
         }
+    }
+
+    internal suspend fun findSongs(query: String): Loadable<List<Track>> = load { searchSongs(query.trim().take(200)) }
+
+    internal fun setImportMatch(index: Int, track: Track) {
+        val review = (_playlistImport.value as? Loadable.Ready)?.value ?: return
+        if (index !in review.matches.indices || !VIDEO_ID.matches(track.id)) return
+        val matches = review.matches.toMutableList()
+        matches[index] = matches[index].copy(track = track, searchFailed = false)
+        _playlistImport.value = Loadable.Ready(review.copy(matches = matches))
     }
 
     internal fun saveImportedPlaylist(name: String, tracks: List<Track>) {

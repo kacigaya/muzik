@@ -15,8 +15,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.heading
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -181,24 +193,7 @@ fun TrackRow(
         supportingContent = { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingContent = { Artwork(track.thumbnail, 56.dp) },
         trailingContent = {
-            Box {
-                IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
-                DropdownMenu(menu, { menu = false }) {
-                    val entries = buildList<Pair<String, () -> Unit>> {
-                        add("Play next" to { actions.onPlayNext(track) })
-                        add("Add to queue" to { actions.onEnqueue(track) })
-                        add((if (liked) "Remove from liked songs" else "Add to liked songs") to { actions.onLike(track) })
-                        add("Add to playlist" to { actions.onAddToPlaylist(track) })
-                        if (download == null || download == DownloadState.FAILED) add("Download" to { actions.onDownload(track) })
-                        else add("Remove download" to { actions.onRemoveDownload(track) })
-                        if (download == DownloadState.DONE) add("Export song" to { actions.onExport(track) })
-                        if (onRemove != null) add(removeLabel to onRemove)
-                    }
-                    for ((label, action) in entries) {
-                        DropdownMenuItem({ Text(label) }, { menu = false; action() })
-                    }
-                }
-            }
+            IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
         },
         colors = if (playing) {
             ListItemDefaults.colors(
@@ -216,6 +211,121 @@ fun TrackRow(
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { if (playing) stateDescription = "Playing" },
     )
+    if (menu) {
+        ActionSheet(
+            onDismiss = { menu = false },
+            header = { TrackSheetHeader(track) },
+            actions = buildList {
+                add(SheetAction("Play next", R.drawable.ic_queue_play_next) { actions.onPlayNext(track) })
+                add(SheetAction("Add to queue", R.drawable.ic_add_to_queue) { actions.onEnqueue(track) })
+                add(
+                    if (liked) SheetAction("Remove from liked songs", R.drawable.ic_favorite) { actions.onLike(track) }
+                    else SheetAction("Add to liked songs", R.drawable.ic_favorite_outline) { actions.onLike(track) },
+                )
+                add(SheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
+                if (download == null || download == DownloadState.FAILED) add(SheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
+                if (download == DownloadState.DONE) add(SheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
+                if (download == DownloadState.DONE || download == DownloadState.QUEUED) {
+                    add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) { actions.onRemoveDownload(track) })
+                }
+                if (onRemove != null) add(SheetAction(removeLabel, R.drawable.ic_remove, destructive = true, onClick = onRemove))
+            },
+        )
+    }
+}
+
+class SheetAction(val label: String, val icon: Int, val destructive: Boolean = false, val onClick: () -> Unit)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActionSheet(onDismiss: () -> Unit, actions: List<SheetAction>, header: @Composable () -> Unit) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var chosen by remember { mutableStateOf(false) }
+    val choose = { action: SheetAction ->
+        if (!chosen) {
+            chosen = true
+            scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); action.onClick() }
+        }
+    }
+    ModalBottomSheet(onDismiss, sheetState = sheet) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            header()
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            val (safe, destructive) = actions.partition { !it.destructive }
+            for (action in safe) SheetItem(action) { choose(action) }
+            if (destructive.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                for (action in destructive) SheetItem(action) { choose(action) }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun SheetItem(action: SheetAction, onClick: () -> Unit) {
+    val color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(painterResource(action.icon), null, tint = if (action.destructive) color else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(action.label, style = MaterialTheme.typography.bodyLarge, color = color)
+    }
+}
+
+@Composable
+fun TrackSheetHeader(track: Track) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Artwork(track.thumbnail, 48.dp)
+        Column(Modifier.weight(1f)) {
+            Text(track.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val details = if (track.durationSeconds > 0) "${track.artist} · ${formatTime(track.durationSeconds * 1000)}" else track.artist
+            Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun SheetTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLargeEmphasized,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp).semantics { heading() },
+    )
+}
+
+@Composable
+fun PlaylistCover(tracks: List<Track>, size: Dp) {
+    val covers = tracks.mapNotNull { it.thumbnail }.distinct()
+    if (covers.size < 4) {
+        Artwork(covers.firstOrNull(), size)
+        return
+    }
+    Column(Modifier.size(size).clip(artworkShape(size))) {
+        for (row in 0..1) {
+            Row {
+                for (column in 0..1) Artwork(covers[row * 2 + column], size / 2, shape = RectangleShape)
+            }
+        }
+    }
+}
+
+fun lengthLabel(tracks: List<Track>): String? {
+    val minutes = (tracks.sumOf { it.durationSeconds } + 30) / 60
+    return when {
+        minutes <= 0 -> null
+        minutes < 60 -> "$minutes min"
+        else -> "${minutes / 60} h ${minutes % 60} min"
+    }
 }
 
 @Composable
