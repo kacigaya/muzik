@@ -34,7 +34,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
   2. Inspect each changed PNG file in both themes.
   3. Run the normal checks again. They compare without recording.
   4. Commit the references with the change.
-- Do not record new references to hide an unexplained failure. Rendering can differ between host architectures.
+- Do not record new references to hide an unexplained failure. Rendering can differ between host architectures. CI runs on x86, and the references come from an arm64 host. Each comparison allows 0.01% of the pixels to differ, because offscreen layers such as the faded list edges anti-alias a few pixels differently on each architecture.
 
 ## Design mockups
 

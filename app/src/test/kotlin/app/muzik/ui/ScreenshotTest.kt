@@ -143,7 +143,7 @@ abstract class ScreenshotCase {
 
     @OptIn(ExperimentalRoborazziApi::class)
     protected fun capture(name: String, wholeScreen: Boolean = false) {
-        val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/outputs/roborazzi"))
+        val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/outputs/roborazzi", changeThreshold = 0.0001f))
         for (theme in listOf("light", "dark")) {
             dark = theme == "dark"
             compose.waitForIdle()
