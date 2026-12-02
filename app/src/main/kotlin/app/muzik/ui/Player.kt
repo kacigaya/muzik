@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package app.muzik.ui
 
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
@@ -102,8 +104,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -143,6 +143,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.unit.IntOffset
 import app.muzik.R
 import app.muzik.data.currentLine
 import app.muzik.data.formatOffset
@@ -336,10 +353,22 @@ private fun PlayPause(state: PlayerState, model: MuzikViewModel, modifier: Modif
     val corner by animateDpAsState(if (state.playing) playingCorner else 48.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "play shape")
     FilledIconButton(
         model::toggle,
-        modifier.semantics { contentDescription = if (state.playing) "Pause" else "Play" },
+        modifier.semantics {
+            contentDescription = if (state.playing) "Pause" else "Play"
+            if (state.buffering) stateDescription = "Loading"
+        },
         shape = RoundedCornerShape(corner),
     ) {
-        PlayPauseGlyph(state.playing, iconSize)
+        val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+        AnimatedContent(
+            state.buffering,
+            transitionSpec = { fadeIn(effects) + scaleIn(spatial, initialScale = 0.6f) togetherWith fadeOut(effects) + scaleOut(spatial, targetScale = 0.6f) },
+            contentAlignment = Alignment.Center,
+            label = "play loading",
+        ) { loading ->
+            if (loading) LoadingIndicator(Modifier.size(iconSize * 1.6f), color = LocalContentColor.current) else PlayPauseGlyph(state.playing, iconSize)
+        }
     }
 }
 
@@ -434,12 +463,28 @@ private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: Play
                         Box(Modifier.size(32.dp, 4.dp).background(onContainer.copy(alpha = 0.4f), CircleShape))
                     }
                 }
-                Column(Modifier.fillMaxWidth().weight(1f)) {
-                    if (tab != 0) NowPlayingHeader(state, model)
-                    when (tab) {
-                        0 -> Playing(model, state, actions)
-                        1 -> LyricsView(model, state)
-                        else -> QueueView(model, state)
+                val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                SharedTransitionLayout(Modifier.fillMaxWidth().weight(1f)) {
+                    AnimatedContent(
+                        tab,
+                        transitionSpec = {
+                            val down = targetState == 0
+                            fadeIn(effects) + slideInVertically(slide) { if (down) -it / 12 else it / 12 } togetherWith
+                                fadeOut(effects) + slideOutVertically(slide) { if (down) it / 12 else -it / 12 }
+                        },
+                        label = "player view",
+                    ) { shown ->
+                        val artwork = Modifier.sharedElement(rememberSharedContentState("artwork"), this@AnimatedContent)
+                        val play = Modifier.sharedElement(rememberSharedContentState("play"), this@AnimatedContent)
+                        Column(Modifier.fillMaxSize()) {
+                            if (shown != 0) NowPlayingHeader(state, model, artwork, play)
+                            when (shown) {
+                                0 -> Playing(model, state, actions, artwork, play)
+                                1 -> LyricsView(model, state)
+                                else -> QueueView(model, state)
+                            }
+                        }
                     }
                 }
                 Row(
@@ -463,12 +508,13 @@ private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: Play
 @Composable
 private fun PlayerTab(label: String, icon: Int, selected: Boolean, onClick: () -> Unit) {
     val content = LocalContentColor.current
+    val accent = MaterialTheme.colorScheme.primary
     val background by animateColorAsState(
-        if (selected) content.copy(alpha = 0.14f) else Color.Transparent,
+        if (selected) accent.copy(alpha = 0.16f) else Color.Transparent,
         MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "tab background",
     )
-    val tint = if (selected) content else content.copy(alpha = 0.72f)
+    val tint = if (selected) accent else content.copy(alpha = 0.72f)
     Row(
         Modifier.clip(CircleShape).background(background)
             .selectable(selected, role = Role.Tab, onClick = onClick)
@@ -483,19 +529,19 @@ private fun PlayerTab(label: String, icon: Int, selected: Boolean, onClick: () -
 }
 
 @Composable
-private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel) {
+private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork: Modifier, play: Modifier) {
     val track = state.current ?: return
     Row(
         Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Artwork(track.thumbnail, 48.dp)
+        Artwork(track.thumbnail, 48.dp, artwork)
         Column(Modifier.weight(1f)) {
             Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        PlayPause(state, model, Modifier.size(48.dp), iconSize = 22.dp, playingCorner = 14.dp)
+        PlayPause(state, model, play.size(48.dp), iconSize = 22.dp, playingCorner = 14.dp)
     }
 }
 
@@ -543,11 +589,12 @@ private fun WavySeekTrack(fraction: () -> Float, playing: Boolean, color: Color,
 }
 
 @Composable
-private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackActions) {
+private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackActions, artworkModifier: Modifier, play: Modifier) {
     val track = state.current ?: return
     val liked by model.likedIds.collectAsState()
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
-    val tint = onContainer.copy(alpha = 0.12f)
+    val accent = MaterialTheme.colorScheme.primary
+    val tint = accent.copy(alpha = 0.16f)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val artwork = minOf(480.dp, maxWidth - 32.dp, maxHeight - 330.dp).coerceAtLeast(120.dp)
         Column(
@@ -555,7 +602,7 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            Artwork(track.thumbnail, artwork, shape = RoundedCornerShape(32.dp))
+            Artwork(track.thumbnail, artwork, artworkModifier, shape = RoundedCornerShape(32.dp))
             Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(track.title, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -568,8 +615,8 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
                     Modifier.size(48.dp),
                     shape = RoundedCornerShape(likeCorner),
                     colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (isLiked) MaterialTheme.colorScheme.tertiaryContainer else tint,
-                        contentColor = if (isLiked) MaterialTheme.colorScheme.onTertiaryContainer else onContainer,
+                        containerColor = if (isLiked) accent else tint,
+                        contentColor = if (isLiked) MaterialTheme.colorScheme.onPrimary else accent,
                     ),
                 ) {
                     key(track.id) {
@@ -614,9 +661,9 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val side = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = onContainer)
+                val side = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = accent)
                 SkipButton(next = false, enabled = true, onClick = model::previous, colors = side)
-                PlayPause(state, model, Modifier.size(144.dp, 96.dp), iconSize = 40.dp, playingCorner = 28.dp)
+                PlayPause(state, model, play.size(144.dp, 96.dp), iconSize = 40.dp, playingCorner = 28.dp)
                 SkipButton(next = true, enabled = state.hasNext, onClick = model::next, colors = side)
             }
             SleepStatus(model)
@@ -652,8 +699,8 @@ private fun ToggleIcon(on: Boolean, onClick: () -> Unit, modifier: Modifier, con
         modifier,
         shape = RoundedCornerShape(corner),
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-            contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else LocalContentColor.current,
+            containerColor = if (on) MaterialTheme.colorScheme.primary else Color.Transparent,
+            contentColor = if (on) MaterialTheme.colorScheme.onPrimary else LocalContentColor.current,
         ),
         content = content,
     )
@@ -678,16 +725,21 @@ private fun SleepButton(model: MuzikViewModel) {
         ToggleIcon(on, { open = true }, Modifier.semantics { stateDescription = if (on) "On" else "Off" }) {
             Icon(painterResource(R.drawable.ic_bedtime), "Sleep timer", Modifier.graphicsLayer { rotationZ = tilt; scaleX = pop; scaleY = pop })
         }
-        DropdownMenu(open, { open = false }) {
-            for (minutes in SLEEP_MINUTES) {
-                DropdownMenuItem(
-                    { Text(if (minutes == 60) "1 hour" else "$minutes minutes") },
-                    { open = false; model.setSleep(Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L)) },
-                )
-            }
-            DropdownMenuItem({ Text("End of song") }, { open = false; model.setSleep(Sleep.EndOfTrack) })
-            if (sleep != Sleep.Off) DropdownMenuItem({ Text("Turn off timer") }, { open = false; model.setSleep(Sleep.Off) })
-        }
+    }
+    if (open) {
+        ActionSheet(
+            onDismiss = { open = false },
+            header = { SheetTitle("Sleep timer") },
+            actions = buildList {
+                for (minutes in SLEEP_MINUTES) {
+                    add(SheetAction(if (minutes == 60) "1 hour" else "$minutes minutes", R.drawable.ic_timer) {
+                        model.setSleep(Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L))
+                    })
+                }
+                add(SheetAction("End of song", R.drawable.ic_music_note) { model.setSleep(Sleep.EndOfTrack) })
+                if (sleep != Sleep.Off) add(SheetAction("Turn off timer", R.drawable.ic_close) { model.setSleep(Sleep.Off) })
+            },
+        )
     }
 }
 
@@ -719,7 +771,7 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
                 val value = current.value ?: return@Column Message("No lyrics found for this song.")
                 if (!value.synced) {
                     val text = remember(value) { value.text.lines().joinToString("\n") { line -> romanize(line)?.let { "$line\n$it" } ?: line } }
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
+                    Column(Modifier.fadeEdges().verticalScroll(rememberScrollState()).padding(24.dp)) {
                         Text(text, style = MaterialTheme.typography.titleLarge)
                         LyricsCredit()
                     }
@@ -729,7 +781,7 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
                 val active = currentLine(value.lines, state.positionMs - offset)
                 val list = rememberLazyListState()
                 LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
-                LazyColumn(state = list, modifier = Modifier.padding(horizontal = 24.dp)) {
+                LazyColumn(state = list, modifier = Modifier.fadeEdges().padding(horizontal = 24.dp), contentPadding = PaddingValues(vertical = 24.dp)) {
                     itemsIndexed(value.lines) { index, line ->
                         Column(
                             Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Play from this line") { model.seek((line.timeMs + offset).coerceAtLeast(0)) }
@@ -738,7 +790,7 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
                             Text(
                                 line.text.ifBlank { "♪" },
                                 style = if (index == active) MaterialTheme.typography.headlineSmallEmphasized else MaterialTheme.typography.titleLarge,
-                                color = if (index == active) LocalContentColor.current else LocalContentColor.current.copy(alpha = 0.55f),
+                                color = if (index == active) MaterialTheme.colorScheme.primary else LocalContentColor.current.copy(alpha = 0.55f),
                             )
                             romanized[index]?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
@@ -793,6 +845,16 @@ private fun LyricsHeader(offset: Long, synced: Boolean, model: MuzikViewModel) {
     }
 }
 
+private fun Modifier.fadeEdges(edge: Dp = 32.dp) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val stop = (edge.toPx() / size.height).coerceIn(0f, 0.5f)
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, stop to Color.Black, 1f - stop to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
 fun offsetLabel(offsetMs: Long): String = if (offsetMs == 0L) "0.0 s" else "%+.1f s".format(java.util.Locale.US, offsetMs / 1000.0)
 
 @Composable
@@ -835,7 +897,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
                     } else {
                         val content = MaterialTheme.colorScheme.onPrimaryContainer
                         ListItemDefaults.colors(
-                            containerColor = if (playing) content.copy(alpha = 0.12f) else Color.Transparent,
+                            containerColor = if (playing) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
                             headlineColor = content,
                             supportingColor = content.copy(alpha = 0.8f),
                             trailingIconColor = content,

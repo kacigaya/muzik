@@ -313,10 +313,38 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun likedSongs() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking { tracks.take(3).forEach { dao.like(it) } }
+        show()
+        compose.onNodeWithText("Library").performClick()
+        compose.waitUntil(5_000) { model.likes.value.size == 3 }
+        compose.onNodeWithText("Liked songs").performClick()
+        capture("liked")
+    }
+
+    @Test
+    fun localPlaylist() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking { dao.addToPlaylist(dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
+        show()
+        compose.onNodeWithText("Library").performClick()
+        compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
+        compose.onNodeWithText("Road trip").performClick()
+        compose.waitForIdle()
+        capture("playlist")
+        compose.onNodeWithContentDescription("More for Road trip").performClick()
+        capture("playlist_menu", wholeScreen = true)
+    }
+
+    @Test
     fun scrobblingSettings() {
         show()
         compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithContentDescription("Library settings").performClick()
+        capture("library_settings", wholeScreen = true)
         compose.onNodeWithText("Scrobbling").performClick()
+        compose.waitForIdle()
         capture("scrobbling")
     }
 
@@ -324,7 +352,9 @@ class ScreenshotTest : ScreenshotCase() {
     fun libraryBackup() {
         show()
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("Backup").performClick()
+        compose.onNodeWithContentDescription("Library settings").performClick()
+        compose.onNodeWithText("Backup and restore").performClick()
+        compose.waitForIdle()
         capture("library_backup", wholeScreen = true)
     }
 
@@ -339,13 +369,20 @@ class ScreenshotTest : ScreenshotCase() {
                 ),
             )
         }
+        model.searchSongs = { tracks.drop(2) }
         show()
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("Import playlist").performClick()
+        compose.onNodeWithContentDescription("Import playlist").performClick()
         capture("import_playlist")
         model.loadPlaylistLink("https://www.youtube.com/playlist?list=PLplaylist000001")
         compose.waitUntil(5_000) { model.playlistImport.value is Loadable.Ready }
         capture("import_review")
+        compose.onNodeWithText("Find").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Lanterns")).fetchSemanticsNodes().isNotEmpty() }
+        capture("import_find", wholeScreen = true)
+        compose.onNodeWithText("Lanterns").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Save 2 songs").assertExists()
     }
 
     @Test
@@ -372,6 +409,24 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         compose.onNodeWithText("Morning Light").performClick()
         capture("now_playing", wholeScreen = true)
+    }
+
+    @Test
+    fun sleepTimerMenu() {
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
+        show()
+        compose.onNodeWithText("Morning Light").performClick()
+        compose.onNodeWithContentDescription("Sleep timer").performClick()
+        capture("sleep_menu", wholeScreen = true)
+    }
+
+    @Test
+    fun nowPlayingLoading() {
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = false, buffering = true, durationMs = 215_000, hasNext = true))
+        show()
+        compose.onNodeWithText("Morning Light").performClick()
+        compose.onNodeWithContentDescription("Close player").assertExists()
+        capture("now_playing_loading", wholeScreen = true)
     }
 
     @Test
