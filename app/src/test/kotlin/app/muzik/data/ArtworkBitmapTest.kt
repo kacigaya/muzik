@@ -45,6 +45,30 @@ class ArtworkBitmapTest {
         assertSame(frame, cropLetterbox(frame, crop))
     }
 
+    @Test
+    fun trimsSolidBandsThatHoldSmallText() {
+        val frame = Bitmap.createBitmap(40, 24, Bitmap.Config.ARGB_8888)
+        frame.eraseColor(Color.WHITE)
+        for (y in 3 until 20) for (x in 0 until frame.width) frame.setPixel(x, y, Color.BLUE)
+        for (x in 18..21) frame.setPixel(x, 22, Color.BLACK)
+        val trimmed = trimBands(frame)
+        assertEquals(40, trimmed.width)
+        assertEquals(17, trimmed.height)
+        assertEquals(Color.BLUE, trimmed.getPixel(0, 0))
+        assertEquals(Color.BLUE, trimmed.getPixel(39, 16))
+    }
+
+    @Test
+    fun keepsFramesWithoutBandsAndCapsEachSide() {
+        val busy = Bitmap.createBitmap(40, 24, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 24) for (x in 0 until 40) busy.setPixel(x, y, if ((x + y) % 2 == 0) Color.RED else Color.GREEN)
+        assertSame(busy, trimBands(busy))
+
+        val blank = Bitmap.createBitmap(40, 24, Bitmap.Config.ARGB_8888)
+        blank.eraseColor(Color.WHITE)
+        assertEquals(12, trimBands(blank).height)
+    }
+
     private fun assertSquare(bitmap: Bitmap) {
         assertEquals(3, bitmap.width)
         assertEquals(3, bitmap.height)

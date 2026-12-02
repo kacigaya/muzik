@@ -16,6 +16,8 @@ import app.muzik.data.VIDEO_ID
 import app.muzik.data.artworkCrop
 import app.muzik.data.centerSquare
 import app.muzik.data.cropLetterbox
+import app.muzik.data.isVideoFrame
+import app.muzik.data.trimBands
 import app.muzik.data.trustedArtworkUrl
 import app.muzik.playback.PlaybackService
 import app.muzik.playback.toTrack
@@ -109,7 +111,7 @@ internal class PlaybackControls(private val context: MuzikApp) {
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
         val image = result?.image ?: return@withContext null
         val bitmap = image.toBitmap(image.width, image.height, Bitmap.Config.RGB_565)
-        val square = centerSquare(cropLetterbox(bitmap, artworkCrop(url)))
+        val square = centerSquare(cropLetterbox(bitmap, artworkCrop(url)).let { if (isVideoFrame(url)) trimBands(it) else it })
         square.scale(192, 192)
     }
 }

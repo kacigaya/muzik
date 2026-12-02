@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTouchInput
@@ -28,6 +29,7 @@ import androidx.test.espresso.Espresso
 import java.util.concurrent.TimeUnit
 import org.robolectric.shadows.ShadowLooper
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -143,7 +145,9 @@ abstract class ScreenshotCase {
         model.relatedTracks = { seed -> if (seed.id == tracks[0].id) mixSongs else listOf(mixSongs[0], mixSongs[3], tracks[1]) }
     }
 
-    protected fun openSearch() = compose.onNode(hasText("Search") and hasClickAction()).performClick()
+    protected fun openTab(label: String) = compose.onNode((hasContentDescription(label) or hasText(label)) and hasClickAction() and !hasSetTextAction()).performClick()
+
+    protected fun openSearch() = openTab("Search")
 
     protected fun search(query: String = "harbor") {
         openSearch()
@@ -407,7 +411,7 @@ class ScreenshotTest : ScreenshotCase() {
         runBlocking { app.dao.hide(mixSongs[1].toHidden(HiddenKind.TRACK, 2)) }
         runBlocking { app.dao.hide(mixSongs[0].toHidden(HiddenKind.ARTIST, 1)) }
         show()
-        compose.onNodeWithText("Library").performClick()
+        openTab("Library")
         compose.onNodeWithContentDescription("Library settings").performClick()
         compose.onNodeWithText("Suggestions").performClick()
         compose.waitForIdle()
@@ -423,18 +427,19 @@ class ScreenshotTest : ScreenshotCase() {
         model.relatedTracks = { awaitCancellation() }
         show()
         compose.waitUntil(5_000) { model.recentlyPlayed.value.size == 2 && model.suggestions.value == Loadable.Loading }
-        compose.onNodeWithContentDescription("Loading").assertExists()
+        assertTrue(compose.onAllNodesWithContentDescription("Loading").fetchSemanticsNodes().isNotEmpty())
         capture("home_loading")
     }
 
     @Test
-    fun homeShowsTheNewSongFirst() {
+    fun homeShowsTheNewSongAndKeepsSuggestions() {
         val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking { tracks.take(2).forEachIndexed { index, track -> dao.recordPlay(track, index.toLong()) } }
         show()
         awaitRoom { model.recentlyPlayed.value.size == 2 && model.suggestions.value.picked() == tracks.drop(2) }
         runBlocking { dao.recordPlay(tracks[2], 10) }
-        awaitRoom { model.recentlyPlayed.value.firstOrNull() == tracks[2] && model.suggestions.value.picked() == listOf(tracks[3]) }
+        awaitRoom { model.recentlyPlayed.value.firstOrNull() == tracks[2] }
+        assertEquals(tracks.drop(2), model.suggestions.value.picked())
         compose.waitForIdle()
         capture("home_new_song")
     }
@@ -482,7 +487,7 @@ class ScreenshotTest : ScreenshotCase() {
             dao.follow(album)
         }
         show()
-        compose.onNodeWithText("Library").performClick()
+        openTab("Library")
         compose.waitUntil(5_000) { model.follows.value.isNotEmpty() && model.playlists.value.isNotEmpty() && model.downloadedTracks.value.isNotEmpty() }
         capture("library")
     }
@@ -492,7 +497,7 @@ class ScreenshotTest : ScreenshotCase() {
         val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking { tracks.take(3).forEach { dao.like(it) } }
         show()
-        compose.onNodeWithText("Library").performClick()
+        openTab("Library")
         compose.waitUntil(5_000) { model.likes.value.size == 3 }
         compose.onNodeWithText("Liked songs").performClick()
         capture("liked")
@@ -503,7 +508,7 @@ class ScreenshotTest : ScreenshotCase() {
         val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking { dao.addToPlaylist(dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
         show()
-        compose.onNodeWithText("Library").performClick()
+        openTab("Library")
         compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
         compose.onNodeWithText("Road trip").performClick()
         awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -515,7 +520,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun librarySettings() {
         show()
-        compose.onNodeWithText("Library").performClick()
+        openTab("Library")
         compose.onNodeWithContentDescription("Library settings").performClick()
         capture("library_settings", wholeScreen = true)
     }
@@ -523,7 +528,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun libraryBackup() {
         show()
-        compose.onNodeWithText("Library").performClick()
+        openTab("Library")
         compose.onNodeWithContentDescription("Library settings").performClick()
         compose.onNodeWithText("Backup and restore").performClick()
         compose.waitForIdle()
@@ -543,7 +548,7 @@ class ScreenshotTest : ScreenshotCase() {
         }
         model.searchSongs = { tracks.drop(2) }
         show()
-        compose.onNodeWithText("Library").performClick()
+        openTab("Library")
         compose.onNodeWithContentDescription("Import playlist").performClick()
         capture("import_playlist")
         model.loadPlaylistLink("https://www.youtube.com/playlist?list=PLplaylist000001")
@@ -565,7 +570,7 @@ class ScreenshotTest : ScreenshotCase() {
             dao.setDownload(Download(tracks[0].id, DownloadState.DONE, 0))
         }
         show()
-        compose.onNodeWithText("Library").performClick()
+        openTab("Library")
         compose.waitUntil(5_000) {
             model.downloadedTracks.value.isNotEmpty() && model.downloads.value[tracks[0].id] == DownloadState.DONE
         }

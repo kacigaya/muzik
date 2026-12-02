@@ -57,12 +57,12 @@ object YouTube {
         val songs = async { searchSongs(query) }
         val albums = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS) }
         val playlists = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS) }
-        val artists = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS) }
+        val artists = async { searchArtists(query) }
         SearchResults(
             songs.await(),
             albums.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.ALBUM) },
             playlists.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.PLAYLIST) },
-            artists.await().filterIsInstance<ChannelInfoItem>().mapNotNull { it.toArtist() },
+            artists.await(),
         )
     }
 
@@ -102,6 +102,10 @@ object YouTube {
     internal suspend fun searchSongs(query: String): List<Track> =
         searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS).filterIsInstance<StreamInfoItem>()
             .mapNotNull { it.toTrack(null) }.also(::rememberCovers)
+
+    internal suspend fun searchArtists(query: String): List<Artist> =
+        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS).filterIsInstance<ChannelInfoItem>()
+            .mapNotNull { it.toArtist() }
 
     private fun rememberCovers(tracks: List<Track>) = synchronized(covers) {
         for (track in tracks) {
@@ -233,6 +237,8 @@ fun artworkCrop(url: String): ArtworkCrop {
         else -> ArtworkCrop()
     }
 }
+
+fun isVideoFrame(url: String): Boolean = trustedArtworkUrl(url)?.toHttpUrlOrNull()?.let(::videoArtwork) != null
 
 fun artworkUrl(url: String?, px: Int): String? =
     if (url?.toHttpUrlOrNull()?.host in SIZED_ARTWORK_HOSTS) artworkCandidates(url, px).firstOrNull() else url

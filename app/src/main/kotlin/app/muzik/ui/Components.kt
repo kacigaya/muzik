@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.muzik.data.ArtworkCrop
 import app.muzik.data.artworkCandidates
 import app.muzik.data.artworkCrop
+import app.muzik.data.isVideoFrame
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.Size
@@ -126,17 +127,18 @@ fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape 
 
 fun artworkRequest(context: Context, url: String, size: Int? = null): ImageRequest {
     val crop = artworkCrop(url)
+    val frame = isVideoFrame(url)
     return ImageRequest.Builder(context).data(url).apply {
         if (size != null) size(size)
-        if (crop != ArtworkCrop()) transformations(CropFrame(crop))
+        if (crop != ArtworkCrop() || frame) transformations(CropFrame(crop, frame))
     }.build()
 }
 
-private class CropFrame(private val crop: ArtworkCrop) : Transformation() {
-    override val cacheKey = "crop-${crop.left}-${crop.top}-${crop.right}-${crop.bottom}"
+private class CropFrame(private val crop: ArtworkCrop, private val trim: Boolean) : Transformation() {
+    override val cacheKey = "crop-${crop.left}-${crop.top}-${crop.right}-${crop.bottom}-$trim"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap =
-        app.muzik.data.cropLetterbox(input, crop)
+        app.muzik.data.cropLetterbox(input, crop).let { if (trim) app.muzik.data.trimBands(it) else it }
 }
 
 fun artworkShape(size: Dp): Shape = RoundedCornerShape(
@@ -212,16 +214,8 @@ class TrackActions(
 
 fun Pick.reason(inMix: Track? = null): String? = when {
     mixes.size >= 2 -> "On ${mixes.size} of your mixes"
-    favoriteArtist -> "You play ${track.artist} often"
     inMix == null -> mixes.firstOrNull()?.let { "From your ${it.title} mix" }
     else -> null
-}
-
-@Composable
-fun NewArtistBadge() {
-    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer, shape = CircleShape) {
-        Text("New artist", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-    }
 }
 
 @Composable
@@ -292,13 +286,8 @@ fun TrackRow(
         supportingContent = {
             Column {
                 Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (pick != null && (pick.newArtist || reason != null)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (pick.newArtist) NewArtistBadge()
-                        if (reason != null) {
-                            Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                if (reason != null) {
+                    Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },

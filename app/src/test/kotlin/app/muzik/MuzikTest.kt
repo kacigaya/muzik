@@ -11,6 +11,8 @@ import app.muzik.data.TopResult
 import app.muzik.data.Track
 import app.muzik.data.artworkCandidates
 import app.muzik.data.artworkCrop
+import org.junit.Assert.assertTrue
+import app.muzik.data.isVideoFrame
 import app.muzik.data.mediaArtworkUrl
 import app.muzik.data.mergeSearchSuggestions
 import app.muzik.data.recentSearchHistory
@@ -208,6 +210,7 @@ class MuzikTest {
         assertEquals("$root=w544-h544-l90-rj", mediaArtworkUrl(song, 544))
         assertEquals(song, trustedArtworkUrl(song))
         assertEquals(ArtworkCrop(), artworkCrop(song))
+        assertFalse(isVideoFrame(song))
     }
 
     @Test
@@ -226,6 +229,9 @@ class MuzikTest {
         assertEquals(ArtworkCrop(), artworkCrop(hd))
         assertEquals(ArtworkCrop(top = 0.125f, bottom = 0.875f), artworkCrop(sd))
         assertEquals(ArtworkCrop(top = 46f / 360, bottom = 314f / 360), artworkCrop(hq))
+        assertTrue(isVideoFrame(frame))
+        assertTrue(isVideoFrame(hd))
+        assertFalse(isVideoFrame("http://i.ytimg.com/vi/YysBIuW9Ec4/hqdefault.jpg"))
     }
 
     @Test
