@@ -996,7 +996,7 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
-    val name = playlists.find { it.id == id }?.name ?: return
+    val name = playlists.find { it.id == id }?.name ?: "Playlist"
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     Screen(name, onBack, actions = {

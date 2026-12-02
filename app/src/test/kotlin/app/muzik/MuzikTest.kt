@@ -22,6 +22,7 @@ import app.muzik.data.channelId
 import app.muzik.data.currentLine
 import app.muzik.data.parseLrc
 import app.muzik.download.contentRangeTotal
+import app.muzik.download.fetchInChunks
 import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
 import app.muzik.ui.queueTarget
@@ -30,15 +31,24 @@ import app.muzik.ui.sheetTarget
 import app.muzik.ui.sleepLabel
 import app.muzik.playback.Sleep
 import app.muzik.playback.runSleepTimer
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import androidx.media3.common.Player
+import java.io.File
 import java.io.IOException
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.schabi.newpipe.extractor.MediaFormat
@@ -74,6 +84,24 @@ class MuzikTest {
         assertEquals(3_456_789L, contentRangeTotal("bytes 0-4194303/3456789"))
         assertNull(contentRangeTotal("bytes 0-10/*"))
         assertNull(contentRangeTotal(null))
+    }
+
+    @Test
+    fun cancelledDownloadStopsBetweenChunks() = runBlocking<Unit> {
+        val target = File.createTempFile("track", ".m4a").also { it.delete() }
+        var requests = 0
+        lateinit var job: Job
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            requests += 1
+            job.cancel()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(206).message("Partial Content")
+                .header("Content-Range", "bytes 0-3/8").body(ByteArray(4).toResponseBody()).build()
+        }.build()
+        job = launch(Dispatchers.IO, CoroutineStart.LAZY) { fetchInChunks(client, "https://example.googlevideo.com/videoplayback", target) }
+        job.join()
+        assertEquals(1, requests)
+        assertFalse(target.exists())
+        File(target.path + ".part").delete()
     }
 
     private fun stream(id: String, format: MediaFormat, bitrate: Int, type: AudioTrackType? = null, delivery: DeliveryMethod = DeliveryMethod.PROGRESSIVE_HTTP) =
