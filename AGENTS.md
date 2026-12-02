@@ -36,6 +36,12 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
   4. Commit the references with the change.
 - Do not record new references to hide an unexplained failure. Rendering can differ between host architectures.
 
+## Design mockups
+
+- `SearchMockups.kt` (`app/src/test/kotlin/app/muzik/ui/`) draws the proposed Search screens with fixed data. It does not use `MuzikRoot` or the view model.
+- Run `./gradlew :app:testDebugUnitTest --tests 'app.muzik.ui.*SearchMockups'`. Each PNG file in `app/build/outputs/search-mockups/` shows light and dark side by side.
+- Copies for review are in `docs/mockups/search/`. The tests do not compare against them.
+
 ## README images
 
 - `uv run tools/readme-art.py` builds the SVG images in `assets/readme/light/` and `assets/readme/dark/`. Run it after a change to the texts in the script.
