@@ -161,6 +161,15 @@ import app.muzik.data.CollectionKind
 import app.muzik.data.DownloadState
 import app.muzik.data.MusicCollection
 import app.muzik.data.Track
+import app.muzik.data.HiddenKind
+import app.muzik.data.MIX_TARGET
+import app.muzik.data.Mix
+import app.muzik.data.Pick
+import app.muzik.data.Seed
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.contentDescription
@@ -177,6 +186,8 @@ import kotlinx.serialization.json.Json
 @Serializable data class CollectionKey(val collection: MusicCollection) : NavKey
 @Serializable data class PlaylistKey(val id: Long) : NavKey
 @Serializable data class ArtistKey(val artist: Artist) : NavKey
+@Serializable data class MixKey(val seed: Seed) : NavKey
+@Serializable data object SuggestionsKey : NavKey
 
 private val TOP_LEVEL = listOf(HomeKey, SearchKey, LibraryKey)
 private val TrackListSaver = Saver<List<Track>?, String>(
@@ -214,6 +225,7 @@ fun MuzikRoot(model: MuzikViewModel) {
     }
     val exportStatus by model.exportStatus.collectAsState()
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(exportStatus) {
         when (val status = exportStatus) {
             Loadable.Idle -> Unit
@@ -237,6 +249,15 @@ fun MuzikRoot(model: MuzikViewModel) {
             onDownload = { model.download(listOf(it)) },
             onRemoveDownload = { model.removeDownload(it) },
             onExport = { model.exportSong(it.id) },
+            onNotInterested = { track ->
+                val item = model.hide(track, HiddenKind.TRACK)
+                scope.launch { if (snackbar.showSnackbar("${track.title} won't be suggested again.", "Undo") == SnackbarResult.ActionPerformed) model.unhide(item) }
+            },
+            onSuggestLess = { track ->
+                val item = model.hide(track, HiddenKind.ARTIST)
+                scope.launch { if (snackbar.showSnackbar("You'll see less from ${track.artist}.", "Undo") == SnackbarResult.ActionPerformed) model.unhide(item) }
+            },
+            artistPlays = model::artistPlaysThisMonth,
         )
     }
     val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
@@ -314,7 +335,14 @@ fun MuzikRoot(model: MuzikViewModel) {
                             },
                             entryProvider = entryProvider {
                                 entry<HomeKey>(metadata = placeholder) {
-                                    HomeScreen(model, actions, onSearch = openSearch, onImport = { model.resetPlaylistImport(); openDetail(ImportPlaylistKey) }, onRestore = openBackup)
+                                    HomeScreen(
+                                        model, actions,
+                                        selectedMix = (currentScreen as? MixKey)?.seed?.track?.id?.takeIf { twoPane },
+                                        openMix = { openDetail(MixKey(it)) },
+                                        onSearch = openSearch,
+                                        onImport = { model.resetPlaylistImport(); openDetail(ImportPlaylistKey) },
+                                        onRestore = openBackup,
+                                    )
                                 }
                                 entry<SearchKey>(metadata = placeholder) {
                                     SearchScreen(model, actions, searchTaps, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
@@ -322,6 +350,12 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail, onBackup = openBackup) }
                                 entry<ScrobbleKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                                     Screen("Scrobbling", back) { modifier -> ScrobbleSettings(model, modifier) }
+                                }
+                                entry<SuggestionsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                                    Screen("Suggestions", back) { modifier -> SuggestionSettings(model, modifier) }
+                                }
+                                entry<MixKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                                    MixScreen(model, key.seed, actions, back) { addToPlaylist = it }
                                 }
                                 entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                                     val likes by model.likes.collectAsState()
@@ -410,7 +444,7 @@ private fun Screen(
 private fun LazyGridScope.full(key: String, content: @Composable () -> Unit) =
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
-private fun LazyGridScope.sectionTitle(text: String) = full("title-$text") {
+private fun LazyGridScope.sectionTitle(text: String, key: String = "title-$text") = full(key) {
     Text(
         text,
         style = MaterialTheme.typography.titleLargeEmphasized,
@@ -770,7 +804,7 @@ private fun LazyGridScope.searchSection(title: String, more: Boolean, onMore: ()
     }
 }
 
-private fun segmentShape(index: Int, count: Int): Shape {
+internal fun segmentShape(index: Int, count: Int): Shape {
     val top = if (index == 0) 20.dp else 4.dp
     val bottom = if (index == count - 1) 20.dp else 4.dp
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
@@ -1032,7 +1066,15 @@ private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onShuffle: (() 
 }
 
 @Composable
-private fun HomeScreen(model: MuzikViewModel, actions: TrackActions, onSearch: () -> Unit, onImport: () -> Unit, onRestore: () -> Unit) {
+private fun HomeScreen(
+    model: MuzikViewModel,
+    actions: TrackActions,
+    selectedMix: String?,
+    openMix: (Seed) -> Unit,
+    onSearch: () -> Unit,
+    onImport: () -> Unit,
+    onRestore: () -> Unit,
+) {
     val recent by model.recentlyPlayed.collectAsState()
     val most by model.mostPlayed.collectAsState()
     val suggestions by model.suggestions.collectAsState()
@@ -1052,6 +1094,39 @@ private fun HomeScreen(model: MuzikViewModel, actions: TrackActions, onSearch: (
                 full("empty") { FirstStart(onSearch, onImport, onRestore) }
                 return@LazyVerticalGrid
             }
+            when (val state = suggestions) {
+                Loadable.Idle, Loadable.Loading -> {
+                    sectionTitle("Suggested for you", "title-suggestions-loading")
+                    full("suggestions-loading") { TrackSkeleton(3) }
+                }
+                is Loadable.Failed -> {
+                    sectionTitle("Suggested for you", "title-suggestions-failed")
+                    full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }
+                }
+                is Loadable.Ready -> {
+                    val mixes = state.value.mixes.filter { it.picks.isNotEmpty() }
+                    val picks = state.value.picks
+                    if (mixes.size < MIX_TARGET) full("mixes-progress") { MixProgress(mixes.size) }
+                    if (mixes.isNotEmpty()) {
+                        sectionTitle("Your mixes")
+                        full("mixes") {
+                            if (mixes.size == 1) MixWideCard(mixes.single(), mixes.single().seed.track.id == selectedMix) { openMix(mixes.single().seed) }
+                            else MixCarousel(mixes, selectedMix, openMix)
+                        }
+                    }
+                    full("title-Suggested for you") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Suggested for you", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
+                            if (picks.isNotEmpty()) TextButton({ model.play(picks.map { it.track }) }) { Text("Play all") }
+                        }
+                    }
+                    if (picks.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
+                    else picks(model, picks, null, liked, downloads, player.current?.id, actions, "suggested")
+                }
+            }
             sectionTitle("Recently played")
             full("row-recent") {
                 LazyRow(state = recentRow, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -1060,17 +1135,184 @@ private fun HomeScreen(model: MuzikViewModel, actions: TrackActions, onSearch: (
                     }
                 }
             }
-            sectionTitle("Suggested for you")
-            when (val state = suggestions) {
-                Loadable.Idle, Loadable.Loading -> full("suggestions-loading") { TrackSkeleton(3) }
-                is Loadable.Failed -> full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }
-                is Loadable.Ready ->
-                    if (state.value.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
-                    else tracks(model, state.value, liked, downloads, player.current?.id, actions, "suggested")
-            }
             if (most.isNotEmpty()) {
                 sectionTitle("Most played")
                 tracks(model, most, liked, downloads, player.current?.id, actions, "most")
+            }
+        }
+    }
+}
+
+private fun LazyGridScope.picks(
+    model: MuzikViewModel,
+    picks: List<Pick>,
+    mix: Track?,
+    liked: Set<String>,
+    downloads: Map<String, DownloadState>,
+    currentId: String?,
+    actions: TrackActions,
+    keyPrefix: String,
+) {
+    val tracks = picks.map { it.track }
+    itemsIndexed(picks, key = { _, pick -> "$keyPrefix-${pick.track.id}" }) { index, pick ->
+        TrackRow(
+            pick.track, pick.track.id in liked, downloads[pick.track.id], pick.track.id == currentId, actions,
+            onClick = { model.play(tracks, index) },
+            shape = segmentShape(index, picks.size),
+            modifier = Modifier.padding(bottom = 2.dp),
+            pick = pick,
+            mix = mix,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MixProgress(ready: Int) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(
+                    Modifier.size(64.dp).background(MaterialTheme.colorScheme.primary, MaterialShapes.Sunny.toShape()),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(painterResource(R.drawable.ic_queue_music), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+                Column(Modifier.weight(1f)) {
+                    Text("Mixes on the way", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.semantics { heading() })
+                    Text("$ready of $MIX_TARGET mixes ready", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            LinearWavyProgressIndicator(
+                progress = { ready.toFloat() / MIX_TARGET },
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+            )
+            Text(
+                "Play or like a few more songs. Muzik makes a mix from each of your favorites.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
+}
+
+private fun Mix.title() = "${seed.track.title} mix"
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Unit) {
+    key(mixes.map { it.seed.track.id }) {
+        HorizontalMultiBrowseCarousel(
+            state = rememberCarouselState { mixes.size },
+            preferredItemWidth = 220.dp,
+            itemSpacing = 8.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().height(220.dp),
+        ) { index ->
+            val mix = mixes[index]
+            Box(
+                Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge)
+                    .clickable(role = Role.Button) { open(mix.seed) }
+                    .semantics { if (mix.seed.track.id == selected) stateDescription = "Open" },
+            ) {
+                Artwork(mix.seed.track.thumbnail, 220.dp, Modifier.fillMaxSize(), shape = RectangleShape)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
+                if (mix.seed.track.id == selected) Box(Modifier.fillMaxSize().border(4.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge))
+                Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                    Text(mix.title(), style = MaterialTheme.typography.titleMediumEmphasized, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(mix.seed.reason.label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MixWideCard(mix: Mix, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick,
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(160.dp).semantics { if (selected) stateDescription = "Open" },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (selected) BorderStroke(4.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Artwork(mix.seed.track.thumbnail, 160.dp, shape = MaterialTheme.shapes.extraLarge)
+            Column(Modifier.padding(16.dp)) {
+                Text(mix.title(), style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${mix.seed.reason.label} · ${count(mix.picks.size, "song")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions, onBack: (() -> Unit)?, onSave: (List<Track>) -> Unit) {
+    LaunchedEffect(seed.track.id) { model.openMix(seed) }
+    val state by model.mix.collectAsState()
+    val liked by model.likedIds.collectAsState()
+    val downloads by model.downloads.collectAsState()
+    val player by model.player.collectAsState()
+    val mix = (state as? Loadable.Ready)?.value?.takeIf { it.seed.track.id == seed.track.id }
+    val tracks = mix?.picks?.map { it.track }.orEmpty()
+    Screen("", onBack) { modifier ->
+        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
+            full("header") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Artwork(seed.track.thumbnail, 200.dp, shape = MaterialShapes.Cookie9Sided.toShape())
+                    Text(
+                        "${seed.track.title} mix",
+                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+                    )
+                    Text(
+                        listOfNotNull("Built from ${seed.track.title} by ${seed.track.artist}", mix?.let { count(it.picks.size, "song") }).joinToString("\n"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            val failed = state as? Loadable.Failed
+            when {
+                failed != null -> full("failed") { Message(failed.message, "Try again") { model.openMix(seed) } }
+                mix == null -> full("loading") { TrackSkeleton(5) }
+                else -> {
+                    full("actions") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Button({ model.play(tracks) }, modifier = Modifier.height(56.dp), enabled = tracks.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
+                                Icon(painterResource(R.drawable.ic_play_arrow), null)
+                                Text("Play", Modifier.padding(start = 8.dp))
+                            }
+                            FilledTonalButton({ model.play(tracks.shuffled()) }, modifier = Modifier.height(56.dp), enabled = tracks.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
+                                Icon(painterResource(R.drawable.ic_shuffle), null)
+                                Text("Shuffle", Modifier.padding(start = 8.dp))
+                            }
+                            FilledTonalIconButton({ onSave(tracks) }, Modifier.size(56.dp), enabled = tracks.isNotEmpty()) {
+                                Icon(painterResource(R.drawable.ic_playlist_add), "Save as playlist")
+                            }
+                        }
+                    }
+                    sectionTitle("Up next in this mix")
+                    if (mix.picks.isEmpty()) full("empty") { Message("You hid every song in this mix.") }
+                    else picks(model, mix.picks, seed.track, liked, downloads, player.current?.id, actions, "mix")
+                }
             }
         }
     }
@@ -1293,6 +1535,7 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
             onDismiss = { settings = false },
             header = { SheetTitle("Library settings") },
             actions = listOf(
+                SheetAction("Suggestions", R.drawable.ic_queue_music) { open(SuggestionsKey) },
                 SheetAction("Scrobbling", R.drawable.ic_history) { open(ScrobbleKey) },
                 SheetAction("Backup and restore", R.drawable.ic_upload, onClick = onBackup),
             ),

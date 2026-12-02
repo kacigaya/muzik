@@ -21,14 +21,23 @@ import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
 import app.muzik.data.DownloadState
+import app.muzik.data.Hidden
+import app.muzik.data.HiddenKind
 import app.muzik.data.ImportReview
+import app.muzik.data.LEARN_FROM_SKIPS
 import app.muzik.data.Lyrics
+import app.muzik.data.Mix
 import app.muzik.data.MusicCollection
+import app.muzik.data.NEW_ARTISTS
 import app.muzik.data.Playlist
 import app.muzik.data.PlaylistLink
 import app.muzik.data.PreparedExport
+import app.muzik.data.RECOMMENDATION_PREFS
+import app.muzik.data.Recommendations
 import app.muzik.data.SearchResults
+import app.muzik.data.Seed
 import app.muzik.data.Track
+import app.muzik.data.TrackStats
 import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.data.decodeBackup
@@ -44,6 +53,9 @@ import app.muzik.data.readPlaylistCsv
 import app.muzik.data.readSpotifyPlaylist
 import app.muzik.data.recentSearchHistory
 import app.muzik.data.recentSearchText
+import app.muzik.data.recommend
+import app.muzik.data.recommendationSeeds
+import app.muzik.data.toHidden
 import app.muzik.playback.toMediaItem
 import app.muzik.playback.toTrack
 import app.muzik.playback.PlaybackService
@@ -51,6 +63,9 @@ import app.muzik.playback.Sleep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,10 +201,23 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val artist: StateFlow<Loadable<ArtistPage>> = _artist.asStateFlow()
     private var artistJob: Job? = null
 
-    private val _suggestions = MutableStateFlow<Loadable<List<Track>>>(Loadable.Idle)
-    val suggestions: StateFlow<Loadable<List<Track>>> = _suggestions.asStateFlow()
+    private val _suggestions = MutableStateFlow<Loadable<Recommendations>>(Loadable.Idle)
+    val suggestions: StateFlow<Loadable<Recommendations>> = _suggestions.asStateFlow()
     private var suggestionsFor: String? = null
     private var suggestionsJob: Job? = null
+    private var lastRecent: List<Track> = emptyList()
+    private var lastSeeds: List<Seed> = emptyList()
+    private val _mix = MutableStateFlow<Loadable<Mix>>(Loadable.Idle)
+    val mix: StateFlow<Loadable<Mix>> = _mix.asStateFlow()
+    private var mixJob: Job? = null
+    private val recommendationPreferences = app.getSharedPreferences(RECOMMENDATION_PREFS, Context.MODE_PRIVATE)
+    private val _learnFromSkips = MutableStateFlow(recommendationPreferences.getBoolean(LEARN_FROM_SKIPS, true))
+    val learnFromSkips: StateFlow<Boolean> = _learnFromSkips.asStateFlow()
+    private val _newArtists = MutableStateFlow(recommendationPreferences.getBoolean(NEW_ARTISTS, true))
+    val newArtists: StateFlow<Boolean> = _newArtists.asStateFlow()
+    private val radioCache = object : LinkedHashMap<String, List<Track>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Track>>) = size > 32
+    }
 
     private val _lyrics = MutableStateFlow<Loadable<Lyrics?>>(Loadable.Idle)
     val lyrics: StateFlow<Loadable<Lyrics?>> = _lyrics.asStateFlow()
@@ -261,6 +289,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val recentlyPlayed = dao.recentlyPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val mostPlayed = dao.mostPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val playedArtists = dao.playedArtists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val hidden = dao.hidden().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val sleep: StateFlow<Sleep> = app.sleep.asStateFlow()
 
@@ -400,19 +429,105 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun loadSuggestions(recent: List<Track>) {
-        val seed = recent.firstOrNull() ?: return
-        if (suggestionsFor == seed.id && _suggestions.value !is Loadable.Failed) return
-        suggestionsFor = seed.id
+    fun loadSuggestions(recent: List<Track>, force: Boolean = false) {
+        val latest = recent.firstOrNull() ?: return
+        if (!force && suggestionsFor == latest.id && _suggestions.value !is Loadable.Failed) return
+        suggestionsFor = latest.id
+        lastRecent = recent
         val played = recent.map { it.id }.toSet()
         suggestionsJob?.cancel()
         suggestionsJob = viewModelScope.launch {
             if (_suggestions.value !is Loadable.Ready) _suggestions.value = Loadable.Loading
-            val result = load { relatedTracks(seed).filter { it.id !in played }.take(20) }
+            val result = load {
+                val input = recommendationInput()
+                val seeds = recommendationSeeds(latest, input.stats, input.now).also { lastSeeds = it }
+                recommendFrom(seeds, input, played)
+            }
             ensureActive()
             if (result is Loadable.Failed) suggestionsFor = null
             if (result is Loadable.Ready || _suggestions.value !is Loadable.Ready) _suggestions.value = result
         }
+    }
+
+    fun openMix(seed: Seed) {
+        mixJob?.cancel()
+        mixJob = viewModelScope.launch {
+            if ((_mix.value as? Loadable.Ready)?.value?.seed?.track?.id != seed.track.id) _mix.value = Loadable.Loading
+            _mix.value = load {
+                val seeds = (listOf(seed) + lastSeeds).distinctBy { it.track.id }
+                recommendFrom(seeds, recommendationInput(), emptySet()).mixes.first { it.seed.track.id == seed.track.id }
+            }
+        }
+    }
+
+    fun hide(track: Track, kind: HiddenKind): Hidden {
+        val item = track.toHidden(kind, System.currentTimeMillis())
+        viewModelScope.launch {
+            dao.hide(item)
+            refreshRecommendations()
+        }
+        return item
+    }
+
+    fun unhide(item: Hidden) = viewModelScope.launch {
+        dao.unhide(item.kind, item.key)
+        refreshRecommendations()
+    }
+
+    fun clearSkips() = viewModelScope.launch {
+        dao.clearSkips()
+        refreshRecommendations()
+    }
+
+    fun setLearnFromSkips(on: Boolean) {
+        recommendationPreferences.edit { putBoolean(LEARN_FROM_SKIPS, on) }
+        _learnFromSkips.value = on
+        refreshRecommendations()
+    }
+
+    fun setNewArtists(on: Boolean) {
+        recommendationPreferences.edit { putBoolean(NEW_ARTISTS, on) }
+        _newArtists.value = on
+        refreshRecommendations()
+    }
+
+    suspend fun artistPlaysThisMonth(artist: String): Int =
+        dao.artistPlayCount(artist, System.currentTimeMillis() - 30 * 86_400_000L)
+
+    private fun refreshRecommendations() {
+        loadSuggestions(lastRecent, force = true)
+        (_mix.value as? Loadable.Ready)?.value?.let { openMix(it.seed) }
+    }
+
+    private class RecommendationInput(val stats: List<TrackStats>, val hidden: List<Hidden>, val now: Long)
+
+    private suspend fun recommendationInput(): RecommendationInput {
+        val stats = dao.trackStats()
+        return RecommendationInput(
+            if (_learnFromSkips.value) stats else stats.map { it.copy(skipCount = 0) },
+            dao.hiddenList(),
+            System.currentTimeMillis(),
+        )
+    }
+
+    private suspend fun recommendFrom(seeds: List<Seed>, input: RecommendationInput, exclude: Set<String>) =
+        recommend(radios(seeds), input.stats, input.hidden, exclude, input.now, _newArtists.value)
+
+    private suspend fun radios(seeds: List<Seed>): List<Pair<Seed, List<Track>>> = coroutineScope {
+        val results = seeds.map { seed ->
+            async {
+                radioCache[seed.track.id]?.let { return@async Result.success(it) }
+                try {
+                    Result.success(relatedTracks(seed.track).also { radioCache[seed.track.id] = it })
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Exception) {
+                    Result.failure(cause)
+                }
+            }
+        }.awaitAll()
+        seeds.zip(results).mapNotNull { (seed, result) -> result.getOrNull()?.let { seed to it } }
+            .ifEmpty { throw checkNotNull(results.first().exceptionOrNull()) }
     }
 
     fun loadLyrics(track: Track) {

@@ -1,6 +1,7 @@
 package app.muzik.data
 
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -92,7 +93,12 @@ data class QueueItem(@PrimaryKey val position: Int, val trackId: String)
     foreignKeys = [ForeignKey(Track::class, ["id"], ["trackId"], onDelete = ForeignKey.CASCADE)],
     indices = [Index("trackId"), Index("playedAt")],
 )
-data class Play(@PrimaryKey(autoGenerate = true) val id: Long = 0, val trackId: String, val playedAt: Long)
+data class Play(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val trackId: String,
+    val playedAt: Long,
+    @ColumnInfo(defaultValue = "0") val skipped: Boolean = false,
+)
 
 @Dao
 interface MusicDao {
@@ -238,6 +244,35 @@ interface MusicDao {
         insertPlay(Play(trackId = track.id, playedAt = playedAt))
     }
 
+    @Query("UPDATE plays SET skipped = 1 WHERE id = (SELECT MAX(id) FROM plays WHERE trackId = :trackId)")
+    suspend fun markSkipped(trackId: String)
+
+    @Query("UPDATE plays SET skipped = 0 WHERE skipped = 1")
+    suspend fun clearSkips()
+
+    @Query("SELECT COUNT(*) FROM plays JOIN tracks ON tracks.id = plays.trackId WHERE tracks.artist = :artist AND plays.playedAt >= :since")
+    suspend fun artistPlayCount(artist: String, since: Long): Int
+
+    @Query("SELECT * FROM hidden ORDER BY hiddenAt DESC")
+    fun hidden(): Flow<List<Hidden>>
+
+    @Query("SELECT * FROM hidden")
+    suspend fun hiddenList(): List<Hidden>
+
+    @Upsert
+    suspend fun hide(hidden: Hidden)
+
+    @Query("DELETE FROM hidden WHERE kind = :kind AND `key` = :key")
+    suspend fun unhide(kind: HiddenKind, key: String)
+
+    @Query(
+        "SELECT tracks.*, COUNT(plays.id) AS playCount, COALESCE(SUM(plays.skipped), 0) AS skipCount, " +
+            "COALESCE(MAX(plays.playedAt), 0) AS lastPlayed, likes.trackId IS NOT NULL AS liked " +
+            "FROM tracks LEFT JOIN plays ON plays.trackId = tracks.id LEFT JOIN likes ON likes.trackId = tracks.id " +
+            "WHERE plays.id IS NOT NULL OR likes.trackId IS NOT NULL GROUP BY tracks.id",
+    )
+    suspend fun trackStats(): List<TrackStats>
+
     @Query(
         "SELECT tracks.* FROM tracks JOIN (SELECT trackId, MAX(playedAt) AS lastPlayed FROM plays GROUP BY trackId) AS p " +
             "ON p.trackId = tracks.id ORDER BY p.lastPlayed DESC LIMIT 20",
@@ -325,9 +360,9 @@ interface MusicDao {
 }
 
 @Database(
-    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class, PendingListen::class],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class, PendingListen::class, Hidden::class],
+    version = 5,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
 abstract class MuzikDatabase : RoomDatabase() {
     abstract fun music(): MusicDao

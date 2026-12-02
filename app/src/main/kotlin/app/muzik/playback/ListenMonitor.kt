@@ -28,7 +28,7 @@ internal class ListenTime {
         return (threshold - playedAt(now)).coerceAtLeast(0)
     }
 
-    private fun playedAt(now: Long) = elapsed + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
+    fun playedAt(now: Long) = elapsed + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
 }
 
 @OptIn(UnstableApi::class)

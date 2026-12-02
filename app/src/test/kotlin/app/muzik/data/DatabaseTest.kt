@@ -58,6 +58,40 @@ class DatabaseTest {
     }
 
     @Test
+    fun migratesFromVersionFourAndKeepsPlaysAsNotSkipped() {
+        migrations.createDatabase("migration4.db", 4).use { db ->
+            db.execSQL("INSERT INTO tracks (id, title, artist, durationSeconds) VALUES ('aaaaaaaaaa1', 'A', 'Artist', 120)")
+            db.execSQL("INSERT INTO plays (trackId, playedAt) VALUES ('aaaaaaaaaa1', 42)")
+        }
+        migrations.runMigrationsAndValidate("migration4.db", 5, true).use { db ->
+            db.query("SELECT playedAt, skipped FROM plays").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(42L, cursor.getLong(0))
+                assertEquals(0, cursor.getInt(1))
+            }
+            db.execSQL("INSERT INTO hidden (kind, `key`, title, subtitle, hiddenAt) VALUES ('ARTIST', 'artist', 'Artist', '', 1)")
+        }
+    }
+
+    @Test
+    fun countsPlaysSkipsAndLikesPerTrack() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        dao.recordPlay(a, 1)
+        dao.recordPlay(a, 2)
+        dao.markSkipped(a.id)
+        dao.recordPlay(b, 3)
+        dao.like(c)
+        dao.upsertTracks(listOf(Track("aaaaaaaaaa4", "D", "Artist", null, null, 100)))
+        assertEquals(
+            listOf(TrackStats(a, 2, 1, 2, false), TrackStats(b, 1, 0, 3, false), TrackStats(c, 0, 0, 0, true)),
+            dao.trackStats().sortedBy { it.track.id },
+        )
+        assertEquals(List(2) { BackupPlay(a.id, it + 1L) } + BackupPlay(b.id, 3), dao.backupPlays())
+        db.close()
+    }
+
+    @Test
     fun migratesFromVersionTwoAndKeepsTheQueue() {
         migrations.createDatabase("migration2.db", 2).use { db ->
             db.execSQL("INSERT INTO tracks (id, title, artist, album, thumbnail, durationSeconds) VALUES ('aaaaaaaaaa1', 'A', 'Artist', NULL, NULL, 100)")

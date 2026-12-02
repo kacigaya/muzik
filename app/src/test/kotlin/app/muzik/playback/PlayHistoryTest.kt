@@ -26,4 +26,19 @@ class PlayHistoryTest {
         assertEquals(first, history.played(first, playing = true, transitioned = false))
         assertNull(history.played(first.copy(id = "../bad"), playing = true, transitioned = true))
     }
+
+    @Test
+    fun marksASkipOnlyWhenTheListenerMovesOnWithinThirtySeconds() {
+        val skips = SkipTracker()
+        skips.update(first.id, playing = true, now = 0)
+        assertEquals(first.id, skips.transition(byUser = true, now = 29_999))
+        skips.update(next.id, playing = true, now = 0)
+        assertNull(skips.transition(byUser = true, now = 30_000))
+        skips.update(first.id, playing = true, now = 0)
+        assertNull(skips.transition(byUser = false, now = 5_000))
+        skips.update(next.id, playing = false, now = 0)
+        assertNull(skips.transition(byUser = true, now = 5_000))
+        skips.update("../bad", playing = true, now = 0)
+        assertNull(skips.transition(byUser = true, now = 5_000))
+    }
 }

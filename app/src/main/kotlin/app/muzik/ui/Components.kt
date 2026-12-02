@@ -62,6 +62,9 @@ import app.muzik.R
 import app.muzik.data.DownloadState
 import app.muzik.data.PlaylistSummary
 import app.muzik.data.Track
+import app.muzik.data.Pick
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.produceState
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.mutableIntStateOf
@@ -202,7 +205,53 @@ class TrackActions(
     val onDownload: (Track) -> Unit,
     val onRemoveDownload: (Track) -> Unit,
     val onExport: (Track) -> Unit,
+    val onNotInterested: (Track) -> Unit = {},
+    val onSuggestLess: (Track) -> Unit = {},
+    val artistPlays: suspend (String) -> Int = { 0 },
 )
+
+fun Pick.reason(inMix: Track? = null): String? = when {
+    mixes.size >= 2 -> "On ${mixes.size} of your mixes"
+    favoriteArtist -> "You play ${track.artist} often"
+    inMix == null -> mixes.firstOrNull()?.let { "From your ${it.title} mix" }
+    else -> null
+}
+
+@Composable
+fun NewArtistBadge() {
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer, shape = CircleShape) {
+        Text("New artist", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+    }
+}
+
+@Composable
+private fun WhyCard(pick: Pick, artistPlays: suspend (String) -> Int) {
+    val plays by produceState(0, pick.track.artist) { value = artistPlays(pick.track.artist) }
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Why you see this", style = MaterialTheme.typography.titleSmallEmphasized, modifier = Modifier.semantics { heading() })
+            val mixes = pick.mixes.map { it.title }
+            if (mixes.size >= 2) WhyLine(R.drawable.ic_queue_music, "On ${mixes.size} of your mixes: ${mixes.joinToString()}")
+            else if (mixes.isNotEmpty()) WhyLine(R.drawable.ic_queue_music, "From your ${mixes.single()} mix")
+            if (plays > 0) WhyLine(R.drawable.ic_history, "You played ${pick.track.artist} ${if (plays == 1) "once" else "$plays times"} this month")
+            if (pick.newArtist) WhyLine(R.drawable.ic_music_note, "You haven't played ${pick.track.artist} yet")
+            WhyLine(R.drawable.ic_info, "Worked out on this phone. YouTube doesn't see your plays.")
+        }
+    }
+}
+
+@Composable
+private fun WhyLine(icon: Int, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
 
 @Composable
 fun TrackRow(
@@ -216,9 +265,12 @@ fun TrackRow(
     removeLabel: String = "Remove",
     shape: Shape? = null,
     modifier: Modifier = Modifier,
+    pick: Pick? = null,
+    mix: Track? = null,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
-    val details = buildList {
+    val reason = pick?.reason(mix)
+    val details = if (pick != null) track.artist else buildList {
         add(track.artist)
         if (track.durationSeconds > 0) add(formatTime(track.durationSeconds * 1000))
         when (download) {
@@ -237,7 +289,19 @@ fun TrackRow(
                 style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium,
             )
         },
-        supportingContent = { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Column {
+                Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (pick != null && (pick.newArtist || reason != null)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (pick.newArtist) NewArtistBadge()
+                        if (reason != null) {
+                            Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        },
         leadingContent = { Artwork(track.thumbnail, 56.dp) },
         trailingContent = {
             IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
@@ -261,7 +325,10 @@ fun TrackRow(
     if (menu) {
         ActionSheet(
             onDismiss = { menu = false },
-            header = { TrackSheetHeader(track) },
+            header = {
+                TrackSheetHeader(track)
+                if (pick != null) WhyCard(pick, actions.artistPlays)
+            },
             actions = buildList {
                 add(SheetAction("Play next", R.drawable.ic_queue_play_next) { actions.onPlayNext(track) })
                 add(SheetAction("Add to queue", R.drawable.ic_add_to_queue) { actions.onEnqueue(track) })
@@ -276,6 +343,10 @@ fun TrackRow(
                     add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) { actions.onRemoveDownload(track) })
                 }
                 if (onRemove != null) add(SheetAction(removeLabel, R.drawable.ic_remove, destructive = true, onClick = onRemove))
+                if (pick != null) {
+                    add(SheetAction("Not interested", R.drawable.ic_remove, destructive = true) { actions.onNotInterested(track) })
+                    add(SheetAction("Suggest less from ${track.artist}", R.drawable.ic_close, destructive = true) { actions.onSuggestLess(track) })
+                }
             },
         )
     }
