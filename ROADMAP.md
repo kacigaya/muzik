@@ -99,13 +99,6 @@ From PixelMusic, Koda, ArchiveTune, and Metrolist. `PlaybackService` uses Media3
 
 From PixelMusic and Metrolist. This needs `media3-cast` and Google Play services, which are new dependencies. The Cast device fetches the stream itself, so it cannot send `YouTube.mediaUserAgent`. Downloaded files would need a small local server on the phone. Test both on a real Cast device before you build the UI.
 
-### Scrobbling
-
-- [x] Send plays to ListenBrainz. Off by default.
-- [x] Hold scrobbles while offline and send them later.
-
-From PixelMusic, Koda, ArchiveTune, and Metrolist. Open Library → Scrobbling and enter your ListenBrainz token. Muzik keeps the token out of backups.
-
 ## Design
 
 ### Material 3 Expressive

@@ -83,6 +83,18 @@ internal class PlayHistory {
 
 private const val SKIP_MS = 30_000L
 
+internal class ListenTime {
+    private var elapsed = 0L
+    private var runningSince: Long? = null
+
+    fun update(playing: Boolean, now: Long) {
+        elapsed = playedAt(now)
+        runningSince = now.takeIf { playing }
+    }
+
+    fun playedAt(now: Long) = elapsed + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
+}
+
 internal class SkipTracker {
     private var id: String? = null
     private var time = ListenTime()
@@ -166,7 +178,6 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        val listens = ListenMonitor(app, scope)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
 
@@ -183,7 +194,6 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onEvents(player: Player, events: Player.Events) {
                 app.controls.update(player)
-                listens.update(player, events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION))
                 if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
                     skips.update(player.currentMediaItem?.mediaId, player.isPlaying, SystemClock.elapsedRealtime())
                     val track = history.played(
@@ -215,10 +225,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             while (true) {
                 delay(15_000)
-                if (player.isPlaying) {
-                    savePosition(player)
-                    listens.update(player)
-                }
+                if (player.isPlaying) savePosition(player)
             }
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

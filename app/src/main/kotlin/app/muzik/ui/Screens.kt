@@ -179,7 +179,6 @@ import kotlinx.serialization.json.Json
 @Serializable data object HomeKey : NavKey
 @Serializable data object SearchKey : NavKey
 @Serializable data object LibraryKey : NavKey
-@Serializable data object ScrobbleKey : NavKey
 @Serializable data object LikedKey : NavKey
 @Serializable data object DownloadsKey : NavKey
 @Serializable data object ImportPlaylistKey : NavKey
@@ -348,9 +347,6 @@ fun MuzikRoot(model: MuzikViewModel) {
                                     SearchScreen(model, actions, searchTaps, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
                                 }
                                 entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail, onBackup = openBackup) }
-                                entry<ScrobbleKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                                    Screen("Scrobbling", back) { modifier -> ScrobbleSettings(model, modifier) }
-                                }
                                 entry<SuggestionsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                                     Screen("Suggestions", back) { modifier -> SuggestionSettings(model, modifier) }
                                 }
@@ -1536,7 +1532,6 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
             header = { SheetTitle("Library settings") },
             actions = listOf(
                 SheetAction("Suggestions", R.drawable.ic_queue_music) { open(SuggestionsKey) },
-                SheetAction("Scrobbling", R.drawable.ic_history) { open(ScrobbleKey) },
                 SheetAction("Backup and restore", R.drawable.ic_upload, onClick = onBackup),
             ),
         )

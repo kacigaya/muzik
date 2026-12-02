@@ -513,14 +513,11 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
-    fun scrobblingSettings() {
+    fun librarySettings() {
         show()
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithContentDescription("Library settings").performClick()
         capture("library_settings", wholeScreen = true)
-        compose.onNodeWithText("Scrobbling").performClick()
-        compose.waitForIdle()
-        capture("scrobbling")
     }
 
     @Test

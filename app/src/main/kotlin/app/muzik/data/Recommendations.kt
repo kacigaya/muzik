@@ -7,8 +7,10 @@ import kotlin.math.pow
 
 data class TrackStats(@Embedded val track: Track, val playCount: Int, val skipCount: Int, val lastPlayed: Long, val liked: Boolean)
 
+@Serializable
 enum class HiddenKind { TRACK, ARTIST }
 
+@Serializable
 @Entity(tableName = "hidden", primaryKeys = ["kind", "key"])
 data class Hidden(val kind: HiddenKind, val key: String, val title: String, val subtitle: String, val thumbnail: String?, val hiddenAt: Long)
 

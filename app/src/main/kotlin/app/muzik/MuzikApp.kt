@@ -14,7 +14,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import app.muzik.controls.PlaybackControls
-import app.muzik.data.Scrobbles
 import app.muzik.data.Download
 import app.muzik.data.DownloadState
 import app.muzik.data.LyricsRepository
@@ -50,7 +49,6 @@ class MuzikApp : Application(), Configuration.Provider {
     val sleep = MutableStateFlow<Sleep>(Sleep.Off)
     val dao get() = database.music()
     internal val controls by lazy { PlaybackControls(this) }
-    internal val scrobbles by lazy { Scrobbles(this) }
     val downloadsDir: File get() = File(filesDir, "downloads").apply { mkdirs() }
 
     override fun onCreate() {
@@ -68,7 +66,8 @@ class MuzikApp : Application(), Configuration.Provider {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(RELEASES_CHANNEL, "New tracks", NotificationManager.IMPORTANCE_DEFAULT),
         )
-        scrobbles.schedule()
+        WorkManager.getInstance(this).cancelUniqueWork("listenbrainz")
+        deleteSharedPreferences("listenbrainz")
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "follows",
             ExistingPeriodicWorkPolicy.KEEP,

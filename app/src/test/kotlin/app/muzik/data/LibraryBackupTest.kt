@@ -36,8 +36,29 @@ class LibraryBackupTest {
     @Test
     fun rejectsUnsupportedVersionAndMissingSections() {
         assertThrows(IllegalArgumentException::class.java) { decodeBackup("""{"version":1}""") }
-        val backup = LibraryBackup(2, emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        assertThrows(IllegalArgumentException::class.java) {
+            decodeBackup("""{"version":2,"tracks":[],"likes":[],"playlists":[],"follows":[],"plays":[]}""")
+        }
+        val backup = LibraryBackup(3, emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
         assertThrows(IllegalArgumentException::class.java) { backup.encode().inputStream().decodeBackup() }
+    }
+
+    @Test
+    fun keepsSkipsAndValidHiddenItems() {
+        val track = Track("aaaaaaaaaa1", "A", "Mira Vale", null, null, 42)
+        val hidden = listOf(
+            track.toHidden(HiddenKind.TRACK, 1),
+            track.toHidden(HiddenKind.ARTIST, 2),
+            Hidden(HiddenKind.TRACK, "../../files", "Bad", "", null, 3),
+            Hidden(HiddenKind.ARTIST, "Mira Vale", "Mixed case", "", null, 4),
+            Hidden(HiddenKind.ARTIST, "mira vale", "Duplicate", "", "file:///private.png", 5),
+        )
+        val plays = listOf(BackupPlay(track.id, 1), BackupPlay(track.id, 2, skipped = true))
+        val decoded = LibraryBackup(BACKUP_VERSION, listOf(track), emptyList(), emptyList(), emptyList(), plays, hidden)
+            .encode().inputStream().decodeBackup()
+        assertEquals(plays, decoded.library.plays)
+        assertEquals(hidden.take(2), decoded.library.hidden)
+        assertEquals(3, decoded.skipped)
     }
 
     @Test

@@ -58,10 +58,11 @@ class DatabaseTest {
     }
 
     @Test
-    fun migratesFromVersionFourAndKeepsPlaysAsNotSkipped() {
+    fun migratesFromVersionFourKeepsPlaysAndDropsQueuedListens() {
         migrations.createDatabase("migration4.db", 4).use { db ->
             db.execSQL("INSERT INTO tracks (id, title, artist, durationSeconds) VALUES ('aaaaaaaaaa1', 'A', 'Artist', 120)")
             db.execSQL("INSERT INTO plays (trackId, playedAt) VALUES ('aaaaaaaaaa1', 42)")
+            db.execSQL("INSERT INTO pending_listens (account, listenedAt, title, artist) VALUES ('user', 42, 'A', 'Artist')")
         }
         migrations.runMigrationsAndValidate("migration4.db", 5, true).use { db ->
             db.query("SELECT playedAt, skipped FROM plays").use { cursor ->
@@ -70,6 +71,10 @@ class DatabaseTest {
                 assertEquals(0, cursor.getInt(1))
             }
             db.execSQL("INSERT INTO hidden (kind, `key`, title, subtitle, hiddenAt) VALUES ('ARTIST', 'artist', 'Artist', '', 1)")
+            db.query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'pending_listens'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
         }
     }
 
@@ -87,7 +92,7 @@ class DatabaseTest {
             listOf(TrackStats(a, 2, 1, 2, false), TrackStats(b, 1, 0, 3, false), TrackStats(c, 0, 0, 0, true)),
             dao.trackStats().sortedBy { it.track.id },
         )
-        assertEquals(List(2) { BackupPlay(a.id, it + 1L) } + BackupPlay(b.id, 3), dao.backupPlays())
+        assertEquals(listOf(BackupPlay(a.id, 1), BackupPlay(a.id, 2, skipped = true), BackupPlay(b.id, 3)), dao.backupPlays())
         db.close()
     }
 
@@ -182,6 +187,8 @@ class DatabaseTest {
             dao.follow(follow)
             dao.recordPlay(b, 1)
             dao.recordPlay(b, 1)
+            dao.markSkipped(b.id)
+            dao.hide(c.toHidden(HiddenKind.ARTIST, 1))
             dao.setDownload(Download(a.id, DownloadState.DONE, 1))
             dao.saveQueue(listOf(c))
             dao.backupLibrary().encode().inputStream().decodeBackup().library
@@ -203,7 +210,8 @@ class DatabaseTest {
             assertEquals(likeTime, dao.backupLikes().single().likedAt)
             assertEquals(listOf(BackupPlaylist("Mix", listOf(c.id)), BackupPlaylist("Mix", listOf(b.id, a.id))), dao.backupPlaylistContents())
             assertEquals(listOf(follow.copy(title = "Existing follow")), dao.followList())
-            assertEquals(List(2) { BackupPlay(b.id, 1) }, dao.backupPlays())
+            assertEquals(listOf(BackupPlay(b.id, 1), BackupPlay(b.id, 1, skipped = true)), dao.backupPlays())
+            assertEquals(listOf(c.toHidden(HiddenKind.ARTIST, 1)), dao.backupHidden())
             assertEquals(emptyList<Download>(), dao.downloads().first())
             assertEquals(emptyList<Track>(), dao.queue())
         } finally {
