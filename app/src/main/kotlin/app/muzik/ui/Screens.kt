@@ -2,6 +2,28 @@
 
 package app.muzik.ui
 
+import androidx.compose.foundation.layout.Spacer
+import app.muzik.data.SearchResults
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import android.Manifest
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.mutableIntStateOf
@@ -12,7 +34,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.FilterChip
 import app.muzik.data.TopResult
+import app.muzik.data.songsBy
 import app.muzik.data.topResult
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -416,6 +440,15 @@ private fun LazyGridScope.tracks(
 
 private enum class SearchFilter(val label: String) { All("All"), Songs("Songs"), Albums("Albums"), Artists("Artists"), Playlists("Playlists") }
 
+private val MOODS = listOf(
+    Triple("Chill", "chill playlist", MaterialShapes.Cookie9Sided),
+    Triple("Focus", "focus music", MaterialShapes.Clover4Leaf),
+    Triple("Workout", "workout playlist", MaterialShapes.Burst),
+    Triple("Party", "party hits", MaterialShapes.Sunny),
+    Triple("Sleep", "sleep music", MaterialShapes.Pill),
+    Triple("Throwback", "throwback hits", MaterialShapes.Flower),
+)
+
 @Composable
 private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int, open: (MusicCollection) -> Unit, openArtist: (Artist) -> Unit) {
     val searchBar = rememberSearchBarState()
@@ -426,11 +459,12 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
     val search by model.search.collectAsState()
     val suggestions by model.searchSuggestions.collectAsState()
     val recent by model.recentSearches.collectAsState()
+    val typedMatches by model.typedMatches.collectAsState()
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
-    val player by model.player.collectAsState()
     var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
     val expanded = searchBar.currentValue == SearchBarValue.Expanded
+    val idle = search is Loadable.Idle
     LaunchedEffect(text, searchBar) {
         snapshotFlow { if (searchBar.currentValue == SearchBarValue.Expanded) text.text.toString() else "" }.collect(model::suggest)
     }
@@ -452,6 +486,20 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
             scope.launch { searchBar.animateToCollapsed() }
         }
     }
+    val back = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        back,
+        isBackEnabled = !idle && !expanded,
+        onBackCompleted = {
+            if (filter != SearchFilter.All) {
+                filter = SearchFilter.All
+            } else {
+                text.clearText()
+                model.clearSearch()
+            }
+        },
+    )
+    val backProgress = (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress ?: 0f
     val inputField = @Composable {
         SearchBarDefaults.InputField(
             textFieldState = text,
@@ -471,126 +519,388 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
         )
     }
     ExpandedFullScreenSearchBar(state = searchBar, inputField = inputField) {
-        val typing = text.text.isNotBlank()
-        LazyColumn {
-            if (!typing && recent.isNotEmpty()) item(key = 0) { SearchSectionTitle("Recent searches") }
-            items(if (typing) suggestions else recent, key = { "term-$it" }) { item ->
-                val past = recent.any { it.equals(item, ignoreCase = true) }
-                SearchTermRow(item, past, onClick = { submit(item) }, onRemove = { model.removeRecentSearch(item) })
+        val typed = text.text.toString().trim()
+        if (typed.isEmpty()) {
+            SearchBrowse(model, recent, submit)
+        } else {
+            LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                if (typedMatches.isNotEmpty()) {
+                    item(key = 0) { SearchSectionTitle("In your library") }
+                    itemsIndexed(typedMatches, key = { _, track -> "library-${track.id}" }) { index, track ->
+                        val where = when {
+                            downloads[track.id] == DownloadState.DONE -> "Downloaded"
+                            track.id in liked -> "Liked"
+                            else -> "In a playlist"
+                        }
+                        LibraryMatchRow(track, where) {
+                            keyboard?.hide()
+                            model.play(typedMatches, index)
+                        }
+                    }
+                    if (suggestions.isNotEmpty()) item(key = 1) { SearchSectionTitle("Suggestions") }
+                }
+                items(suggestions, key = { "term-$it" }) { item ->
+                    val past = recent.any { it.equals(item, ignoreCase = true) }
+                    SearchTermRow(
+                        item,
+                        typed,
+                        past,
+                        onClick = { submit(item) },
+                        onRemove = if (past) ({ model.removeRecentSearch(item) }) else null,
+                        onEdit = if (past) null else ({ text.setTextAndPlaceCursorAtEnd(item) }),
+                    )
+                }
             }
         }
     }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+        AnimatedVisibility(idle) {
+            Text(
+                "Search",
+                style = MaterialTheme.typography.displaySmallEmphasized,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
+            )
+        }
         SearchBar(
             state = searchBar,
             inputField = inputField,
-            modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        LazyVerticalGrid(GRID, Modifier.fillMaxSize(), contentPadding = listPadding()) {
-            when (val state = search) {
-                Loadable.Idle -> {
-                    if (recent.isEmpty()) {
-                        full("idle") { Message("Find songs, albums, artists, and playlists. Playback and downloads run on this phone.") }
-                    } else {
-                        item(key = 0, span = { GridItemSpan(maxLineSpan) }) {
-                            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "Recent searches",
-                                    style = MaterialTheme.typography.titleMediumEmphasized,
-                                    modifier = Modifier.weight(1f).semantics { heading() },
-                                )
-                                TextButton(model::clearRecentSearches) { Text("Clear all") }
-                            }
+        Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+            if (idle || (backProgress > 0f && filter == SearchFilter.All)) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { SearchBrowse(model, recent, submit) }
+            }
+            if (backProgress > 0f) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f * (1f - backProgress))))
+            }
+            if (!idle) {
+                SearchResultList(
+                    model,
+                    search,
+                    query,
+                    filter,
+                    onFilter = { filter = it },
+                    actions = actions,
+                    open = open,
+                    openArtist = openArtist,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            val scale = 1f - 0.1f * backProgress
+                            scaleX = scale
+                            scaleY = scale
+                            shape = RoundedCornerShape(32.dp * backProgress)
+                            clip = backProgress > 0f
                         }
-                        items(recent, key = { "term-$it" }) { item ->
-                            SearchTermRow(item, past = true, onClick = { submit(item) }, onRemove = { model.removeRecentSearch(item) })
+                        .background(MaterialTheme.colorScheme.surface),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchResultList(
+    model: MuzikViewModel,
+    search: Loadable<SearchResults>,
+    query: String,
+    filter: SearchFilter,
+    onFilter: (SearchFilter) -> Unit,
+    actions: TrackActions,
+    open: (MusicCollection) -> Unit,
+    openArtist: (Artist) -> Unit,
+    modifier: Modifier,
+) {
+    val liked by model.likedIds.collectAsState()
+    val downloads by model.downloads.collectAsState()
+    val downloadMatches by model.downloadMatches.collectAsState()
+    val player by model.player.collectAsState()
+    val current = player.current?.id
+    LazyVerticalGrid(GRID, modifier.fillMaxSize(), contentPadding = listPadding()) {
+        when (search) {
+            Loadable.Idle -> Unit
+            Loadable.Loading -> full("loading") { Loading() }
+            is Loadable.Failed -> {
+                full("failed") { SearchFailed(search.message) { model.search(query) } }
+                if (downloadMatches.isNotEmpty()) {
+                    sectionTitle("Downloads that match")
+                    itemsIndexed(downloadMatches, key = { _, track -> "download-${track.id}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, track ->
+                        TrackRow(
+                            track, track.id in liked, downloads[track.id], track.id == current, actions,
+                            onClick = { model.play(downloadMatches, index) },
+                            shape = segmentShape(index, downloadMatches.size),
+                            modifier = Modifier.padding(bottom = 2.dp),
+                        )
+                    }
+                }
+            }
+            is Loadable.Ready -> {
+                val results = search.value
+                val counts = mapOf(
+                    SearchFilter.Songs to results.songs.size,
+                    SearchFilter.Albums to results.albums.size,
+                    SearchFilter.Artists to results.artists.size,
+                    SearchFilter.Playlists to results.playlists.size,
+                )
+                if (counts.values.all { it == 0 }) {
+                    full("empty") { Message("No results for \"$query\". Check the spelling or try other words.") }
+                    return@LazyVerticalGrid
+                }
+                full("filters") {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SearchFilter.entries.filter { it == SearchFilter.All || (counts[it] ?: 0) > 0 }.forEach { option ->
+                            ToggleButton(
+                                checked = filter == option,
+                                onCheckedChange = { onFilter(option) },
+                                contentPadding = ButtonDefaults.SmallContentPadding,
+                                modifier = Modifier.height(40.dp),
+                            ) { Text(option.label) }
                         }
                     }
                 }
-                Loadable.Loading -> full("loading") { Loading() }
-                is Loadable.Failed -> full("failed") { Message(state.message, "Try again") { model.search(query) } }
-                is Loadable.Ready -> {
-                    val results = state.value
-                    val counts = mapOf(
-                        SearchFilter.Songs to results.songs.size,
-                        SearchFilter.Albums to results.albums.size,
-                        SearchFilter.Artists to results.artists.size,
-                        SearchFilter.Playlists to results.playlists.size,
-                    )
-                    if (counts.values.all { it == 0 }) {
-                        full("empty") { Message("No results for \"$query\". Check the spelling or try other words.") }
-                        return@LazyVerticalGrid
+                when (filter) {
+                    SearchFilter.All -> {
+                        topResult(query, results)?.let { top ->
+                            val songs = when (top) {
+                                is TopResult.SongResult -> results.songs
+                                is TopResult.ArtistResult -> songsBy(top.artist.name, results.songs)
+                                is TopResult.AlbumResult -> emptyList()
+                            }
+                            val start = if (top is TopResult.SongResult) songs.indexOf(top.track).coerceAtLeast(0) else 0
+                            full("top") {
+                                TopResultCard(
+                                    top,
+                                    onPlay = if (songs.isEmpty()) null else ({ model.play(songs, start) }),
+                                    onShuffle = if (songs.isEmpty()) null else ({ model.play(songs.shuffled()) }),
+                                ) {
+                                    when (top) {
+                                        is TopResult.ArtistResult -> openArtist(top.artist)
+                                        is TopResult.AlbumResult -> open(top.album)
+                                        is TopResult.SongResult -> model.play(songs, start)
+                                    }
+                                }
+                            }
+                        }
+                        if (results.songs.isNotEmpty()) {
+                            searchSection("Songs", results.songs.size > 4) { onFilter(SearchFilter.Songs) }
+                            full("songs") { SongGroup(model, results.songs, liked, downloads, current, actions, limit = 4) }
+                        }
+                        if (results.albums.isNotEmpty()) {
+                            searchSection("Albums", results.albums.size > 1) { onFilter(SearchFilter.Albums) }
+                            full("row-albums") { CollectionCarousel(results.albums, open) }
+                        }
+                        if (results.artists.isNotEmpty()) {
+                            searchSection("Artists", results.artists.size > 1) { onFilter(SearchFilter.Artists) }
+                            full("row-artists") {
+                                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    items(results.artists, key = { it.id }) { artist -> ArtistCard(artist) { openArtist(artist) } }
+                                }
+                            }
+                        }
+                        if (results.playlists.isNotEmpty()) {
+                            searchSection("Playlists", results.playlists.size > 1) { onFilter(SearchFilter.Playlists) }
+                            full("row-playlists") { CollectionCarousel(results.playlists, open) }
+                        }
                     }
-                    full("filters") {
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    SearchFilter.Songs -> {
+                        full("songs-actions") {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(count(results.songs.size, "song"), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.weight(1f))
+                                Button({ model.play(results.songs) }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.SmallContentPadding) {
+                                    Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.SmallIconSize))
+                                    Text("Play all", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                                }
+                                FilledTonalButton({ model.play(results.songs.shuffled()) }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.SmallContentPadding) {
+                                    Icon(painterResource(R.drawable.ic_shuffle), null, Modifier.size(ButtonDefaults.SmallIconSize))
+                                    Text("Shuffle", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                                }
+                            }
+                        }
+                        tracks(model, results.songs, liked, downloads, current, actions, "song")
+                    }
+                    SearchFilter.Albums, SearchFilter.Playlists -> {
+                        val list = if (filter == SearchFilter.Albums) results.albums else results.playlists
+                        items(list, key = { "collection-${it.id}" }) { collection ->
+                            ResultRow(collection.title, collection.subtitle, collection.thumbnail, round = false) { open(collection) }
+                        }
+                    }
+                    SearchFilter.Artists -> items(results.artists, key = { "artist-${it.id}" }) { artist ->
+                        ResultRow(artist.name, "Artist", artist.thumbnail, round = true) { openArtist(artist) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun LazyGridScope.searchSection(title: String, more: Boolean, onMore: () -> Unit) = full("title-$title") {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
+        if (more) {
+            TextButton(onMore, Modifier.semantics { contentDescription = "See all ${title.lowercase()}" }) { Text("See all") }
+        }
+    }
+}
+
+private fun segmentShape(index: Int, count: Int): Shape {
+    val top = if (index == 0) 20.dp else 4.dp
+    val bottom = if (index == count - 1) 20.dp else 4.dp
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+}
+
+@Composable
+private fun SongGroup(
+    model: MuzikViewModel,
+    songs: List<Track>,
+    liked: Set<String>,
+    downloads: Map<String, DownloadState>,
+    currentId: String?,
+    actions: TrackActions,
+    limit: Int = songs.size,
+) {
+    val shown = songs.take(limit)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        shown.forEachIndexed { index, track ->
+            TrackRow(
+                track, track.id in liked, downloads[track.id], track.id == currentId, actions,
+                onClick = { model.play(songs, index) },
+                shape = segmentShape(index, shown.size),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CollectionCarousel(collections: List<MusicCollection>, open: (MusicCollection) -> Unit) {
+    key(collections) {
+        HorizontalMultiBrowseCarousel(
+            state = rememberCarouselState { collections.size },
+            preferredItemWidth = 196.dp,
+            itemSpacing = 8.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().height(196.dp),
+        ) { index ->
+            val collection = collections[index]
+            Box(
+                Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).clickable(role = Role.Button) { open(collection) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Artwork(collection.thumbnail, 196.dp, shape = RectangleShape)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
+                Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+                    Text(collection.title, style = MaterialTheme.typography.titleMediumEmphasized, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(collection.subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchBrowse(model: MuzikViewModel, recent: List<String>, onSearch: (String) -> Unit) {
+    val artists by model.playedArtists.collectAsState()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding()) {
+        if (recent.isNotEmpty()) {
+            item(key = 0) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Recent searches", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
+                    TextButton(model::clearRecentSearches) { Text("Clear all") }
+                }
+            }
+            items(recent, key = { "term-$it" }) { item ->
+                SearchTermRow(item, "", past = true, onClick = { onSearch(item) }, onRemove = { model.removeRecentSearch(item) }, onEdit = null)
+            }
+        }
+        if (artists.isNotEmpty()) {
+            item(key = 1) { SearchSectionTitle("Artists you play") }
+            item(key = 2) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    itemsIndexed(artists, key = { _, artist -> artist.name }) { index, artist ->
+                        Column(
+                            Modifier.width(88.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "Search") { onSearch(artist.name) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            SearchFilter.entries.filter { it == SearchFilter.All || (counts[it] ?: 0) > 0 }.forEach { option ->
-                                FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option.label) })
-                            }
-                        }
-                    }
-                    val current = player.current?.id
-                    when (filter) {
-                        SearchFilter.All -> {
-                            topResult(query, results)?.let { top ->
-                                full("top") {
-                                    TopResultCard(top) {
-                                        when (top) {
-                                            is TopResult.ArtistResult -> openArtist(top.artist)
-                                            is TopResult.AlbumResult -> open(top.album)
-                                            is TopResult.SongResult -> model.play(results.songs, results.songs.indexOf(top.track).coerceAtLeast(0))
-                                        }
-                                    }
-                                }
-                            }
-                            if (results.songs.isNotEmpty()) {
-                                sectionTitle("Songs")
-                                tracks(model, results.songs, liked, downloads, current, actions, "song", limit = 4)
-                                if (results.songs.size > 4) full("all-songs") {
-                                    TextButton({ filter = SearchFilter.Songs }, Modifier.padding(horizontal = 8.dp)) { Text("Show all songs") }
-                                }
-                            }
-                            if (results.albums.isNotEmpty()) {
-                                sectionTitle("Albums")
-                                full("row-albums") {
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        items(results.albums, key = { it.id }) { collection -> CollectionCard(collection) { open(collection) } }
-                                    }
-                                }
-                            }
-                            if (results.artists.isNotEmpty()) {
-                                sectionTitle("Artists")
-                                full("row-artists") {
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        items(results.artists, key = { it.id }) { artist -> ArtistCard(artist) { openArtist(artist) } }
-                                    }
-                                }
-                            }
-                            if (results.playlists.isNotEmpty()) {
-                                sectionTitle("Playlists")
-                                full("row-playlists") {
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        items(results.playlists, key = { it.id }) { collection -> CollectionCard(collection) { open(collection) } }
-                                    }
-                                }
-                            }
-                        }
-                        SearchFilter.Songs -> tracks(model, results.songs, liked, downloads, current, actions, "song")
-                        SearchFilter.Albums, SearchFilter.Playlists -> {
-                            val list = if (filter == SearchFilter.Albums) results.albums else results.playlists
-                            items(list, key = { "collection-${it.id}" }) { collection ->
-                                ResultRow(collection.title, collection.subtitle, collection.thumbnail, round = false) { open(collection) }
-                            }
-                        }
-                        SearchFilter.Artists -> items(results.artists, key = { "artist-${it.id}" }) { artist ->
-                            ResultRow(artist.name, "Artist", artist.thumbnail, round = true) { openArtist(artist) }
+                            Artwork(artist.thumbnail, 88.dp, shape = (if (index == 0) MaterialShapes.Cookie9Sided else MaterialShapes.Circle).toShape())
+                            Text(
+                                artist.name,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                            )
                         }
                     }
                 }
             }
         }
+        item(key = 3) { SearchSectionTitle("Moods and genres") }
+        item(key = 4) { MoodTiles(onSearch) }
+    }
+}
+
+@Composable
+private fun MoodTiles(onSearch: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val palettes = listOf(
+        scheme.primaryContainer to scheme.onPrimaryContainer,
+        scheme.tertiaryContainer to scheme.onTertiaryContainer,
+        scheme.secondaryContainer to scheme.onSecondaryContainer,
+    )
+    BoxWithConstraints(Modifier.padding(horizontal = 16.dp)) {
+        val columns = (maxWidth / 180.dp).toInt().coerceAtLeast(2)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MOODS.chunked(columns).forEachIndexed { row, chunk ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    chunk.forEachIndexed { column, (label, query, shape) ->
+                        val (container, content) = palettes[(row * columns + column) % palettes.size]
+                        Surface(
+                            onClick = { onSearch(query) },
+                            color = container,
+                            contentColor = content,
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier.weight(1f).height(88.dp),
+                        ) {
+                            Box(Modifier.fillMaxSize()) {
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).offset(x = 18.dp, y = (-14).dp).size(76.dp).rotate(-12f)
+                                        .background(content.copy(alpha = 0.14f), shape.toShape()),
+                                )
+                                Text(label, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.align(Alignment.BottomStart).padding(16.dp))
+                            }
+                        }
+                    }
+                    repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchFailed(message: String, onRetry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(112.dp).background(MaterialTheme.colorScheme.tertiaryContainer, MaterialShapes.Cookie9Sided.toShape()),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_music_note), null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
+        }
+        Text("Search failed", style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 20.dp).semantics { heading() })
+        Text(
+            message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        FilledTonalButton(onRetry, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 16.dp)) { Text("Try again") }
     }
 }
 
@@ -598,23 +908,47 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
 private fun SearchSectionTitle(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleMediumEmphasized,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleLargeEmphasized,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
     )
 }
 
+private fun completion(typed: String, term: String) = buildAnnotatedString {
+    if (typed.isNotEmpty() && term.length > typed.length && term.startsWith(typed, ignoreCase = true)) {
+        append(term.take(typed.length))
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(term.drop(typed.length)) }
+    } else {
+        append(term)
+    }
+}
+
 @Composable
-private fun SearchTermRow(term: String, past: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun SearchTermRow(term: String, typed: String, past: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)?, onEdit: (() -> Unit)?) {
     ListItem(
         onClick = onClick,
         leadingContent = { Icon(painterResource(if (past) R.drawable.ic_history else R.drawable.ic_search), null) },
-        trailingContent = if (past) {
-            { IconButton(onRemove) { Icon(painterResource(R.drawable.ic_close), "Remove $term from recent searches") } }
-        } else {
-            null
+        trailingContent = when {
+            onRemove != null -> {
+                { IconButton(onRemove) { Icon(painterResource(R.drawable.ic_close), "Remove $term from recent searches") } }
+            }
+            onEdit != null -> {
+                { IconButton(onEdit) { Icon(painterResource(R.drawable.ic_arrow_back), "Edit $term", Modifier.rotate(45f)) } }
+            }
+            else -> null
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) { Text(term, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    ) { Text(completion(typed, term), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+}
+
+@Composable
+private fun LibraryMatchRow(track: Track, where: String, onClick: () -> Unit) {
+    ListItem(
+        onClick = onClick,
+        leadingContent = { Artwork(track.thumbnail, 48.dp) },
+        supportingContent = { Text("$where · ${track.artist}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        trailingContent = { Icon(painterResource(R.drawable.ic_play_arrow), null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    ) { Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -628,7 +962,7 @@ private fun ResultRow(title: String, subtitle: String, thumbnail: String?, round
 }
 
 @Composable
-private fun TopResultCard(top: TopResult, onClick: () -> Unit) {
+private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onShuffle: (() -> Unit)?, onClick: () -> Unit) {
     val (kind, title, subtitle, thumbnail) = when (top) {
         is TopResult.ArtistResult -> listOf("Artist", top.artist.name, "", top.artist.thumbnail)
         is TopResult.AlbumResult -> listOf("Album", top.album.title, top.album.subtitle, top.album.thumbnail)
@@ -636,25 +970,39 @@ private fun TopResultCard(top: TopResult, onClick: () -> Unit) {
     }
     val song = top is TopResult.SongResult
     Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(32.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Row(
-            Modifier.clickable(role = Role.Button, onClickLabel = if (song) "Play" else "Open", onClick = onClick).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        Column(
+            Modifier.clickable(role = Role.Button, onClickLabel = if (song) "Play" else "Open", onClick = onClick).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Artwork(thumbnail, 88.dp, shape = if (top is TopResult.ArtistResult) CircleShape else RoundedCornerShape(20.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Top result · ${kind.orEmpty()}", style = MaterialTheme.typography.labelLarge)
-                Text(title.orEmpty(), style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (!subtitle.isNullOrEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Artwork(thumbnail, 96.dp, shape = if (top is TopResult.ArtistResult) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(20.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Top result · ${kind.orEmpty()}", style = MaterialTheme.typography.labelLarge)
+                    Text(title.orEmpty(), style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (!subtitle.isNullOrEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            if (song) {
-                Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_play_arrow), null, tint = MaterialTheme.colorScheme.onPrimary)
+            if (onPlay != null && onShuffle != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onPlay, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Icon(painterResource(R.drawable.ic_play_arrow), null)
+                        Text("Play", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                    }
+                    OutlinedButton(
+                        onShuffle,
+                        shapes = ButtonDefaults.shapes(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_shuffle), null)
+                        Text("Shuffle", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                    }
                 }
             }
         }

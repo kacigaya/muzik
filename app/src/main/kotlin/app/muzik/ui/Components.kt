@@ -169,6 +169,8 @@ fun TrackRow(
     onClick: () -> Unit,
     onRemove: (() -> Unit)? = null,
     removeLabel: String = "Remove",
+    shape: Shape? = null,
+    modifier: Modifier = Modifier,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     val details = buildList {
@@ -203,11 +205,11 @@ fun TrackRow(
                 trailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         } else {
-            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+            ListItemDefaults.colors(containerColor = if (shape != null) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface)
         },
-        modifier = Modifier
-            .padding(horizontal = if (playing) 8.dp else 0.dp)
-            .clip(RoundedCornerShape(if (playing) 20.dp else 0.dp))
+        modifier = modifier
+            .padding(horizontal = if (shape != null) 16.dp else if (playing) 8.dp else 0.dp)
+            .clip(shape ?: RoundedCornerShape(if (playing) 20.dp else 0.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { if (playing) stateDescription = "Playing" },
     )

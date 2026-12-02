@@ -54,6 +54,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -113,8 +114,15 @@ abstract class ScreenshotCase {
         }
     }
 
+    protected fun awaitRoom(condition: () -> Boolean) = compose.waitUntil(5_000) {
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        condition()
+    }
+
+    protected fun openSearch() = compose.onNode(hasText("Search") and hasClickAction()).performClick()
+
     protected fun search(query: String = "harbor") {
-        compose.onNodeWithText("Search").performClick()
+        openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().run {
             performTextInput(query)
@@ -160,7 +168,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun searchIdle() {
         show()
-        compose.onNodeWithText("Search").performClick()
+        openSearch()
         assertTrue(compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty())
         capture("search_idle")
     }
@@ -168,8 +176,15 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun searchRecent() {
         seedRecentSearches("mira vale", "harbor nights", "paper boats")
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking {
+            dao.recordPlay(tracks[0], 1)
+            dao.recordPlay(tracks[2], 2)
+            dao.recordPlay(tracks[1], 3)
+        }
         show()
-        compose.onNodeWithText("Search").performClick()
+        compose.waitUntil(5_000) { model.playedArtists.value.size == 2 }
+        openSearch()
         capture("search_recent")
     }
 
@@ -177,12 +192,12 @@ class ScreenshotTest : ScreenshotCase() {
     fun searchTabOpensTheKeyboardAfterRecreation() {
         val restorer = StateRestorationTester(compose)
         restorer.setContent { MuzikTheme(dynamic = false) { MuzikRoot(model) } }
-        compose.onNodeWithText("Search").performClick()
+        openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         Espresso.pressBack()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
         restorer.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("Search").performClick()
+        openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -190,7 +205,7 @@ class ScreenshotTest : ScreenshotCase() {
     fun recentSearchesWithKeyLikeTextShowOnce() {
         seedRecentSearches("recent-title", "0", "term-0")
         show()
-        compose.onNodeWithText("Search").performClick()
+        openSearch()
         compose.onAllNodes(hasText("recent-title")).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
         compose.onAllNodes(hasText("term-0")).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
     }
@@ -208,11 +223,13 @@ class ScreenshotTest : ScreenshotCase() {
     fun searchSuggestions() {
         seedRecentSearches("harbor nights")
         model.suggestSearch = { listOf("harbor lights", "harbor nights live") }
+        runBlocking { ApplicationProvider.getApplicationContext<MuzikApp>().dao.like(tracks[0]) }
         show()
-        compose.onNodeWithText("Search").performClick()
+        openSearch()
         compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().performTextInput("harbor")
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
-        compose.waitUntil(5_000) { model.searchSuggestions.value.isNotEmpty() }
+        awaitRoom { model.searchSuggestions.value.size > 1 && model.typedMatches.value.isNotEmpty() }
+        compose.onNodeWithText("Liked · The Harbor Lights").assertExists()
         capture("search_suggestions", wholeScreen = true)
         compose.onNodeWithText("harbor lights").performClick()
         compose.waitUntil(5_000) { model.search.value is Loadable.Ready }
@@ -249,6 +266,49 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithContentDescription("Close player").assertDoesNotExist()
         compose.onNode(openPlayer).performClick()
         compose.onNodeWithContentDescription("Close player").assertExists()
+    }
+
+    @Test
+    fun failedSearchOffersMatchingDownloads() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking {
+            dao.upsertTracks(tracks)
+            dao.setDownload(Download(tracks[1].id, DownloadState.DONE, 1))
+            dao.setDownload(Download(tracks[2].id, DownloadState.DONE, 1))
+            dao.setDownload(Download(tracks[3].id, DownloadState.QUEUED, 1))
+        }
+        model.searchMusic = { error("offline") }
+        show()
+        compose.waitUntil(5_000) { model.downloadedTracks.value.size == 2 }
+        openSearch()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().run {
+            performTextInput("harbor")
+            performImeAction()
+        }
+        compose.waitUntil(5_000) { model.search.value is Loadable.Failed }
+        assertEquals(listOf(tracks[1]), model.downloadMatches.value)
+        capture("search_failed")
+        runBlocking { dao.removeDownload(tracks[1].id) }
+        awaitRoom { model.downloadMatches.value.isEmpty() }
+        compose.onNodeWithText("Downloads that match").assertDoesNotExist()
+    }
+
+    @Test
+    fun backClearsTheFilterThenTheResults() {
+        show()
+        search()
+        compose.onNode(chip("Songs")).performClick()
+        compose.onNodeWithText("Play all").assertExists()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithText("Play all").assertDoesNotExist()
+        assertTrue(model.search.value is Loadable.Ready)
+        Espresso.pressBack()
+        compose.waitForIdle()
+        assertTrue(model.search.value is Loadable.Idle)
+        compose.onNodeWithText("Moods and genres").assertExists()
+        capture("search_browse")
     }
 
     @Test
@@ -331,7 +391,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Library").performClick()
         compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
         compose.onNodeWithText("Road trip").performClick()
-        compose.waitForIdle()
+        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         capture("playlist")
         compose.onNodeWithContentDescription("More for Road trip").performClick()
         capture("playlist_menu", wholeScreen = true)

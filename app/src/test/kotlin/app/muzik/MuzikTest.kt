@@ -14,6 +14,7 @@ import app.muzik.data.artworkCrop
 import app.muzik.data.mediaArtworkUrl
 import app.muzik.data.mergeSearchSuggestions
 import app.muzik.data.recentSearchHistory
+import app.muzik.data.songsBy
 import app.muzik.data.topResult
 import app.muzik.data.trustedArtworkUrl
 import app.muzik.data.artworkUrl
@@ -255,6 +256,19 @@ class MuzikTest {
         assertEquals(TopResult.ArtistResult(artist), topResult("other", results.copy(songs = emptyList(), albums = emptyList())))
         val playlists = listOf(album.copy(kind = CollectionKind.PLAYLIST))
         assertNull(topResult("beyonce", SearchResults(emptyList(), emptyList(), playlists)))
+    }
+
+    @Test
+    fun playsOnlySongsByTheTopArtist() {
+        fun song(id: Char, artist: String) = Track("abcdefghij$id", "Song", artist, null, null, 0)
+        val songs = listOf(song('a', "Heart"), song('b', "Heartless Bastards"), song('c', "Ann, HEART & Nancy"), song('d', "Beyonce\u0301"))
+        assertEquals(listOf(songs[0], songs[2]), songsBy("Heart", songs))
+        assertEquals(listOf(songs[3]), songsBy("Beyoncé", songs))
+        assertEquals(emptyList<Track>(), songsBy("Nobody", songs))
+        val bands = listOf(song('e', "Of Monsters & Men"), song('f', "Earth, Wind & Fire, Guest"), song('g', "Earth"))
+        assertEquals(listOf(bands[0]), songsBy("Of Monsters & Men", bands))
+        assertEquals(listOf(bands[1]), songsBy("Earth, Wind & Fire", bands))
+        assertEquals(listOf(song('h', "Heart (")), songsBy("Heart (", songs + song('h', "Heart (")))
     }
 
     @Test

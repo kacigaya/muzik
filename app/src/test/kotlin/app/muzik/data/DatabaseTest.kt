@@ -90,6 +90,39 @@ class DatabaseTest {
     }
 
     @Test
+    fun ranksPlayedArtistsWithTheirNewestCover() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        val old = Track("bbbbbbbbbb1", "Old", "Mira", null, "old.jpg", 100)
+        val new = Track("bbbbbbbbbb2", "New", "Mira", null, "new.jpg", 100)
+        val other = Track("bbbbbbbbbb3", "Other", "Ada", null, "ada.jpg", 100)
+        val blank = Track("bbbbbbbbbb4", "Blank", " ", null, null, 100)
+        dao.recordPlay(other, 1)
+        dao.recordPlay(old, 2)
+        dao.recordPlay(new, 3)
+        dao.recordPlay(blank, 4)
+        assertEquals(listOf(PlayedArtist("Mira", "new.jpg"), PlayedArtist("Ada", "ada.jpg")), dao.playedArtists().first())
+        dao.recordPlay(other, 5)
+        dao.recordPlay(other, 6)
+        assertEquals(listOf("Ada", "Mira"), dao.playedArtists().first().map { it.name })
+        db.close()
+    }
+
+    @Test
+    fun searchesTheLibraryWithoutAsciiOnlyCase() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        val joga = Track("cccccccccc1", "JÓGA", "Björk", "Homogenic", null, 100)
+        val other = Track("cccccccccc2", "Hunter", "Björk", null, null, 100)
+        dao.like(joga)
+        dao.upsertTracks(listOf(other))
+        assertEquals(listOf(joga), dao.searchLibrary(" jóga "))
+        assertEquals(listOf(joga), dao.searchLibrary("HOMOGENIC"))
+        assertEquals(emptyList<Track>(), dao.searchLibrary("hunter"))
+        db.close()
+    }
+
+    @Test
     fun savesTheQueueInOrderWithRepeats() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
         val dao = db.music()

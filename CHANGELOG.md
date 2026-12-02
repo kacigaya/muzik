@@ -1,10 +1,17 @@
 # Changelog
 
-## 0.5.1
+## 0.6.0
 
-- The app works the same as 0.5.0. This release adds mockups of a new Search design to the repository, in `docs/mockups/search/`.
+- Search has a new start page. It shows your recent searches, the artists you play most, and six mood and genre tiles. Tap a tile or an artist to search for it.
+- While you type, songs from your library come first. They are your liked songs, songs in your playlists, and downloads. Suggestions show the rest of the term in bold. Tap the arrow next to a suggestion to edit it before you search.
+- The top result is a large card. For a song or an artist, Play and Shuffle play the matching songs from the results.
+- Library search ignores the case of letters such as Ó and Ä. This also applies to search in Android Auto.
+- Songs in the results sit in one rounded group. Albums and playlists scroll in a carousel. The filter buttons change shape when you select one.
+- The Songs filter has Play all and Shuffle buttons.
+- When a search fails, the page shows your downloads that match the search, so you can still play them.
+- Back first returns the filter to All, then clears the results. During the back gesture, the results shrink and the start page shows behind them.
 
-Requires Android 8.0 or later. Install `muzik-0.5.1.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+Requires Android 8.0 or later. Install `muzik-0.6.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
 
 ## 0.5.0
 
