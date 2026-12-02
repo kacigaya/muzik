@@ -3,7 +3,8 @@
 # requires-python = ">=3.10"
 # dependencies = ["uharfbuzz==0.57.0"]
 # ///
-"""Builds the README images in assets/readme/light/ and assets/readme/dark/.
+"""Builds the README images in assets/readme/light/ and assets/readme/dark/, and the website's social
+image assets/og.svg (convert it to web/public/muzik-og.png).
 
 GitHub shows README SVGs as images, and an SVG image cannot load a font. So the script shapes
 each text with HarfBuzz and writes it as outlines of Google Sans Flex (round terminals). The first
@@ -51,7 +52,7 @@ THEMES = {
     },
 }
 
-TAGLINE = "YouTube Music for Android. No server, no account."
+TAGLINE = "Open-source music for Android"
 HEADINGS = {
     "features": "Features", "install": "Install", "build": "Build from source",
     "privacy": "Privacy", "faq": "FAQ", "credits": "Credits",
@@ -66,7 +67,6 @@ SYMBOLS = {
     "cloud_off": "M260-160q-92 0-156-64T40-380q0-77 47.5-137T210-594q3-8 6-15.5t6-16.5L84-764q-11-11-11-28t11-28q11-11 28-11t28 11l680 680q11 11 11.5 27.5T820-84q-11 11-27.5 11.5T764-83l-78-77H260Zm604-50L322-751q35-24 74.5-36.5T480-800q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 39-15 72.5T864-210Z",
     "palette": "M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 32.5-156t88-127Q256-817 330-848.5T488-880q80 0 151 27.5t124.5 76q53.5 48.5 85 115T880-518q0 115-70 176.5T640-280h-74q-9 0-12.5 5t-3.5 11q0 12 15 34.5t15 51.5q0 50-27.5 74T480-80ZM260-440q26 0 43-17t17-43q0-26-17-43t-43-17q-26 0-43 17t-17 43q0 26 17 43t43 17Zm120-160q26 0 43-17t17-43q0-26-17-43t-43-17q-26 0-43 17t-17 43q0 26 17 43t43 17Zm200 0q26 0 43-17t17-43q0-26-17-43t-43-17q-26 0-43 17t-17 43q0 26 17 43t43 17Zm120 160q26 0 43-17t17-43q0-26-17-43t-43-17q-26 0-43 17t-17 43q0 26 17 43t43 17Z",
     "license": "M480-440q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35Zm0 320L293-58q-20 7-36.5-5T240-95v-254q-38-42-59-96t-21-115q0-134 93-227t227-93q134 0 227 93t93 227q0 61-21 115t-59 96v254q0 20-16.5 32T667-58l-187-62Zm0-200q100 0 170-70t70-170q0-100-70-170t-170-70q-100 0-170 70t-70 170q0 100 70 170t170 70Z",
-    "lyrics": "M280-400h80q17 0 28.5-11.5T400-440q0-17-11.5-28.5T360-480h-80q-17 0-28.5 11.5T240-440q0 17 11.5 28.5T280-400Zm480-80q-50 0-85-35t-35-85q0-50 35-85t85-35q11 0 21 2t19 5v-167q0-17 11.5-28.5T840-920h80q17 0 28.5 11.5T960-880q0 17-11.5 28.5T920-840h-40v240q0 50-35 85t-85 35Zm-480-40h200q17 0 28.5-11.5T520-560q0-17-11.5-28.5T480-600H280q-17 0-28.5 11.5T240-560q0 17 11.5 28.5T280-520Zm0-120h200q17 0 28.5-11.5T520-680q0-17-11.5-28.5T480-720H280q-17 0-28.5 11.5T240-680q0 17 11.5 28.5T280-640Zm-40 400-92 92q-19 19-43.5 8.5T80-177v-623q0-33 23.5-56.5T160-880h440q31 0 54.5 19t23.5 49q0 14-6.5 25T654-769q-44 27-69 72t-25 97q0 54 26.5 100t73.5 73q22 13 35 34.5t13 47.5q0 45-31.5 75T600-240H240Z",
 }
 
 FEATURES = [
@@ -212,7 +212,7 @@ def icon(name: str, x: float, y: float, size: float, fill: str) -> str:
 
 def logo(x: float, y: float, size: float, ink: str) -> str:
     return (f'<g transform="translate({num(x)} {num(y)}) scale({size / 24:.5f})" fill="none" stroke="{ink}" '
-            f'stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">'
+            f'stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">'
             f'<circle cx="8" cy="18" r="4"/><path d="M12 18V2l7 4"/></g>')
 
 
@@ -246,6 +246,21 @@ def banner(c: dict, mobile: bool) -> str:
                  text("Muzik", tx, 134, word, 800, ink),
                  text(TAGLINE, tx + 2, 184, tag, 400, tag_ink)]
     return svg(w, h, "Muzik", f'<rect width="{w}" height="{round(h)}" rx="32" fill="{c["banner"]}"/>' + "".join(parts))
+
+
+def og(c: dict) -> str:
+    w, h, pad, logo_size, word, tag, chip, ico = 1200, 630, 96, 144, 112, 36, 72, 36
+    if pad + width(TAGLINE, tag, 400) > w - pad:
+        raise SystemExit("The tagline does not fit in the social image")
+    parts = [f'<rect width="{w}" height="{h}" fill="{c["banner"]}"/>',
+             logo(pad - 8, pad - 8, logo_size, c["banner_ink"]),
+             text("Muzik", pad - 4, 344, word, 800, c["banner_ink"]),
+             text(TAGLINE, pad, 410, tag, 400, c["banner_tagline"])]
+    for i, (name, _, _) in enumerate(FEATURES):
+        x, y = pad + i * (chip + 20), h - pad - chip
+        parts.append(f'<rect x="{x}" y="{y}" width="{chip}" height="{chip}" rx="{chip / 2}" fill="{c["primary_container"]}"/>')
+        parts.append(icon(name, x + (chip - ico) / 2, y + (chip - ico) / 2, ico, c["on_primary_container"]))
+    return svg(w, h, "Muzik: " + TAGLINE, "".join(parts))
 
 
 def heading(c: dict, label: str) -> str:
@@ -312,6 +327,8 @@ def main():
         for name, content in files.items():
             (out / name).write_text(content)
         print(f"{out}: {len(files)} files")
+    Path("assets/og.svg").write_text(og(THEMES["dark"]))
+    print("assets/og.svg")
 
 
 if __name__ == "__main__":

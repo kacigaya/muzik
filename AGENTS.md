@@ -42,12 +42,18 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 - Run `./gradlew :app:testDebugUnitTest --tests 'app.muzik.ui.*SearchMockups'`. Each PNG file in `app/build/outputs/search-mockups/` shows light and dark side by side.
 - Copies for review are in `docs/mockups/search/`. The tests do not compare against them.
 
+## Icons
+
+- The app draws its own solid icon set in `res/drawable/ic_*.xml`. It uses no Material icon library. `ICONS.md` holds the rules and the build pipeline for new icons.
+- `tools/readme-art.py` reads these drawables for the README feature cards. Run it again after an icon change.
+
 ## README images
 
 - `uv run tools/readme-art.py` builds the SVG images in `assets/readme/light/` and `assets/readme/dark/`. Run it after a change to the texts in the script.
 - The script writes text as outlines of Google Sans Flex with uharfbuzz 0.57.0. The first run downloads the font from google/fonts at a fixed commit to `build/readme-art/` and checks its SHA-256.
 - Colors are the Material 3 baseline schemes, which the app shows without dynamic color. The banner uses the launcher background `#1C1917`.
 - Do not add screenshots to the README.
+- The script also writes `assets/og.svg`, the website's social preview image (1200 by 630). The script cannot write PNG files. Convert the SVG with `@resvg/resvg-js` 2.6.2 to `web/public/muzik-og.png`, and commit both files.
 
 ## Releases
 
