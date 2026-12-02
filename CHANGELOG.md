@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- The app works the same as 0.5.0. This release adds mockups of a new Search design to the repository, in `docs/mockups/search/`.
+
+Requires Android 8.0 or later. Install `muzik-0.5.1.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.5.0
 
 - Menus open as sheets from the bottom of the screen. Each sheet names the song or playlist. Remove and Delete come last, in red.
