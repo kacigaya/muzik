@@ -121,11 +121,14 @@ abstract class ScreenshotCase {
             relatedTracks = { tracks.drop(2) }
         }
 
-    protected fun show() = compose.setContent {
-        MuzikTheme(dark = dark, dynamic = false) {
-            // Press ripples fade on the platform clock, which would make captures flaky.
-            CompositionLocalProvider(LocalRippleConfiguration provides null) { MuzikRoot(model) }
+    protected fun show() {
+        compose.setContent {
+            MuzikTheme(dark = dark, dynamic = false) {
+                // Press ripples fade on the platform clock, which would make captures flaky.
+                CompositionLocalProvider(LocalRippleConfiguration provides null) { MuzikRoot(model) }
+            }
         }
+        awaitRoom { model.historyLoaded.value }
     }
 
     protected fun awaitRoom(condition: () -> Boolean) = compose.waitUntil(5_000) {
