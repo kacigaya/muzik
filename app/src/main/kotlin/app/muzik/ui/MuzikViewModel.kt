@@ -33,6 +33,7 @@ import app.muzik.data.decodeBackup
 import app.muzik.data.encode
 import app.muzik.data.exportFilename
 import app.muzik.data.matchImport
+import app.muzik.data.matches
 import app.muzik.data.mergeSearchSuggestions
 import app.muzik.data.parsePlaylistLink
 import app.muzik.data.prepareExport
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
@@ -156,6 +158,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val _searchSuggestions = MutableStateFlow<List<String>>(emptyList())
     val searchSuggestions: StateFlow<List<String>> = _searchSuggestions.asStateFlow()
     private var suggestJob: Job? = null
+    private val _typedMatches = MutableStateFlow<List<Track>>(emptyList())
+    val typedMatches: StateFlow<List<Track>> = _typedMatches.asStateFlow()
     private var suggestionQuery = ""
     private var remoteSuggestions = emptyList<String>()
 
@@ -197,6 +201,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val downloads = dao.downloads().map { rows -> rows.associate { it.trackId to it.state } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap<String, DownloadState>())
     val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val downloadMatches: StateFlow<List<Track>> = combine(_search, _searchQuery, downloadedTracks) { search, query, tracks ->
+        if (search !is Loadable.Failed || query.isBlank()) emptyList() else tracks.filter { it.matches(query) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val follows = dao.follows().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val _backup = MutableStateFlow<Loadable<String>>(Loadable.Idle)
     val backup = _backup.asStateFlow()
@@ -237,6 +244,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     }
     val recentlyPlayed = dao.recentlyPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val mostPlayed = dao.mostPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val playedArtists = dao.playedArtists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val sleep: StateFlow<Sleep> = app.sleep.asStateFlow()
 
@@ -304,6 +312,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun clearSearch() {
+        searchJob?.cancel()
+        _searchQuery.value = ""
+        _search.value = Loadable.Idle
+    }
+
     fun removeRecentSearch(query: String) {
         val text = query.recentSearchText()
         saveRecentSearches(_recentSearches.value.filterNot { it.equals(text, ignoreCase = true) })
@@ -332,8 +346,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         suggestionQuery = query.trim()
         remoteSuggestions = emptyList()
         updateSearchSuggestions()
-        if (text.isEmpty()) return
+        if (text.isEmpty()) {
+            _typedMatches.value = emptyList()
+            return
+        }
         suggestJob = viewModelScope.launch {
+            _typedMatches.value = (load { dao.searchLibrary(text) } as? Loadable.Ready)?.value.orEmpty().take(3)
             delay(250)
             val result = load { suggestSearch(text) } as? Loadable.Ready
             ensureActive()

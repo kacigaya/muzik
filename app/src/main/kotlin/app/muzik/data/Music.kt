@@ -59,6 +59,8 @@ data class Playlist(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name:
 
 data class PlaylistSummary(val id: Long, val name: String, val size: Int)
 
+data class PlayedArtist(val name: String, val thumbnail: String?)
+
 @Entity(
     tableName = "playlist_tracks",
     primaryKeys = ["playlistId", "trackId"],
@@ -114,11 +116,11 @@ interface MusicDao {
 
     @Query(
         "SELECT * FROM tracks WHERE id IN (SELECT trackId FROM likes UNION SELECT trackId FROM playlist_tracks " +
-            "UNION SELECT trackId FROM downloads WHERE state = 'DONE') " +
-            "AND instr(lower(title || ' ' || artist || ' ' || COALESCE(album, '')), lower(:query)) > 0 " +
-            "ORDER BY title COLLATE NOCASE, id LIMIT 50",
+            "UNION SELECT trackId FROM downloads WHERE state = 'DONE') ORDER BY title COLLATE NOCASE, id",
     )
-    suspend fun searchLibrary(query: String): List<Track>
+    suspend fun libraryTracks(): List<Track>
+
+    suspend fun searchLibrary(query: String): List<Track> = libraryTracks().filter { it.matches(query) }.take(50)
 
     @Query("SELECT tracks.* FROM tracks JOIN likes ON likes.trackId = tracks.id ORDER BY likes.likedAt DESC")
     fun likes(): Flow<List<Track>>
@@ -247,6 +249,14 @@ interface MusicDao {
             "ON p.trackId = tracks.id WHERE p.n > 1 ORDER BY p.n DESC, p.lastPlayed DESC LIMIT 10",
     )
     fun mostPlayed(): Flow<List<Track>>
+
+    @Query(
+        "SELECT t.artist AS name, (SELECT t2.thumbnail FROM plays p2 JOIN tracks t2 ON t2.id = p2.trackId " +
+            "WHERE t2.artist = t.artist AND t2.thumbnail IS NOT NULL ORDER BY p2.playedAt DESC, p2.id DESC LIMIT 1) AS thumbnail " +
+            "FROM plays p JOIN tracks t ON t.id = p.trackId WHERE trim(t.artist) != '' " +
+            "GROUP BY t.artist ORDER BY COUNT(*) DESC, MAX(p.playedAt) DESC, t.artist LIMIT 10",
+    )
+    fun playedArtists(): Flow<List<PlayedArtist>>
 
     @Transaction
     suspend fun saveQueue(tracks: List<Track>) {

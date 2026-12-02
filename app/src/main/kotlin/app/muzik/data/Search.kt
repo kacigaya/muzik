@@ -22,6 +22,14 @@ fun topResult(query: String, results: SearchResults): TopResult? {
         ?: results.artists.firstOrNull()?.let(TopResult::ArtistResult)
 }
 
+fun Track.matches(query: String): Boolean = "$title $artist ${album.orEmpty()}".lowercase().contains(query.trim().lowercase())
+
+fun songsBy(artist: String, songs: List<Track>): List<Track> {
+    val key = Regex.escape(artist.searchKey().lowercase())
+    val credit = Regex("(^|[,&])\\s*$key\\s*([,&]|$)")
+    return songs.filter { credit.containsMatchIn(it.artist.searchKey().lowercase()) }
+}
+
 internal fun String.recentSearchText(): String = trim().let { text ->
     val limit = if (text.length > 100 && text[99].isHighSurrogate()) 99 else 100
     text.take(limit).trimEnd()
