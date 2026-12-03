@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onLast
@@ -368,6 +369,15 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         search()
         capture("search_results")
+    }
+
+    @Test
+    fun swipeRightAddsASongToTheQueue() {
+        show()
+        search()
+        compose.onAllNodesWithText("Slow Tide")[0].performTouchInput { swipeRight(startX = left + 10f, endX = right) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Added Slow Tide to the queue").assertExists()
     }
 
     @Test

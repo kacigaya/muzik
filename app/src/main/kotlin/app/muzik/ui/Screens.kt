@@ -274,7 +274,10 @@ fun MuzikRoot(model: MuzikViewModel) {
     val actions = remember(model) {
         TrackActions(
             onPlayNext = model::playNext,
-            onEnqueue = { model.enqueue(listOf(it)) },
+            onEnqueue = { track ->
+                model.enqueue(listOf(track))
+                scope.launch { snackbar.showSnackbar("Added ${track.title} to the queue") }
+            },
             onLike = { model.toggleLike(it) },
             onAddToPlaylist = { addToPlaylist = listOf(it) },
             onDownload = { model.download(listOf(it)) },
