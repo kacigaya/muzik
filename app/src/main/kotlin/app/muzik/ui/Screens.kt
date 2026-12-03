@@ -5,6 +5,9 @@ package app.muzik.ui
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -12,6 +15,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.Spacer
 import app.muzik.data.SearchResults
+import app.muzik.data.recentSearchText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
@@ -55,6 +59,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -146,6 +151,7 @@ import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -313,9 +319,12 @@ fun MuzikRoot(model: MuzikViewModel) {
     }) + NavDisplay.transitionSpec { fadeIn(fade) togetherWith fadeOut(fade) }
     var miniSlot by remember { mutableStateOf<Rect?>(null) }
     var searchTaps by rememberSaveable { mutableIntStateOf(0) }
+    val submittedQuery by model.searchQuery.collectAsState()
+    val searchDraft = rememberTextFieldState(submittedQuery)
     var backup by rememberSaveable { mutableStateOf(false) }
     val openBackup = { model.clearBackupStatus(); backup = true }
     val openSearch = {
+        if (backStack.firstOrNull() != SearchKey) searchDraft.setTextAndPlaceCursorAtEnd(submittedQuery)
         searchTaps++
         backStack.clear()
         backStack.add(SearchKey)
@@ -391,7 +400,12 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 )
                             }
                             entry<SearchKey>(metadata = placeholder) {
-                                SearchScreen(model, actions, searchTaps, open = { openDetail(CollectionKey(it)) }, openArtist = { openDetail(ArtistKey(it)) })
+                                SearchScreen(
+                                    model, actions, searchDraft, submittedQuery, searchTaps,
+                                    isCurrent = currentScreen == SearchKey,
+                                    open = { openDetail(CollectionKey(it)) },
+                                    openArtist = { openDetail(ArtistKey(it)) },
+                                )
                             }
                             entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail, onBackup = openBackup) }
                             entry<SuggestionsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
@@ -583,22 +597,40 @@ private val MOODS = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int, open: (MusicCollection) -> Unit, openArtist: (Artist) -> Unit) {
-    val query by model.searchQuery.collectAsState()
-    val text = rememberTextFieldState(query)
+private fun SearchScreen(
+    model: MuzikViewModel,
+    actions: TrackActions,
+    text: TextFieldState,
+    query: String,
+    taps: Int,
+    isCurrent: Boolean,
+    open: (MusicCollection) -> Unit,
+    openArtist: (Artist) -> Unit,
+) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val fieldFocus = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
+    var fieldFocused by remember { mutableStateOf(false) }
+    var previewFocused by remember { mutableStateOf(false) }
+    val focused = fieldFocused || previewFocused
     val search by model.search.collectAsState()
     val recent by model.recentSearches.collectAsState()
     var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
     val idle = search is Loadable.Idle
-    val editing = focused && text.text.isNotBlank()
-    LaunchedEffect(text) {
-        snapshotFlow { if (focused) text.text.toString() else "" }.collect(model::suggest)
+    val typed = if (focused) text.text.toString() else ""
+    val previewQuery = typed.recentSearchText()
+    val editing = previewQuery.isNotEmpty()
+    val covered = if (editing) {
+        Modifier.clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+    } else {
+        Modifier
     }
-    LaunchedEffect(query) { if (query.isNotEmpty() && !focused) text.setTextAndPlaceCursorAtEnd(query) }
+    DisposableEffect(model) {
+        onDispose { model.suggest("") }
+    }
+    LaunchedEffect(text) {
+        snapshotFlow { if (fieldFocused || previewFocused) text.text.toString().recentSearchText() else "" }.collect(model::suggest)
+    }
     var handledTaps by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(taps) {
         if (taps != handledTaps) {
@@ -620,7 +652,7 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
     val back = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         back,
-        isBackEnabled = focused || !idle,
+        isBackEnabled = focused || (isCurrent && !idle),
         onBackCompleted = {
             when {
                 focused -> focusManager.clearFocus()
@@ -633,7 +665,7 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
         },
     )
     val backProgress = if (focused) 0f else (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress ?: 0f
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
         AnimatedVisibility(idle && !editing) {
             Text(
                 "Search",
@@ -642,7 +674,10 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
             )
         }
         Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+                .onFocusChanged { fieldFocused = it.hasFocus }.focusGroup()
+                .then(if (editing) Modifier.widthIn(max = SearchPreviewWidth) else Modifier)
+                .fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             shape = SearchBarDefaults.inputFieldShape,
             color = SearchBarDefaults.colors().containerColor,
         ) {
@@ -651,7 +686,7 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
                 submit,
                 focused,
                 { expand: Boolean -> if (!expand) focusManager.clearFocus() },
-                modifier = Modifier.focusRequester(fieldFocus).onFocusChanged { focused = it.isFocused },
+                modifier = Modifier.focusRequester(fieldFocus),
                 placeholder = { Text("Songs, artists, albums") },
                 leadingIcon = {
                     if (focused) {
@@ -667,7 +702,7 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
         }
         Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
             if (idle || (backProgress > 0f && filter == SearchFilter.All)) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { SearchBrowse(model, recent, submit) }
+                Box(covered.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { SearchBrowse(model, recent, submit) }
             }
             if (backProgress > 0f) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f * (1f - backProgress))))
@@ -682,7 +717,7 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
                     actions = actions,
                     open = open,
                     openArtist = openArtist,
-                    modifier = Modifier
+                    modifier = covered
                         .graphicsLayer {
                             val scale = 1f - 0.1f * backProgress
                             scaleX = scale
@@ -694,74 +729,26 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
                 )
             }
             if (editing) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                    TypedSuggestions(model, text.text.toString().trim(), recent, submit, open, onEdit = { text.setTextAndPlaceCursorAtEnd(it) }, hideKeyboard = { keyboard?.hide() })
+                val bottomInset = if (WindowInsets.ime.getBottom(LocalDensity.current) > 0) 0.dp else LocalMiniPlayerInset.current
+                key(previewQuery) {
+                    SearchPreview(
+                        model, previewQuery, typed.trim(), recent, bottomInset, submit,
+                        open = { album ->
+                            keyboard?.hide()
+                            focusManager.clearFocus()
+                            model.suggest("")
+                            open(album)
+                        },
+                        edit = {
+                            text.setTextAndPlaceCursorAtEnd(it)
+                            fieldFocus.requestFocus()
+                            keyboard?.show()
+                        },
+                        hideKeyboard = { keyboard?.hide() },
+                        modifier = Modifier.onFocusChanged { previewFocused = it.hasFocus }.focusGroup(),
+                    )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TypedSuggestions(
-    model: MuzikViewModel,
-    typed: String,
-    recent: List<String>,
-    submit: (String) -> Unit,
-    open: (MusicCollection) -> Unit,
-    onEdit: (String) -> Unit,
-    hideKeyboard: () -> Unit,
-) {
-    val suggestions by model.searchSuggestions.collectAsState()
-    val typedMatches by model.typedMatches.collectAsState()
-    val typedResults by model.typedResults.collectAsState()
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding()) {
-        if (typedMatches.isNotEmpty()) {
-            item(key = 0) { SearchSectionTitle("In your library") }
-            itemsIndexed(typedMatches, key = { _, track -> "library-${track.id}" }) { index, track ->
-                val where = when {
-                    downloads[track.id] == DownloadState.DONE -> "Downloaded"
-                    track.id in liked -> "Liked"
-                    else -> "In a playlist"
-                }
-                SuggestionRow(track.title, "$where · ${track.artist}", track.thumbnail, playable = true) {
-                    hideKeyboard()
-                    model.play(typedMatches, index)
-                }
-            }
-        }
-        val songs = typedResults?.songs.orEmpty().filter { song -> typedMatches.none { it.id == song.id } }.take(3)
-        val albums = typedResults?.albums.orEmpty().take(2)
-        if (songs.isNotEmpty() || albums.isNotEmpty()) {
-            item(key = 2) { SearchSectionTitle("Songs and albums") }
-            itemsIndexed(songs, key = { _, track -> "song-${track.id}" }) { index, track ->
-                SuggestionRow(track.title, "Song · ${track.artist}", track.thumbnail, playable = true) {
-                    hideKeyboard()
-                    model.play(songs, index)
-                }
-            }
-            items(albums, key = { "album-${it.id}" }) { album ->
-                SuggestionRow(album.title, "Album · ${album.subtitle}", album.thumbnail, playable = false) {
-                    submit(typed)
-                    open(album)
-                }
-            }
-        }
-        if (suggestions.isNotEmpty() && (typedMatches.isNotEmpty() || songs.isNotEmpty() || albums.isNotEmpty())) {
-            item(key = 1) { SearchSectionTitle("Suggestions") }
-        }
-        items(suggestions, key = { "term-$it" }) { item ->
-            val past = recent.any { it.equals(item, ignoreCase = true) }
-            SearchTermRow(
-                item,
-                typed,
-                past,
-                onClick = { submit(item) },
-                onRemove = if (past) ({ model.removeRecentSearch(item) }) else null,
-                onEdit = if (past) null else ({ onEdit(item) }),
-            )
         }
     }
 }
@@ -1095,32 +1082,48 @@ private fun completion(typed: String, term: String) = buildAnnotatedString {
 }
 
 @Composable
-private fun SearchTermRow(term: String, typed: String, past: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)?, onEdit: (() -> Unit)?) {
-    ListItem(
-        onClick = onClick,
-        leadingContent = { Icon(painterResource(if (past) R.drawable.ic_history else R.drawable.ic_search), null) },
-        trailingContent = when {
-            onRemove != null -> {
-                { IconButton(onRemove) { Icon(painterResource(R.drawable.ic_close), "Remove $term from recent searches") } }
-            }
-            onEdit != null -> {
-                { IconButton(onEdit) { Icon(painterResource(R.drawable.ic_arrow_back), "Edit $term", Modifier.rotate(45f)) } }
-            }
-            else -> null
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) { Text(completion(typed, term), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-}
-
-@Composable
-private fun SuggestionRow(title: String, subtitle: String, thumbnail: String?, playable: Boolean, onClick: () -> Unit) {
-    ListItem(
-        onClick = onClick,
-        leadingContent = { Artwork(thumbnail, 48.dp) },
-        supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = if (playable) ({ Icon(painterResource(R.drawable.ic_play_arrow), null) }) else null,
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+internal fun SearchTermRow(
+    term: String,
+    typed: String,
+    past: Boolean,
+    onClick: () -> Unit,
+    onRemove: (() -> Unit)?,
+    onEdit: (() -> Unit)?,
+    compact: Boolean = false,
+) {
+    val leading: @Composable () -> Unit = {
+        Icon(painterResource(if (past) R.drawable.ic_history else R.drawable.ic_search), null)
+    }
+    val trailing: (@Composable () -> Unit)? = when {
+        onRemove != null -> {
+            { IconButton(onRemove) { Icon(painterResource(R.drawable.ic_close), "Remove $term from recent searches") } }
+        }
+        onEdit != null -> {
+            { IconButton(onEdit) { Icon(painterResource(R.drawable.ic_arrow_back), "Edit $term", Modifier.rotate(45f)) } }
+        }
+        else -> null
+    }
+    val label: @Composable () -> Unit = {
+        Text(completion(typed, term), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    if (compact) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Search", onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.padding(horizontal = 8.dp)) { leading() }
+            Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { label() }
+            trailing?.invoke()
+        }
+    } else {
+        ListItem(
+            onClick = onClick,
+            leadingContent = leading,
+            trailingContent = trailing,
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            content = label,
+        )
+    }
 }
 
 @Composable

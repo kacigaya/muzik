@@ -211,36 +211,81 @@ class ViewModelRefreshTest {
     }
 
     @Test
-    fun submittingTheTypedTextReusesItsPreview() {
-        var searches = 0
+    fun previewsOnlySongsAndAlbumsAndReusesCompleteResults() {
+        var fullSearches = 0
+        var songSearches = 0
         val results = SearchResults(songs, emptyList(), emptyList())
         val model = MuzikViewModel(app).apply {
-            searchMusic = { searches++; results }
+            searchMusic = { fullSearches++; results }
+            searchSongs = { songSearches++; songs.take(1) }
+            searchAlbums = { emptyList() }
             suggestSearch = { emptyList() }
         }
         model.suggest("song")
-        await { model.typedResults.value == results }
+        await { model.searchPreview.value.songs == Loadable.Ready(songs.take(1)) }
+        assertEquals(0, fullSearches)
         model.search("song")
         await { model.search.value == Loadable.Ready(results) }
-        assertEquals(1, searches)
-        model.suggest("")
-        assertEquals(null, model.typedResults.value)
+        assertEquals(SearchPreviewState(), model.searchPreview.value)
+        model.suggest("song")
+        assertEquals(Loadable.Ready(songs), model.searchPreview.value.songs)
+        model.search("song")
+        await { model.search.value == Loadable.Ready(results) }
+        assertEquals(1, fullSearches)
+        assertEquals(1, songSearches)
     }
 
     @Test
-    fun clearsOldPreviewAndSubmitsTheNewQuery() {
-        val first = SearchResults(listOf(songs[0]), emptyList(), emptyList())
-        val second = SearchResults(listOf(songs[1]), emptyList(), emptyList())
+    fun albumFailureLeavesSongsAndTermsUsable() {
+        val albumFinished = CompletableDeferred<Unit>()
         val model = MuzikViewModel(app).apply {
-            searchMusic = { if (it == "first") first else second }
+            searchSongs = { songs }
+            searchAlbums = { albumFinished.await(); throw IOException("offline") }
+            suggestSearch = { listOf("song live") }
+        }
+        model.suggest("song")
+        await {
+            val preview = model.searchPreview.value
+            preview.songs == Loadable.Ready(songs) && preview.terms == Loadable.Ready(listOf("song live"))
+        }
+        assertEquals(Loadable.Loading, model.searchPreview.value.albums)
+        albumFinished.complete(Unit)
+        await { model.searchPreview.value.albums is Loadable.Failed }
+        assertEquals(Loadable.Ready(songs), model.searchPreview.value.songs)
+        assertEquals(listOf("song live"), model.searchPreview.value.suggestions(emptyList()))
+    }
+
+    @Test
+    fun canceledPreviewCannotPublishIntoARepeatedQuery() {
+        val stale = CompletableDeferred<Unit>()
+        val newer = CompletableDeferred<Unit>()
+        var attempts = 0
+        val model = MuzikViewModel(app).apply {
+            searchSongs = {
+                if (++attempts == 1) {
+                    withContext(NonCancellable) { stale.await() }
+                    songs.take(1)
+                } else {
+                    newer.await()
+                    songs.drop(1)
+                }
+            }
+            searchAlbums = { emptyList() }
             suggestSearch = { emptyList() }
         }
-        model.suggest("first")
-        await { model.typedResults.value == first }
-        model.suggest("second")
-        assertNull(model.typedResults.value)
-        model.search("second")
-        await { model.search.value == Loadable.Ready(second) }
+        model.suggest("song")
+        await { attempts == 1 }
+        model.suggest("another")
+        assertEquals(Loadable.Loading, model.searchPreview.value.songs)
+        model.suggest("")
+        assertEquals(SearchPreviewState(), model.searchPreview.value)
+        model.suggest("song")
+        await { attempts == 2 }
+        stale.complete(Unit)
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
+        assertEquals(Loadable.Loading, model.searchPreview.value.songs)
+        newer.complete(Unit)
+        await { model.searchPreview.value.songs == Loadable.Ready(songs.drop(1)) }
     }
 
     @Test

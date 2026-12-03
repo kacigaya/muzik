@@ -26,6 +26,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performImeAction
 import androidx.test.espresso.Espresso
 import java.util.concurrent.TimeUnit
@@ -59,6 +60,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import app.muzik.data.HiddenKind
@@ -117,6 +119,9 @@ abstract class ScreenshotCase {
     private fun newModel() =
         MuzikViewModel(app).apply {
             searchMusic = { results }
+            searchSongs = { results.songs }
+            searchAlbums = { results.albums }
+            suggestSearch = { emptyList() }
             collectionTracks = { tracks.take(2) }
             findLyrics = { sampleLyrics }
             artistPage = { ArtistPage(tracks.take(2), listOf(album)) }
@@ -274,16 +279,34 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun searchSuggestions() {
         seedRecentSearches("harbor nights")
+        val albumResult = CompletableDeferred<List<MusicCollection>>()
+        model.searchAlbums = { albumResult.await() }
         model.suggestSearch = { listOf("harbor lights", "harbor nights live") }
         runBlocking { ApplicationProvider.getApplicationContext<MuzikApp>().dao.like(tracks[0]) }
         show()
+        search("paper boats")
         openSearch()
-        compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().performTextInput("harbor")
+        compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().performTextReplacement("harbor")
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
-        awaitRoom { model.searchSuggestions.value.size > 1 && model.typedMatches.value.isNotEmpty() }
+        awaitRoom {
+            val preview = model.searchPreview.value
+            preview.terms is Loadable.Ready && preview.library is Loadable.Ready
+        }
         compose.onNodeWithText("Liked · The Harbor Lights").assertExists()
+        val term = compose.onNodeWithText("harbor lights")
+        val before = term.fetchSemanticsNode().boundsInRoot
+        compose.runOnIdle { albumResult.complete(listOf(album)) }
+        awaitRoom { model.searchPreview.value.albums == Loadable.Ready(listOf(album)) }
+        compose.onNodeWithText("Album · The Harbor Lights · 2 tracks").assertExists()
+        assertEquals(before, term.fetchSemanticsNode().boundsInRoot)
         capture("search_suggestions", wholeScreen = true)
-        compose.onNodeWithText("harbor lights").performClick()
+        compose.onNodeWithText("Album · The Harbor Lights · 2 tracks").performClick()
+        compose.waitUntil(5_000) { model.collection.value is Loadable.Ready }
+        assertEquals("paper boats", model.searchQuery.value)
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasSetTextAction() and hasText("harbor")).performTouchInput { click() }
+        awaitRoom { model.searchPreview.value.terms is Loadable.Ready }
+        term.performClick()
         compose.waitUntil(5_000) { model.search.value is Loadable.Ready }
         compose.onNodeWithText("harbor nights live").assertDoesNotExist()
     }
@@ -338,7 +361,7 @@ class ScreenshotTest : ScreenshotCase() {
             performTextInput("harbor")
             performImeAction()
         }
-        compose.waitUntil(5_000) { model.search.value is Loadable.Failed }
+        awaitRoom { model.search.value is Loadable.Failed && model.downloadMatches.value.isNotEmpty() }
         assertEquals(listOf(tracks[1]), model.downloadMatches.value)
         capture("search_failed")
         runBlocking { dao.removeDownload(tracks[1].id) }
