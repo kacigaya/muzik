@@ -2,6 +2,9 @@
 
 package app.muzik.ui
 
+import androidx.compose.material3.LoadingIndicator
+import app.muzik.download.FollowStatus
+import android.text.format.DateUtils
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.zIndex
@@ -1805,6 +1808,7 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
     val downloaded by model.downloadedTracks.collectAsState()
     val playlists by model.playlists.collectAsState()
     val follows by model.follows.collectAsState()
+    val statuses by model.followStatuses.collectAsState()
     var creating by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     Screen("Library", null, large = true, actions = {
@@ -1852,7 +1856,13 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
                 ListItem(
                     onClick = { open(CollectionKey(collection)) },
                     leadingContent = { Artwork(collection.thumbnail, 56.dp) },
-                    supportingContent = { Text(collection.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        Column {
+                            val kind = if (collection.kind == CollectionKind.ALBUM) "Album" else "Playlist"
+                            Text(listOf(kind, collection.owner).filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            FollowStatusLine(statuses[collection.id] ?: FollowStatus())
+                        }
+                    },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 ) { Text(collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) }
             }
@@ -1870,6 +1880,33 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
                 SheetAction("Suggestions", R.drawable.ic_queue_music) { open(SuggestionsKey) },
                 SheetAction("Backup and restore", R.drawable.ic_upload, onClick = onBackup),
             ),
+        )
+    }
+}
+
+@Composable
+private fun FollowStatusLine(status: FollowStatus) {
+    val scheme = MaterialTheme.colorScheme
+    val now = System.currentTimeMillis()
+    val checked = if (now - status.checkedAt < 60_000) "checked just now" else "checked ${DateUtils.getRelativeTimeSpanString(status.checkedAt, now, DateUtils.MINUTE_IN_MILLIS)}"
+    val fresh = !status.checking && status.checkedAt > 0 && status.added > 0
+    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        when {
+            status.checking -> LoadingIndicator(Modifier.size(16.dp))
+            fresh -> Box(Modifier.size(8.dp).background(scheme.primary, CircleShape))
+            status.checkedAt > 0 -> Icon(painterResource(R.drawable.ic_download_done), null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
+        }
+        Text(
+            when {
+                status.checking -> "Checking for new songs"
+                fresh -> "${if (status.added == 1) "1 new song" else "${status.added} new songs"} · $checked"
+                status.checkedAt > 0 -> "Up to date · $checked"
+                else -> "Not checked yet"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (fresh) scheme.primary else scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

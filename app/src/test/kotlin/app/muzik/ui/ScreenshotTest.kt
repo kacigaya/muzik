@@ -39,6 +39,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.MuzikApp
+import app.muzik.download.FOLLOW_STATUS
 import app.muzik.MuzikTheme
 import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
@@ -536,6 +537,8 @@ class ScreenshotTest : ScreenshotCase() {
             dao.setDownload(Download(tracks[0].id, DownloadState.DONE, 0))
             dao.follow(album)
         }
+        app.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE).edit()
+            .putLong("checked-${album.id}", System.currentTimeMillis() - 2 * 3_600_000).putInt("added-${album.id}", 1).commit()
         show()
         openTab("Library")
         compose.waitUntil(5_000) { model.follows.value.isNotEmpty() && model.playlists.value.isNotEmpty() && model.downloadedTracks.value.isNotEmpty() }

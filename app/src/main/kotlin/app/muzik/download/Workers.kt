@@ -26,6 +26,31 @@ import java.io.File
 import java.io.IOException
 
 private const val CHUNK_BYTES = 4L * 1024 * 1024
+const val FOLLOW_STATUS = "follow_status"
+private const val STALE_CHECK_MS = 10 * 60_000L
+
+data class FollowStatus(val checkedAt: Long = 0, val added: Int = 0, val checking: Boolean = false)
+
+fun followStatus(values: Map<String, *>, now: Long): Map<String, FollowStatus> {
+    val result = mutableMapOf<String, FollowStatus>()
+    for ((key, value) in values) {
+        val id = key.substringAfter('-')
+        val status = result[id] ?: FollowStatus()
+        result[id] = when {
+            value !is Number -> status
+            key.startsWith("checked-") -> status.copy(checkedAt = value.toLong())
+            key.startsWith("added-") -> status.copy(added = value.toInt())
+            key.startsWith("checking-") -> status.copy(checking = now - value.toLong() in 0 until STALE_CHECK_MS)
+            else -> status
+        }
+    }
+    return result
+}
+
+fun forgetFollowStatus(context: Context, id: String) {
+    context.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE).edit()
+        .remove("checked-$id").remove("added-$id").remove("checking-$id").apply()
+}
 private const val MAX_BYTES = 300L * 1024 * 1024
 
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -98,18 +123,23 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val app = applicationContext as MuzikApp
         val only = inputData.getString("id")
         val follows = app.dao.followList().filter { only == null || it.id == only }
+        val status = app.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE)
         var failures = 0
         for (collection in follows) {
+            status.edit().putLong("checking-${collection.id}", System.currentTimeMillis()).apply()
             try {
                 val tracks = YouTube.tracks(collection)
                 val known = tracks.mapNotNull { app.dao.download(it.id) }.filter { it.state != DownloadState.FAILED }.map { it.trackId }.toSet()
                 val added = tracks.filter { it.id !in known }
                 app.queueDownloads(added)
+                status.edit().putLong("checked-${collection.id}", System.currentTimeMillis()).putInt("added-${collection.id}", if (only == null) added.size else 0).apply()
                 if (only == null && added.isNotEmpty()) notify(collection.title, added.size)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (_: Exception) {
                 failures += 1
+            } finally {
+                status.edit().remove("checking-${collection.id}").apply()
             }
         }
         return if (follows.isNotEmpty() && failures == follows.size && runAttemptCount < 2) Result.retry() else Result.success()

@@ -1,5 +1,12 @@
 package app.muzik.ui
 
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import android.content.SharedPreferences
+import app.muzik.download.forgetFollowStatus
+import app.muzik.download.followStatus
+import app.muzik.download.FollowStatus
+import app.muzik.download.FOLLOW_STATUS
 import android.app.Application
 import android.content.Context
 import android.content.ComponentName
@@ -250,6 +257,14 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val likes = dao.likes().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val likedIds = dao.likedIds().map { it.toSet() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     val playlists = dao.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val followPreferences = app.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE)
+    val followStatuses: StateFlow<Map<String, FollowStatus>> = callbackFlow {
+        val read = { trySend(followStatus(followPreferences.all, System.currentTimeMillis())) }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> read() }
+        read()
+        followPreferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { followPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val downloads = dao.downloads().map { rows -> rows.associate { it.trackId to it.state } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap<String, DownloadState>())
     val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -865,6 +880,11 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleFollow(collection: MusicCollection) = viewModelScope.launch {
-        if (follows.value.any { it.id == collection.id }) dao.unfollow(collection.id) else app.follow(collection)
+        if (follows.value.any { it.id == collection.id }) {
+            dao.unfollow(collection.id)
+            forgetFollowStatus(app, collection.id)
+        } else {
+            app.follow(collection)
+        }
     }
 }
