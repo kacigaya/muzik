@@ -57,7 +57,7 @@ fun recommend(
     hidden: List<Hidden>,
     exclude: Set<String>,
     newArtists: Boolean = true,
-    limit: Int = 20,
+    limit: Int = 3,
 ): Recommendations {
     val disliked = stats.filter { it.disliked }.mapTo(HashSet()) { it.track.id }
     val hiddenTracks = hidden.filter { it.kind == HiddenKind.TRACK }.mapTo(HashSet()) { it.key }

@@ -163,6 +163,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -1192,18 +1193,16 @@ private fun HomeScreen(
     val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     Screen("", null, leading = { Logo() }) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
-            if (!historyLoaded) return@LazyVerticalGrid
-            if (recent.isEmpty()) {
+            if (historyLoaded && recent.isEmpty()) {
                 full("empty") { FirstStart(onSearch, onImport, onRestore) }
                 return@LazyVerticalGrid
             }
+            if (!historyLoaded || suggestions == Loadable.Idle || suggestions == Loadable.Loading) {
+                homeSkeleton()
+                return@LazyVerticalGrid
+            }
             when (val state = suggestions) {
-                Loadable.Idle, Loadable.Loading -> {
-                    sectionTitle("Your mixes", "title-mixes-loading")
-                    full("mixes-loading") { MixSkeleton() }
-                    sectionTitle("Suggested for you", "title-suggestions-loading")
-                    full("suggestions-loading") { TrackSkeleton(3) }
-                }
+                Loadable.Idle, Loadable.Loading -> Unit
                 is Loadable.Failed -> {
                     sectionTitle("Suggested for you", "title-suggestions-failed")
                     full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }
@@ -1220,11 +1219,7 @@ private fun HomeScreen(
                         }
                     }
                     full("title-Suggested for you") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Suggested for you", style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
+                        SuggestedTitle {
                             if (picks.isNotEmpty()) {
                                 FilledIconButton({ model.play(picks.map { it.track }) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(painterResource(R.drawable.ic_play_arrow), "Play all suggestions")
@@ -1313,14 +1308,101 @@ private fun MixProgress(ready: Int) {
 private fun Mix.title() = "${seed.track.title} mix"
 
 @Composable
-private fun MixSkeleton() {
-    val color = MaterialTheme.colorScheme.surfaceContainerHighest
+private fun SuggestedTitle(action: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(220.dp).skeleton(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.weight(0.62f).fillMaxSize().background(color, MaterialTheme.shapes.extraLarge))
-        Box(Modifier.weight(0.38f).fillMaxSize().background(color, MaterialTheme.shapes.extraLarge))
+        Text("Suggested for you", style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
+        action()
+    }
+}
+
+private fun LazyGridScope.homeSkeleton() {
+    sectionTitle("Your mixes", "title-mixes-loading")
+    full("mixes-loading") { MixSkeleton() }
+    full("title-suggestions-loading") {
+        SuggestedTitle {
+            Box(Modifier.size(48.dp).skeleton(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
+            }
+        }
+    }
+    full("suggestions-loading") { PickSkeleton() }
+    sectionTitle("Recently played", "title-recent-loading")
+    full("recent-loading") { RecentSkeleton() }
+}
+
+@Composable
+private fun BoneLine(style: TextStyle, bone: @Composable () -> Unit = {}) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+        Text(" ", style = style, modifier = Modifier.alpha(0f))
+        bone()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MixSkeleton() {
+    val label = MaterialTheme.colorScheme.surfaceContainerLow
+    Box(Modifier.skeleton()) {
+        HorizontalMultiBrowseCarousel(
+            state = rememberCarouselState { MIX_TARGET },
+            preferredItemWidth = 220.dp,
+            itemSpacing = 8.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            userScrollEnabled = false,
+            modifier = Modifier.fillMaxWidth().height(220.dp),
+        ) {
+            Box(Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                    BoneLine(MaterialTheme.typography.titleLargeEmphasized) { Bone(0.7f, 18.dp, label) }
+                    BoneLine(MaterialTheme.typography.bodySmall) { Bone(0.45f, 10.dp, label) }
+                }
+            }
+        }
+    }
+}
+
+private val PICK_BONES = listOf(0.72f, 0.56f, 0.64f)
+
+@Composable
+private fun PickSkeleton() {
+    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
+    val reason = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+    Column(Modifier.skeleton()) {
+        PICK_BONES.forEachIndexed { index, width ->
+            ListItem(
+                headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(width, 16.dp, bone) } },
+                supportingContent = {
+                    Column {
+                        BoneLine(LocalTextStyle.current) { Bone(0.5f, 12.dp, bone) }
+                        BoneLine(MaterialTheme.typography.bodySmall) { Bone(0.4f, 10.dp, reason) }
+                    }
+                },
+                leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
+                trailingContent = { Box(Modifier.size(48.dp)) },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.padding(bottom = 2.dp).padding(horizontal = 16.dp).clip(segmentShape(index, PICK_BONES.size)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecentSkeleton() {
+    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
+    Row(Modifier.padding(horizontal = 16.dp).skeleton(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        repeat(3) {
+            Column(Modifier.width(144.dp).padding(bottom = 8.dp)) {
+                Box(Modifier.size(144.dp).background(bone, artworkShape(144.dp)))
+                Column(Modifier.padding(top = 8.dp)) {
+                    BoneLine(MaterialTheme.typography.titleSmall) { Bone(0.8f, 14.dp, bone) }
+                    BoneLine(MaterialTheme.typography.titleSmall)
+                    BoneLine(MaterialTheme.typography.bodySmall) { Bone(0.55f, 10.dp, bone) }
+                }
+            }
+        }
     }
 }
 

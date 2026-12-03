@@ -87,9 +87,10 @@ class RecommendationsTest {
             stats = known.map { stats(it, 1) },
             hidden = emptyList(),
             exclude = emptySet(),
+            limit = 20,
         )
         assertEquals(known.take(4) + fresh + known.drop(4), result.tracks())
-        val off = recommend(listOf(seed(track(8)) to known + fresh), known.map { stats(it, 1) }, emptyList(), emptySet(), newArtists = false)
+        val off = recommend(listOf(seed(track(8)) to known + fresh), known.map { stats(it, 1) }, emptyList(), emptySet(), newArtists = false, limit = 20)
         assertEquals(known + fresh, off.tracks())
     }
 }

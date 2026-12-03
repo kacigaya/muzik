@@ -521,6 +521,8 @@ private fun LargeResults() {
 }
 
 abstract class MockupCase {
+    protected open val folder = "search-mockups"
+
     @get:Rule val compose = createComposeRule()
 
     @Before
@@ -536,7 +538,7 @@ abstract class MockupCase {
             }
         }
         compose.waitForIdle()
-        val file = File("build/outputs/search-mockups/$name.png").apply { parentFile.mkdirs() }
+        val file = File("build/outputs/$folder/$name.png").apply { parentFile.mkdirs() }
         file.outputStream().use { compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
