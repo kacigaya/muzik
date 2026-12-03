@@ -1056,8 +1056,8 @@ private fun QueueRow(
     index: Int,
     playing: Boolean,
     played: Boolean,
-    moving: Boolean = false,
     modifier: Modifier = Modifier,
+    moving: Boolean = false,
 ) {
     val content = MaterialTheme.colorScheme.onPrimaryContainer.let { if (played) it.copy(alpha = 0.5f) else it }
     val row: @Composable () -> Unit = {

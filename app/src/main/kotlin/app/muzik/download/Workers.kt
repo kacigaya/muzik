@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import app.muzik.MuzikApp
@@ -48,8 +49,11 @@ fun followStatus(values: Map<String, *>, now: Long): Map<String, FollowStatus> {
 }
 
 fun forgetFollowStatus(context: Context, id: String) {
-    context.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE).edit()
-        .remove("checked-$id").remove("added-$id").remove("checking-$id").apply()
+    context.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE).edit {
+        remove("checked-$id")
+        remove("added-$id")
+        remove("checking-$id")
+    }
 }
 private const val MAX_BYTES = 300L * 1024 * 1024
 
@@ -126,20 +130,23 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val status = app.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE)
         var failures = 0
         for (collection in follows) {
-            status.edit().putLong("checking-${collection.id}", System.currentTimeMillis()).apply()
+            status.edit { putLong("checking-${collection.id}", System.currentTimeMillis()) }
             try {
                 val tracks = YouTube.tracks(collection)
                 val known = tracks.mapNotNull { app.dao.download(it.id) }.filter { it.state != DownloadState.FAILED }.map { it.trackId }.toSet()
                 val added = tracks.filter { it.id !in known }
                 app.queueDownloads(added)
-                status.edit().putLong("checked-${collection.id}", System.currentTimeMillis()).putInt("added-${collection.id}", if (only == null) added.size else 0).apply()
+                status.edit {
+                    putLong("checked-${collection.id}", System.currentTimeMillis())
+                    putInt("added-${collection.id}", if (only == null) added.size else 0)
+                }
                 if (only == null && added.isNotEmpty()) notify(collection.title, added.size)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (_: Exception) {
                 failures += 1
             } finally {
-                status.edit().remove("checking-${collection.id}").apply()
+                status.edit { remove("checking-${collection.id}") }
             }
         }
         return if (follows.isNotEmpty() && failures == follows.size && runAttemptCount < 2) Result.retry() else Result.success()

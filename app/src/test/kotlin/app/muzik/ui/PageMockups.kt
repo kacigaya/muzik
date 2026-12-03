@@ -449,7 +449,7 @@ private fun PlayerMenu() = Box(Modifier.fillMaxSize()) {
 }
 
 @Composable
-private fun QueueRow(track: Track, playing: Boolean = false, played: Boolean = false, modifier: Modifier = Modifier) {
+private fun QueueRow(track: Track, modifier: Modifier = Modifier, playing: Boolean = false, played: Boolean = false) {
     val content = MaterialTheme.colorScheme.onPrimaryContainer
     ListItem(
         headlineContent = { Text(track.title, maxLines = 1, style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium) },
