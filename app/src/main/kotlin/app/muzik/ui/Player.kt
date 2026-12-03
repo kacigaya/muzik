@@ -600,88 +600,87 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     val accent = MaterialTheme.colorScheme.primary
     val tint = accent.copy(alpha = 0.16f)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val artwork = minOf(480.dp, maxWidth - 32.dp, maxHeight - 330.dp).coerceAtLeast(120.dp)
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        ) {
-            Artwork(track.thumbnail, artwork, artworkModifier, shape = RoundedCornerShape(32.dp))
-            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f)) {
-                    MarqueeText(track.title, MaterialTheme.typography.headlineMediumEmphasized)
-                    Box(
-                        Modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
-                            .clickable(role = Role.Button, onClickLabel = "Open artist") { openArtist(track) },
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        MarqueeText(track.artist, MaterialTheme.typography.bodyLarge, onContainer.copy(alpha = 0.8f))
-                    }
-                }
-                val isLiked = track.id in liked
-                val likeCorner by animateDpAsState(if (isLiked) 16.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "like shape")
-                FilledIconButton(
-                    { actions.onLike(track) },
-                    Modifier.size(48.dp),
-                    shape = RoundedCornerShape(likeCorner),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (isLiked) accent else tint,
-                        contentColor = if (isLiked) MaterialTheme.colorScheme.onPrimary else accent,
-                    ),
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+            Artwork(track.thumbnail, minOf(480.dp, maxWidth, maxHeight), artworkModifier, shape = RoundedCornerShape(32.dp))
+        }
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                MarqueeText(track.title, MaterialTheme.typography.headlineMediumEmphasized)
+                Box(
+                    Modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+                        .clickable(role = Role.Button, onClickLabel = "Open artist") { openArtist(track) },
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    key(track.id) {
-                        val pop by popScale(isLiked)
-                        Icon(
-                            painterResource(if (isLiked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline),
-                            if (isLiked) "Remove from liked songs" else "Add to liked songs",
-                            Modifier.graphicsLayer { scaleX = pop; scaleY = pop },
-                        )
-                    }
+                    MarqueeText(track.artist, MaterialTheme.typography.bodyLarge, onContainer.copy(alpha = 0.8f))
                 }
             }
-            val duration = state.durationMs.coerceAtLeast(1)
-            val slider = remember(duration) { SliderState(state.positionMs.toFloat().coerceIn(0f, duration.toFloat()), 0, 0f..duration.toFloat()) }
-            LaunchedEffect(slider, state.positionMs) { if (!slider.isDragging) slider.value = state.positionMs.toFloat() }
-            val shown = slider.value
-            val seekInteraction = remember { MutableInteractionSource() }
-            Column(Modifier.padding(horizontal = 8.dp)) {
-                Slider(
-                    state = slider,
-                    onValueChange = { slider.value = it },
-                    onValueChangeFinished = { model.seek(slider.value.toLong()) },
-                    enabled = state.durationMs > 0,
-                    colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
-                    interactionSource = seekInteraction,
-                    thumb = {
-                        SliderDefaults.Thumb(
-                            interactionSource = seekInteraction,
-                            colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
-                            enabled = state.durationMs > 0,
-                            thumbSize = DpSize(10.dp, 44.dp),
-                        )
-                    },
-                    track = {
-                        WavySeekTrack({ slider.coercedValueAsFraction }, state.playing, MaterialTheme.colorScheme.primary, onContainer.copy(alpha = 0.22f))
-                    },
-                    modifier = Modifier.semantics { stateDescription = "${formatTime(shown.toLong())} of ${formatTime(state.durationMs)}" },
-                )
-                Row {
-                    Text(formatTime(shown.toLong()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                    Text(if (state.durationMs > 0) formatTime(state.durationMs) else "--:--", style = MaterialTheme.typography.labelMedium)
+            val isLiked = track.id in liked
+            val likeCorner by animateDpAsState(if (isLiked) 16.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "like shape")
+            FilledIconButton(
+                { actions.onLike(track) },
+                Modifier.size(48.dp),
+                shape = RoundedCornerShape(likeCorner),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = if (isLiked) accent else tint,
+                    contentColor = if (isLiked) MaterialTheme.colorScheme.onPrimary else accent,
+                ),
+            ) {
+                key(track.id) {
+                    val pop by popScale(isLiked)
+                    Icon(
+                        painterResource(if (isLiked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline),
+                        if (isLiked) "Remove from liked songs" else "Add to liked songs",
+                        Modifier.graphicsLayer { scaleX = pop; scaleY = pop },
+                    )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val side = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = accent)
-                SkipButton(next = false, enabled = true, onClick = model::previous, colors = side)
-                PlayPause(state, model, play.size(144.dp, 96.dp), iconSize = 40.dp, playingCorner = 28.dp)
-                SkipButton(next = true, enabled = state.hasNext, onClick = model::next, colors = side)
+        }
+        val duration = state.durationMs.coerceAtLeast(1)
+        val slider = remember(duration) { SliderState(state.positionMs.toFloat().coerceIn(0f, duration.toFloat()), 0, 0f..duration.toFloat()) }
+        LaunchedEffect(slider, state.positionMs) { if (!slider.isDragging) slider.value = state.positionMs.toFloat() }
+        val shown = slider.value
+        val seekInteraction = remember { MutableInteractionSource() }
+        Column(Modifier.padding(horizontal = 8.dp)) {
+            Slider(
+                state = slider,
+                onValueChange = { slider.value = it },
+                onValueChangeFinished = { model.seek(slider.value.toLong()) },
+                enabled = state.durationMs > 0,
+                colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
+                interactionSource = seekInteraction,
+                thumb = {
+                    SliderDefaults.Thumb(
+                        interactionSource = seekInteraction,
+                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
+                        enabled = state.durationMs > 0,
+                        thumbSize = DpSize(10.dp, 44.dp),
+                    )
+                },
+                track = {
+                    WavySeekTrack({ slider.coercedValueAsFraction }, state.playing, MaterialTheme.colorScheme.primary, onContainer.copy(alpha = 0.22f))
+                },
+                modifier = Modifier.semantics { stateDescription = "${formatTime(shown.toLong())} of ${formatTime(state.durationMs)}" },
+            )
+            Row {
+                Text(formatTime(shown.toLong()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                Text(if (state.durationMs > 0) formatTime(state.durationMs) else "--:--", style = MaterialTheme.typography.labelMedium)
             }
-            SleepStatus(model)
-            state.error?.let { error ->
-                Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                TextButton(model::retry) { Text("Retry") }
-            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val side = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = accent)
+            SkipButton(next = false, enabled = true, onClick = model::previous, colors = side)
+            PlayPause(state, model, play.size(144.dp, 96.dp), iconSize = 40.dp, playingCorner = 28.dp)
+            SkipButton(next = true, enabled = state.hasNext, onClick = model::next, colors = side)
+        }
+        SleepStatus(model)
+        state.error?.let { error ->
+            Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            TextButton(model::retry) { Text("Retry") }
         }
     }
 }
