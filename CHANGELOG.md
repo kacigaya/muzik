@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0
+
+- Search keeps two music rows above the text suggestions while you type. Songs and albums fill those rows as results arrive.
+- Artist pages show top songs and a larger photo when one is available. Album, playlist, and library pages share the same layout for playback controls.
+- Edit playlists to rename them, remove songs, or change their order. Save when you are done.
+- Turn Shuffle on from the player. The queue shows the order Muzik will play, and you can move or remove upcoming songs.
+- Swipe a song to the right to add it to the queue. The current song shows moving bars while it plays and dots when paused.
+- Home shows placeholders while your mixes and suggestions load. Suggested songs show which mixes they came from or whether the artist is new to you.
+- Library shows whether followed albums and playlists are up to date and how many new songs it found.
+
+Requires Android 8.0 or later. Install `muzik-1.0.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.9.2
 
 - Updated the Guava library from 33.3.1 to 33.7.2. This closes a security flaw in Guava ([GHSA-xxph-c9ww-hj94](https://github.com/google/guava/security/advisories/GHSA-xxph-c9ww-hj94)).
