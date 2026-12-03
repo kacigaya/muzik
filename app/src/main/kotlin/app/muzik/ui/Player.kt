@@ -1096,7 +1096,7 @@ private fun QueueRow(
                 }
             }
         },
-        modifier = shaped,
+        modifier = modifier.padding(horizontal = 8.dp).then(if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier),
         enableDismissFromStartToEnd = false,
         onDismiss = { model.removeFromQueue(index) },
     ) { row() }
