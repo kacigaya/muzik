@@ -15,7 +15,6 @@ import app.muzik.data.SearchResults
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
@@ -1148,10 +1147,10 @@ private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onShuffle: (() 
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column(
-            Modifier.clickable(role = Role.Button, onClickLabel = if (song) "Play" else "Open", onClick = onClick).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.clickable(role = Role.Button, onClickLabel = if (song) "Play" else "Open", onClick = onClick)
+                .padding(top = 20.dp, bottom = if (onPlay != null && onShuffle != null) 4.dp else 20.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Artwork(thumbnail, 96.dp, shape = if (top is TopResult.ArtistResult) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(20.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Top result · ${kind.orEmpty()}", style = MaterialTheme.typography.labelLarge)
@@ -1159,24 +1158,7 @@ private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onShuffle: (() 
                     if (!subtitle.isNullOrEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (onPlay != null && onShuffle != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onPlay, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Icon(painterResource(R.drawable.ic_play_arrow), null)
-                        Text("Play", Modifier.padding(start = ButtonDefaults.IconSpacing))
-                    }
-                    OutlinedButton(
-                        onShuffle,
-                        shapes = ButtonDefaults.shapes(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_shuffle), null)
-                        Text("Shuffle", Modifier.padding(start = ButtonDefaults.IconSpacing))
-                    }
-                }
-            }
+            if (onPlay != null && onShuffle != null) PlayButtons(onPlay, onShuffle)
         }
     }
 }
@@ -1549,22 +1531,8 @@ private fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions, 
                 mix == null -> full("loading") { TrackSkeleton(5) }
                 else -> {
                     full("actions") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Button({ model.play(tracks) }, modifier = Modifier.height(56.dp), enabled = tracks.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
-                                Icon(painterResource(R.drawable.ic_play_arrow), null)
-                                Text("Play", Modifier.padding(start = 8.dp))
-                            }
-                            FilledTonalButton({ model.play(tracks.shuffled()) }, modifier = Modifier.height(56.dp), enabled = tracks.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
-                                Icon(painterResource(R.drawable.ic_shuffle), null)
-                                Text("Shuffle", Modifier.padding(start = 8.dp))
-                            }
-                            FilledTonalIconButton({ onSave(tracks) }, Modifier.size(56.dp), enabled = tracks.isNotEmpty()) {
-                                Icon(painterResource(R.drawable.ic_playlist_add), "Save as playlist")
-                            }
+                        PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
+                            PlayExtra(R.drawable.ic_playlist_add, "Save as playlist", enabled = tracks.isNotEmpty()) { onSave(tracks) }
                         }
                     }
                     sectionTitle("Up next in this mix")
@@ -1704,7 +1672,7 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                     val page = current.value
                     if (page.songs.isEmpty() && page.albums.isEmpty()) full("empty") { Message("No songs or albums found for this artist.") }
                     if (page.songs.isNotEmpty()) {
-                        full("actions") { ArtistButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
+                        full("actions") { PlayButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
                         searchSection("Top songs", !allSongs && page.songs.size > TOP_SONGS) { allSongs = true }
                         full("songs") {
                             SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, if (allSongs) page.songs.size else TOP_SONGS)
@@ -1769,31 +1737,8 @@ private fun ArtistHero(artist: Artist) {
     }
 }
 
-@Composable
-private fun ArtistButtons(onPlay: () -> Unit, onShuffle: () -> Unit, loading: Boolean = false) {
-    val height = ButtonDefaults.MediumContainerHeight
-    val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
-    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    val face = Modifier.drawWithContent {
-        if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth().width(IntrinsicSize.Max).then(if (loading) Modifier.skeleton() else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
-            Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-            Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
-        }
-        FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
-            Icon(painterResource(R.drawable.ic_shuffle), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-            Text("Shuffle", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
-        }
-    }
-}
-
 private fun LazyGridScope.artistSkeleton() {
-    full("actions-loading") { ArtistButtons({}, {}, loading = true) }
+    full("actions-loading") { PlayButtons({}, {}, loading = true) }
     searchSection("Top songs", more = false) {}
     full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
     searchSection("Albums", more = false) {}
@@ -1933,18 +1878,42 @@ private fun TrackListScreen(model: MuzikViewModel, title: String, tracks: List<T
 }
 
 @Composable
-private fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, extra: @Composable () -> Unit = {}) {
+private fun PlayButtons(
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    extra: (@Composable () -> Unit)? = null,
+) {
+    val height = ButtonDefaults.MediumContainerHeight
+    val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
+    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
+    val face = Modifier.drawWithContent {
+        if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
+    }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth().then(if (loading) Modifier.skeleton() else Modifier),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Button(onPlay) {
-            Icon(painterResource(R.drawable.ic_play_arrow), null)
-            Text("Play", Modifier.padding(start = 8.dp))
+        Row(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
+                Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+            }
+            FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
+                Icon(painterResource(R.drawable.ic_shuffle), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                Text("Shuffle", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+            }
         }
-        FilledTonalButton(onShuffle) { Text("Shuffle") }
-        extra()
+        extra?.invoke()
+    }
+}
+
+@Composable
+private fun PlayExtra(icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    FilledTonalIconButton(onClick, modifier = Modifier.size(ButtonDefaults.MediumContainerHeight), enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+        Icon(painterResource(icon), label)
     }
 }
 
@@ -2004,27 +1973,8 @@ private fun CollectionScreen(
                 is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openCollection(collection) } }
                 is Loadable.Ready -> {
                     full("actions") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FilledTonalIconButton({ model.play(tracks.shuffled()) }, Modifier.size(56.dp), enabled = tracks.isNotEmpty()) {
-                                Icon(painterResource(R.drawable.ic_shuffle), "Shuffle")
-                            }
-                            Button(
-                                onClick = { model.play(tracks) },
-                                shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
-                                modifier = Modifier.heightIn(ButtonDefaults.MediumContainerHeight).width(168.dp),
-                                enabled = tracks.isNotEmpty(),
-                                contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight, hasStartIcon = true),
-                            ) {
-                                Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)))
-                                Text("Play", Modifier.padding(start = 8.dp), style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight))
-                            }
-                            FilledTonalIconButton({ model.download(tracks) }, Modifier.size(56.dp), enabled = tracks.isNotEmpty()) {
-                                Icon(painterResource(R.drawable.ic_download), "Download all")
-                            }
+                        PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
+                            PlayExtra(R.drawable.ic_download, "Download all", enabled = tracks.isNotEmpty()) { model.download(tracks) }
                         }
                     }
                     if (tracks.isEmpty()) full("empty") { Message("This collection has no playable tracks.") }
@@ -2072,7 +2022,7 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
             if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") } else {
                 full("actions") {
                     PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }) {
-                        IconButton({ model.download(tracks) }) { Icon(painterResource(R.drawable.ic_download), "Download all") }
+                        PlayExtra(R.drawable.ic_download, "Download all") { model.download(tracks) }
                     }
                 }
                 tracks(model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "playlist", onRemove = { model.removeFromPlaylist(id, it) }, removeLabel = "Remove from playlist")
