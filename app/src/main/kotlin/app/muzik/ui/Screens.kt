@@ -1192,12 +1192,16 @@ private fun HomeScreen(
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     Screen("", null, leading = { Logo() }) { modifier ->
+        if (!historyLoaded) {
+            Box(modifier.padding(listPadding()), contentAlignment = Alignment.Center) { Loading() }
+            return@Screen
+        }
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
-            if (historyLoaded && recent.isEmpty()) {
+            if (recent.isEmpty()) {
                 full("empty") { FirstStart(onSearch, onImport, onRestore) }
                 return@LazyVerticalGrid
             }
-            if (!historyLoaded || suggestions == Loadable.Idle || suggestions == Loadable.Loading) {
+            if (suggestions == Loadable.Idle || suggestions == Loadable.Loading) {
                 homeSkeleton()
                 return@LazyVerticalGrid
             }
