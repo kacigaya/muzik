@@ -461,7 +461,7 @@ fun MuzikRoot(model: MuzikViewModel) {
 
 @Composable
 private fun FloatingNavBar(selected: NavKey?, onSelect: (NavKey) -> Unit, modifier: Modifier) {
-    HorizontalFloatingToolbar(expanded = true, modifier = modifier, colors = FloatingToolbarDefaults.standardFloatingToolbarColors()) {
+    HorizontalFloatingToolbar(expanded = true, modifier = modifier, colors = FloatingToolbarDefaults.standardFloatingToolbarColors(), expandedShadowElevation = 3.dp) {
         val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
         val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val scheme = MaterialTheme.colorScheme
