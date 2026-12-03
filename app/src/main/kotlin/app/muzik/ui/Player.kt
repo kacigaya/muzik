@@ -5,6 +5,9 @@ package app.muzik.ui
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import android.os.SystemClock
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.key
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -533,6 +536,11 @@ private fun PlayerTab(label: String, icon: Int, selected: Boolean, onClick: () -
     }
 }
 
+private object PlayerArtworkShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
+        RoundedCornerShape(minOf(size.minDimension / 4, with(density) { 32.dp.toPx() })).createOutline(size, layoutDirection, density)
+}
+
 @Composable
 private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork: Modifier, play: Modifier) {
     val track = state.current ?: return
@@ -541,7 +549,7 @@ private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Artwork(track.thumbnail, 48.dp, artwork)
+        Artwork(track.thumbnail, 48.dp, artwork, shape = PlayerArtworkShape)
         Column(Modifier.weight(1f)) {
             Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -606,7 +614,7 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-            Artwork(track.thumbnail, minOf(480.dp, maxWidth, maxHeight), artworkModifier, shape = RoundedCornerShape(32.dp))
+            Artwork(track.thumbnail, minOf(480.dp, maxWidth, maxHeight), artworkModifier, shape = PlayerArtworkShape)
         }
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f)) {
