@@ -13,8 +13,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.hasText
@@ -231,6 +233,24 @@ class ScreenshotTest : ScreenshotCase() {
         restorer.emulateSavedInstanceStateRestore()
         openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun searchTabAndFieldStartPlatformTextInput() {
+        var sessions = 0
+        compose.setContent {
+            InterceptPlatformTextInput(interceptor = { request, next ->
+                sessions++
+                next.startInputMethod(request)
+            }) {
+                MuzikTheme(dynamic = false) { MuzikRoot(model) }
+            }
+        }
+        openSearch()
+        compose.runOnIdle { assertEquals(1, sessions) }
+        compose.onNodeWithContentDescription("Close search").performClick()
+        compose.onNode(hasSetTextAction()).performTouchInput { click() }
+        compose.runOnIdle { assertEquals(2, sessions) }
     }
 
     @Test
@@ -451,10 +471,10 @@ class ScreenshotTest : ScreenshotCase() {
     fun updateDialog() {
         model.latestUpdate = {
             AppUpdate(
-                "0.9.0",
-                "- Songs and albums appear while you type a search.\n- Lyric timing sits at the bottom of the lyrics.\n\nRequires Android 8.0 or later. Install `muzik-0.9.0.apk` over the previous version.",
-                "https://github.com/kacigaya/muzik/releases/download/v0.9.0/muzik-0.9.0.apk",
-                "https://github.com/kacigaya/muzik/releases/download/v0.9.0/SHA256SUMS.txt",
+                "0.9.2",
+                "- Songs and albums appear while you type a search.\n- Lyric timing sits at the bottom of the lyrics.\n\nRequires Android 8.0 or later. Install `muzik-0.9.2.apk` over the previous version.",
+                "https://github.com/kacigaya/muzik/releases/download/v0.9.2/muzik-0.9.2.apk",
+                "https://github.com/kacigaya/muzik/releases/download/v0.9.2/SHA256SUMS.txt",
             )
         }
         model.downloadUpdate = { _, progress ->

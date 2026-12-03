@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1
+
+- The keyboard opens when you tap Search or the search field.
+
+Requires Android 8.0 or later. Install `muzik-0.9.1.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 0.9.0
 
 - Phones have a new navigation bar. It floats at the bottom, and the open tab shows its name. Tablets keep the side rail.

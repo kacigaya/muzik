@@ -50,7 +50,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
@@ -114,7 +113,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -632,30 +630,30 @@ private fun SearchScreen(model: MuzikViewModel, actions: TrackActions, taps: Int
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
             )
         }
-        SearchBar(
-            state = rememberSearchBarState(),
-            inputField = {
-                SearchBarDefaults.InputField(
-                    text,
-                    submit,
-                    focused,
-                    { expand: Boolean -> if (!expand) focusManager.clearFocus() },
-                    modifier = Modifier.focusRequester(fieldFocus).onFocusChanged { focused = it.isFocused },
-                    placeholder = { Text("Songs, artists, albums") },
-                    leadingIcon = {
-                        if (focused) {
-                            IconButton({ focusManager.clearFocus() }) { Icon(painterResource(R.drawable.ic_arrow_back), "Close search") }
-                        } else {
-                            Icon(painterResource(R.drawable.ic_search), null)
-                        }
-                    },
-                    trailingIcon = {
-                        if (text.text.isNotEmpty()) IconButton({ text.clearText() }) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
-                    },
-                )
-            },
+        Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+            shape = SearchBarDefaults.inputFieldShape,
+            color = SearchBarDefaults.colors().containerColor,
+        ) {
+            SearchBarDefaults.InputField(
+                text,
+                submit,
+                focused,
+                { expand: Boolean -> if (!expand) focusManager.clearFocus() },
+                modifier = Modifier.focusRequester(fieldFocus).onFocusChanged { focused = it.isFocused },
+                placeholder = { Text("Songs, artists, albums") },
+                leadingIcon = {
+                    if (focused) {
+                        IconButton({ focusManager.clearFocus() }) { Icon(painterResource(R.drawable.ic_arrow_back), "Close search") }
+                    } else {
+                        Icon(painterResource(R.drawable.ic_search), null)
+                    }
+                },
+                trailingIcon = {
+                    if (text.text.isNotEmpty()) IconButton({ text.clearText() }) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
+                },
+            )
+        }
         Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
             if (idle || (backProgress > 0f && filter == SearchFilter.All)) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { SearchBrowse(model, recent, submit) }
