@@ -21,6 +21,8 @@ class RecentSearchesTest {
             store.put(key, this)
             searchMusic = { SearchResults(emptyList(), emptyList(), emptyList()) }
             suggestSearch = { emptyList() }
+            searchSongs = { emptyList() }
+            searchAlbums = { emptyList() }
         }
 
         try {
@@ -34,12 +36,12 @@ class RecentSearchesTest {
             val reopened = model("reopened")
             assertEquals(listOf("DAFT PUNK", "Daft Punk Live"), reopened.recentSearches.value)
             reopened.suggest("daf")
-            assertEquals(reopened.recentSearches.value, reopened.searchSuggestions.value)
+            assertEquals(reopened.recentSearches.value, reopened.searchPreview.value.suggestions(reopened.recentSearches.value))
             reopened.removeRecentSearch(" daft punk ")
-            assertEquals(listOf("Daft Punk Live"), reopened.searchSuggestions.value)
+            assertEquals(listOf("Daft Punk Live"), reopened.searchPreview.value.suggestions(reopened.recentSearches.value))
             assertEquals(listOf("Daft Punk Live"), model("after removal").recentSearches.value)
             reopened.clearRecentSearches()
-            assertEquals(emptyList<String>(), reopened.searchSuggestions.value)
+            assertEquals(emptyList<String>(), reopened.searchPreview.value.suggestions(reopened.recentSearches.value))
             assertEquals(emptyList<String>(), model("after clear").recentSearches.value)
         } finally {
             store.clear()

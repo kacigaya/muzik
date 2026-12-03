@@ -54,7 +54,6 @@ import app.muzik.data.encode
 import app.muzik.data.exportFilename
 import app.muzik.data.matchImport
 import app.muzik.data.matches
-import app.muzik.data.mergeSearchSuggestions
 import app.muzik.data.parsePlaylistLink
 import app.muzik.data.prepareExport
 import app.muzik.data.publishExport
@@ -80,6 +79,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -192,16 +192,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         Json.decodeFromString<List<String>>(searchPreferences.getString("recent", null) ?: "[]")
     }.getOrDefault(emptyList())))
     val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
-    private val _searchSuggestions = MutableStateFlow<List<String>>(emptyList())
-    val searchSuggestions: StateFlow<List<String>> = _searchSuggestions.asStateFlow()
+    private val _searchPreview = MutableStateFlow(SearchPreviewState())
+    internal val searchPreview = _searchPreview.asStateFlow()
     private var suggestJob: Job? = null
-    private val _typedMatches = MutableStateFlow<List<Track>>(emptyList())
-    val typedMatches: StateFlow<List<Track>> = _typedMatches.asStateFlow()
-    private val _typedResults = MutableStateFlow<SearchResults?>(null)
-    val typedResults: StateFlow<SearchResults?> = _typedResults.asStateFlow()
-    private var typedResultsQuery = ""
-    private var suggestionQuery = ""
-    private var remoteSuggestions = emptyList<String>()
 
     private val _collection = MutableStateFlow<Loadable<List<Track>>>(Loadable.Idle)
     val collection: StateFlow<Loadable<List<Track>>> = _collection.asStateFlow()
@@ -240,6 +233,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val lyricsOffset: StateFlow<Long> = _lyricsOffset.asStateFlow()
 
     @VisibleForTesting internal var searchMusic: suspend (String) -> SearchResults = YouTube::search
+    @VisibleForTesting internal var searchAlbums: suspend (String) -> List<MusicCollection> = YouTube::searchAlbums
     @VisibleForTesting internal var suggestSearch: suspend (String) -> List<String> = YouTube::suggestions
     @VisibleForTesting internal var collectionTracks: suspend (MusicCollection) -> List<Track> = YouTube::tracks
     @VisibleForTesting internal var artistPage: suspend (Artist) -> ArtistPage = YouTube::artist
@@ -384,19 +378,22 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     fun search(query: String) {
         val text = query.trim()
         if (text.isEmpty()) return
-        _searchQuery.value = text
+        val complete = _search.value is Loadable.Ready && _searchQuery.value == text
+        suggest("")
         saveRecentSearches(recentSearchHistory(listOf(text) + _recentSearches.value))
+        if (complete) return
         searchJob?.cancel()
-        val preview = _typedResults.value?.takeIf { typedResultsQuery == text }
+        _search.value = Loadable.Loading
+        _searchQuery.value = text
         searchJob = viewModelScope.launch {
-            _search.value = Loadable.Loading
-            val result = preview?.let { Loadable.Ready(it) } ?: load { searchMusic(text) }
+            val result = load { searchMusic(text) }
             ensureActive()
             _search.value = result
         }
     }
 
     fun clearSearch() {
+        suggest("")
         searchJob?.cancel()
         _searchQuery.value = ""
         _search.value = Loadable.Idle
@@ -417,37 +414,46 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             if (queries.isEmpty()) remove("recent") else putString("recent", Json.encodeToString(queries))
         }
         _recentSearches.value = queries
-        updateSearchSuggestions()
-    }
-
-    private fun updateSearchSuggestions() {
-        _searchSuggestions.value = mergeSearchSuggestions(suggestionQuery, _recentSearches.value, remoteSuggestions)
     }
 
     fun suggest(query: String) {
         val text = query.recentSearchText()
+        if (_searchPreview.value.query == text) return
         suggestJob?.cancel()
-        suggestionQuery = query.trim()
-        remoteSuggestions = emptyList()
-        if (typedResultsQuery != text || text.isEmpty()) _typedResults.value = null
-        updateSearchSuggestions()
         if (text.isEmpty()) {
-            _typedMatches.value = emptyList()
+            _searchPreview.value = SearchPreviewState()
             return
         }
+        val complete = (_search.value as? Loadable.Ready)?.value?.takeIf { _searchQuery.value == text }
+        _searchPreview.value = SearchPreviewState(
+            query = text,
+            library = Loadable.Loading,
+            songs = complete?.let { Loadable.Ready(it.songs) } ?: Loadable.Loading,
+            albums = complete?.let { Loadable.Ready(it.albums) } ?: Loadable.Loading,
+            terms = Loadable.Loading,
+        )
         suggestJob = viewModelScope.launch {
-            _typedMatches.value = (load { dao.searchLibrary(text) } as? Loadable.Ready)?.value.orEmpty().take(3)
-            delay(250)
             launch {
-                val results = (load { searchMusic(text) } as? Loadable.Ready)?.value
+                val library = load { dao.searchLibrary(text).take(3) }
                 ensureActive()
-                typedResultsQuery = text
-                _typedResults.value = results
+                _searchPreview.update { it.copy(library = library) }
             }
-            val result = load { suggestSearch(text) } as? Loadable.Ready
+            delay(250)
+            if (complete == null) {
+                launch {
+                    val songs = load { searchSongs(text) }
+                    ensureActive()
+                    _searchPreview.update { it.copy(songs = songs) }
+                }
+                launch {
+                    val albums = load { searchAlbums(text) }
+                    ensureActive()
+                    _searchPreview.update { it.copy(albums = albums) }
+                }
+            }
+            val terms = load { suggestSearch(text) }
             ensureActive()
-            remoteSuggestions = result?.value.orEmpty()
-            updateSearchSuggestions()
+            _searchPreview.update { it.copy(terms = terms) }
         }
     }
 

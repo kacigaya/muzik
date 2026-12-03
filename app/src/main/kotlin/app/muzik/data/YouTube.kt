@@ -55,12 +55,12 @@ object YouTube {
 
     suspend fun search(query: String): SearchResults = coroutineScope {
         val songs = async { searchSongs(query) }
-        val albums = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS) }
+        val albums = async { searchAlbums(query) }
         val playlists = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS) }
         val artists = async { searchArtists(query) }
         SearchResults(
             songs.await(),
-            albums.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.ALBUM) },
+            albums.await(),
             playlists.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.PLAYLIST) },
             artists.await(),
         )
@@ -102,6 +102,10 @@ object YouTube {
     internal suspend fun searchSongs(query: String): List<Track> =
         searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS).filterIsInstance<StreamInfoItem>()
             .mapNotNull { it.toTrack(null) }.also(::rememberCovers)
+
+    internal suspend fun searchAlbums(query: String): List<MusicCollection> =
+        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).filterIsInstance<PlaylistInfoItem>()
+            .mapNotNull { it.toCollection(CollectionKind.ALBUM) }
 
     internal suspend fun searchArtists(query: String): List<Artist> =
         searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS).filterIsInstance<ChannelInfoItem>()
