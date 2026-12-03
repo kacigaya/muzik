@@ -1,5 +1,10 @@
 package app.muzik.ui
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -308,11 +313,13 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     pick: Pick? = null,
     mix: Track? = null,
+    number: Int? = null,
+    showArtist: Boolean = true,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     val reason = pick?.reason(mix)
     val details = if (pick != null) track.artist else buildList {
-        add(track.artist)
+        if (showArtist) add(track.artist)
         if (track.durationSeconds > 0) add(formatTime(track.durationSeconds * 1000))
         when (download) {
             DownloadState.DONE -> add("Downloaded")
@@ -329,37 +336,70 @@ fun TrackRow(
     val supporting by animateColorAsState(if (playing) scheme.onSecondaryContainer else scheme.onSurfaceVariant, motion.defaultEffectsSpec(), label = "supporting color")
     val inset by animateDpAsState(if (playing && shape == null) 8.dp else 0.dp, motion.defaultSpatialSpec(), label = "row inset")
     val corner by animateDpAsState(if (playing && shape == null) 20.dp else 0.dp, motion.defaultSpatialSpec(), label = "row corner")
-    ListItem(
-        headlineContent = {
-            Text(
-                track.title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium,
-            )
-        },
-        supportingContent = {
-            Column {
-                Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (pick != null && reason != null) ReasonChip(pick, reason, playing, newArtist = mix == null && pick.newArtist)
+    val haptics = LocalHapticFeedback.current
+    val swipe = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    SwipeToDismissBox(
+        swipe,
+        backgroundContent = {
+            if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                Row(
+                    Modifier.fillMaxSize().background(scheme.primary).padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_add_to_queue), null, tint = scheme.onPrimary)
+                    Text("Add to queue", style = MaterialTheme.typography.labelLarge, color = scheme.onPrimary)
+                }
             }
         },
-        leadingContent = {
-            Box {
-                Artwork(track.thumbnail, 56.dp)
-                PlayingBars(playing, paused, Modifier.matchParentSize().clip(artworkShape(56.dp)))
-            }
-        },
-        trailingContent = {
-            IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
-        },
-        colors = ListItemDefaults.colors(containerColor = container, headlineColor = headline, supportingColor = supporting, trailingIconColor = supporting),
         modifier = modifier
             .padding(horizontal = if (shape != null) 16.dp else 0.dp)
-            .clip(shape ?: InsetRowShape(inset.coerceAtLeast(0.dp), corner.coerceAtLeast(0.dp)))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (playing) stateDescription = if (paused) "Paused" else "Playing" },
-    )
+            .clip(shape ?: InsetRowShape(inset.coerceAtLeast(0.dp), corner.coerceAtLeast(0.dp))),
+        enableDismissFromEndToStart = false,
+        onDismiss = {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            actions.onEnqueue(track)
+            scope.launch { swipe.reset() }
+        },
+    ) {
+        ListItem(
+            headlineContent = {
+                Text(
+                    track.title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium,
+                )
+            },
+            supportingContent = {
+                Column {
+                    Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (pick != null && reason != null) ReasonChip(pick, reason, playing, newArtist = mix == null && pick.newArtist)
+                }
+            },
+            leadingContent = {
+                if (number != null) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        if (!playing) Text("$number", style = MaterialTheme.typography.titleMedium, color = supporting)
+                        PlayingBars(playing, paused, Modifier.matchParentSize().clip(CircleShape))
+                    }
+                } else {
+                    Box {
+                        Artwork(track.thumbnail, 56.dp)
+                        PlayingBars(playing, paused, Modifier.matchParentSize().clip(artworkShape(56.dp)))
+                    }
+                }
+            },
+            trailingContent = {
+                IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
+            },
+            colors = ListItemDefaults.colors(containerColor = container, headlineColor = headline, supportingColor = supporting, trailingIconColor = supporting),
+            modifier = Modifier
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { if (playing) stateDescription = if (paused) "Paused" else "Playing" },
+        )
+    }
     if (menu) {
         ActionSheet(
             onDismiss = { menu = false },

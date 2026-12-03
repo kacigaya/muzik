@@ -1,5 +1,12 @@
 package app.muzik.ui
 
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import android.content.SharedPreferences
+import app.muzik.download.forgetFollowStatus
+import app.muzik.download.followStatus
+import app.muzik.download.FollowStatus
+import app.muzik.download.FOLLOW_STATUS
 import android.app.Application
 import android.content.Context
 import android.content.ComponentName
@@ -119,6 +126,7 @@ data class PlayerState(
     val error: String? = null,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val hasNext: Boolean = false,
+    val shuffled: Boolean = false,
 ) {
     val current: Track? get() = queue.getOrNull(index)
 }
@@ -155,10 +163,21 @@ fun nextRepeatMode(mode: Int): Int = when (mode) {
     else -> Player.REPEAT_MODE_OFF
 }
 
+fun restoreOrder(current: List<String>, original: List<String>): List<Int> {
+    val rank = original.withIndex().groupBy({ it.value }, { it.index })
+    val used = mutableMapOf<String, Int>()
+    val keys = current.mapIndexed { index, id ->
+        val seen = used.merge(id, 1, Int::plus)!! - 1
+        rank[id]?.getOrNull(seen) ?: (original.size + index)
+    }
+    return current.indices.sortedBy { keys[it] }
+}
+
 class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as MuzikApp
     private val dao = app.dao
     private var controller: MediaController? = null
+    private var unshuffled: List<String>? = null
 
     private val _player = MutableStateFlow(PlayerState())
     val player: StateFlow<PlayerState> = _player.asStateFlow()
@@ -232,6 +251,14 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val likes = dao.likes().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val likedIds = dao.likedIds().map { it.toSet() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     val playlists = dao.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val followPreferences = app.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE)
+    val followStatuses: StateFlow<Map<String, FollowStatus>> = callbackFlow {
+        val read = { trySend(followStatus(followPreferences.all, System.currentTimeMillis())) }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> read() }
+        read()
+        followPreferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { followPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val downloads = dao.downloads().map { rows -> rows.associate { it.trackId to it.state } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap<String, DownloadState>())
     val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -344,6 +371,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             error = player.playerError?.let(::playbackMessage),
             repeatMode = player.repeatMode,
             hasNext = player.hasNextMediaItem(),
+            shuffled = unshuffled != null,
         )
     }
 
@@ -602,6 +630,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     fun play(tracks: List<Track>, index: Int = 0) {
         val player = controller ?: return
         if (tracks.isEmpty()) return
+        unshuffled = null
         player.setMediaItems(tracks.map { it.toMediaItem() }, index.coerceIn(tracks.indices), 0)
         player.prepare()
         player.play()
@@ -644,7 +673,18 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cycleRepeat() = controller?.run { repeatMode = nextRepeatMode(repeatMode) }
-    fun clearQueue() = controller?.run { stop(); clearMediaItems() }
+    fun clearUpNext() = controller?.run { if (currentMediaItemIndex + 1 < mediaItemCount) removeMediaItems(currentMediaItemIndex + 1, mediaItemCount) }
+
+    fun toggleShuffle() {
+        val player = controller ?: return
+        val start = player.currentMediaItemIndex + 1
+        val upNext = (start until player.mediaItemCount).map { player.getMediaItemAt(it) }
+        val original = unshuffled
+        unshuffled = if (original == null) upNext.map { it.mediaId } else null
+        val order = if (original == null) upNext.shuffled() else restoreOrder(upNext.map { it.mediaId }, original).map { upNext[it] }
+        if (upNext.size > 1) player.replaceMediaItems(start, player.mediaItemCount, order)
+        sync()
+    }
 
     fun toggleLike(track: Track) = viewModelScope.launch {
         if (track.id in likedIds.value) dao.unlike(track.id) else dao.like(track)
@@ -655,10 +695,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         if (tracks.isNotEmpty()) dao.addToPlaylist(id, tracks)
     }
 
-    fun renamePlaylist(id: Long, name: String) = viewModelScope.launch { dao.renamePlaylist(id, name.trim().take(100)) }
     fun deletePlaylist(id: Long) = viewModelScope.launch { dao.deletePlaylist(id) }
     fun addToPlaylist(id: Long, tracks: List<Track>) = viewModelScope.launch { dao.addToPlaylist(id, tracks) }
     fun removeFromPlaylist(id: Long, track: Track) = viewModelScope.launch { dao.removeFromPlaylist(id, track.id) }
+    fun savePlaylist(id: Long, name: String, tracks: List<Track>) = viewModelScope.launch {
+        if (name.isNotBlank()) dao.savePlaylist(id, name.trim().take(100), tracks.map { it.id })
+    }
 
     private val _playlistImport = MutableStateFlow<Loadable<ImportReview>>(Loadable.Idle)
     internal val playlistImport = _playlistImport.asStateFlow()
@@ -734,6 +776,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun download(tracks: List<Track>) = viewModelScope.launch { app.queueDownloads(tracks) }
     fun removeDownload(track: Track) = viewModelScope.launch { app.removeDownload(track.id) }
+    fun removeDownloads(tracks: List<Track>) = viewModelScope.launch { tracks.forEach { app.removeDownload(it.id) } }
+    suspend fun downloadBytes(tracks: List<Track>): Long = withContext(Dispatchers.IO) { tracks.sumOf { app.downloadFile(it.id).length() } }
 
     private val _exportStatus = MutableStateFlow<Loadable<String>>(Loadable.Idle)
     internal val exportStatus = _exportStatus.asStateFlow()
@@ -842,6 +886,11 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleFollow(collection: MusicCollection) = viewModelScope.launch {
-        if (follows.value.any { it.id == collection.id }) dao.unfollow(collection.id) else app.follow(collection)
+        if (follows.value.any { it.id == collection.id }) {
+            dao.unfollow(collection.id)
+            forgetFollowStatus(app, collection.id)
+        } else {
+            app.follow(collection)
+        }
     }
 }

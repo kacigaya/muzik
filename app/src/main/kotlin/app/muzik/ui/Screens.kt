@@ -2,6 +2,22 @@
 
 package app.muzik.ui
 
+import androidx.compose.material3.LoadingIndicator
+import app.muzik.download.FollowStatus
+import android.text.format.DateUtils
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.runtime.produceState
+import android.text.format.Formatter
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -19,7 +35,6 @@ import app.muzik.data.recentSearchText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
@@ -276,7 +291,10 @@ fun MuzikRoot(model: MuzikViewModel) {
     val actions = remember(model) {
         TrackActions(
             onPlayNext = model::playNext,
-            onEnqueue = { model.enqueue(listOf(it)) },
+            onEnqueue = { track ->
+                model.enqueue(listOf(track))
+                scope.launch { snackbar.showSnackbar("Added ${track.title} to the queue") }
+            },
             onLike = { model.toggleLike(it) },
             onAddToPlaylist = { addToPlaylist = listOf(it) },
             onDownload = { model.download(listOf(it)) },
@@ -420,7 +438,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                             }
                             entry<DownloadsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                                 val downloaded by model.downloadedTracks.collectAsState()
-                                TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.")
+                                TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.", downloads = true)
                             }
                             entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                                 CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
@@ -572,15 +590,51 @@ private fun LazyGridScope.tracks(
     onRemove: ((Track) -> Unit)? = null,
     removeLabel: String = "Remove",
     limit: Int = tracks.size,
+    grouped: Boolean = false,
+    numbered: Boolean = false,
+    owner: String? = null,
 ) {
-    itemsIndexed(tracks.take(limit), key = { index, track -> "$keyPrefix-$index-${track.id}" }) { index, track ->
+    val shown = tracks.take(limit)
+    itemsIndexed(shown, key = { index, track -> "$keyPrefix-$index-${track.id}" }) { index, track ->
         TrackRow(
             track, track.id in liked, downloads[track.id], track.id == currentId, actions,
             onClick = { model.play(tracks, index) },
             paused = paused,
             onRemove = onRemove?.let { { it(track) } },
             removeLabel = removeLabel,
+            shape = if (grouped) segmentShape(index, shown.size) else null,
+            modifier = if (grouped) Modifier.padding(bottom = 2.dp) else Modifier,
+            number = if (numbered) index + 1 else null,
+            showArtist = !numbered || track.artist != owner,
         )
+    }
+}
+
+private val MusicCollection.owner get() = subtitle.substringBefore(" · ")
+
+@Composable
+private fun PageHeader(title: String, subtitle: String, cover: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        cover()
+        Text(
+            title,
+            style = MaterialTheme.typography.displaySmallEmphasized,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+        )
+        if (subtitle.isNotEmpty()) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 
@@ -1151,10 +1205,10 @@ private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onShuffle: (() 
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column(
-            Modifier.clickable(role = Role.Button, onClickLabel = if (song) "Play" else "Open", onClick = onClick).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.clickable(role = Role.Button, onClickLabel = if (song) "Play" else "Open", onClick = onClick)
+                .padding(top = 20.dp, bottom = if (onPlay != null && onShuffle != null) 4.dp else 20.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Artwork(thumbnail, 96.dp, shape = if (top is TopResult.ArtistResult) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(20.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Top result · ${kind.orEmpty()}", style = MaterialTheme.typography.labelLarge)
@@ -1162,24 +1216,7 @@ private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onShuffle: (() 
                     if (!subtitle.isNullOrEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (onPlay != null && onShuffle != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onPlay, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Icon(painterResource(R.drawable.ic_play_arrow), null)
-                        Text("Play", Modifier.padding(start = ButtonDefaults.IconSpacing))
-                    }
-                    OutlinedButton(
-                        onShuffle,
-                        shapes = ButtonDefaults.shapes(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_shuffle), null)
-                        Text("Shuffle", Modifier.padding(start = ButtonDefaults.IconSpacing))
-                    }
-                }
-            }
+            if (onPlay != null && onShuffle != null) PlayButtons(onPlay, onShuffle)
         }
     }
 }
@@ -1552,22 +1589,8 @@ private fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions, 
                 mix == null -> full("loading") { TrackSkeleton(5) }
                 else -> {
                     full("actions") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Button({ model.play(tracks) }, modifier = Modifier.height(56.dp), enabled = tracks.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
-                                Icon(painterResource(R.drawable.ic_play_arrow), null)
-                                Text("Play", Modifier.padding(start = 8.dp))
-                            }
-                            FilledTonalButton({ model.play(tracks.shuffled()) }, modifier = Modifier.height(56.dp), enabled = tracks.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
-                                Icon(painterResource(R.drawable.ic_shuffle), null)
-                                Text("Shuffle", Modifier.padding(start = 8.dp))
-                            }
-                            FilledTonalIconButton({ onSave(tracks) }, Modifier.size(56.dp), enabled = tracks.isNotEmpty()) {
-                                Icon(painterResource(R.drawable.ic_playlist_add), "Save as playlist")
-                            }
+                        PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
+                            PlayExtra(R.drawable.ic_playlist_add, "Save as playlist", enabled = tracks.isNotEmpty()) { onSave(tracks) }
                         }
                     }
                     sectionTitle("Up next in this mix")
@@ -1707,7 +1730,7 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                     val page = current.value
                     if (page.songs.isEmpty() && page.albums.isEmpty()) full("empty") { Message("No songs or albums found for this artist.") }
                     if (page.songs.isNotEmpty()) {
-                        full("actions") { ArtistButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
+                        full("actions") { PlayButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
                         searchSection("Top songs", !allSongs && page.songs.size > TOP_SONGS) { allSongs = true }
                         full("songs") {
                             SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, if (allSongs) page.songs.size else TOP_SONGS)
@@ -1772,31 +1795,8 @@ private fun ArtistHero(artist: Artist) {
     }
 }
 
-@Composable
-private fun ArtistButtons(onPlay: () -> Unit, onShuffle: () -> Unit, loading: Boolean = false) {
-    val height = ButtonDefaults.MediumContainerHeight
-    val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
-    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    val face = Modifier.drawWithContent {
-        if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth().width(IntrinsicSize.Max).then(if (loading) Modifier.skeleton() else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
-            Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-            Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
-        }
-        FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
-            Icon(painterResource(R.drawable.ic_shuffle), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-            Text("Shuffle", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
-        }
-    }
-}
-
 private fun LazyGridScope.artistSkeleton() {
-    full("actions-loading") { ArtistButtons({}, {}, loading = true) }
+    full("actions-loading") { PlayButtons({}, {}, loading = true) }
     searchSection("Top songs", more = false) {}
     full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
     searchSection("Albums", more = false) {}
@@ -1811,6 +1811,7 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
     val downloaded by model.downloadedTracks.collectAsState()
     val playlists by model.playlists.collectAsState()
     val follows by model.follows.collectAsState()
+    val statuses by model.followStatuses.collectAsState()
     var creating by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     Screen("Library", null, large = true, actions = {
@@ -1858,7 +1859,13 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
                 ListItem(
                     onClick = { open(CollectionKey(collection)) },
                     leadingContent = { Artwork(collection.thumbnail, 56.dp) },
-                    supportingContent = { Text(collection.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        Column {
+                            val kind = if (collection.kind == CollectionKind.ALBUM) "Album" else "Playlist"
+                            Text(listOf(kind, collection.owner).filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            FollowStatusLine(statuses[collection.id] ?: FollowStatus())
+                        }
+                    },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 ) { Text(collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) }
             }
@@ -1876,6 +1883,33 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
                 SheetAction("Suggestions", R.drawable.ic_queue_music) { open(SuggestionsKey) },
                 SheetAction("Backup and restore", R.drawable.ic_upload, onClick = onBackup),
             ),
+        )
+    }
+}
+
+@Composable
+private fun FollowStatusLine(status: FollowStatus) {
+    val scheme = MaterialTheme.colorScheme
+    val now = System.currentTimeMillis()
+    val checked = if (now - status.checkedAt < 60_000) "checked just now" else "checked ${DateUtils.getRelativeTimeSpanString(status.checkedAt, now, DateUtils.MINUTE_IN_MILLIS)}"
+    val fresh = !status.checking && status.checkedAt > 0 && status.added > 0
+    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        when {
+            status.checking -> LoadingIndicator(Modifier.size(16.dp))
+            fresh -> Box(Modifier.size(8.dp).background(scheme.primary, CircleShape))
+            status.checkedAt > 0 -> Icon(painterResource(R.drawable.ic_download_done), null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
+        }
+        Text(
+            when {
+                status.checking -> "Checking for new songs"
+                fresh -> "${if (status.added == 1) "1 new song" else "${status.added} new songs"} · $checked"
+                status.checkedAt > 0 -> "Up to date · $checked"
+                else -> "Not checked yet"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (fresh) scheme.primary else scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1918,36 +1952,139 @@ private fun LibraryCard(
     }
 }
 
-private fun count(size: Int, noun: String) = if (size == 1) "1 $noun" else "$size ${noun}s"
+internal fun count(size: Int, noun: String) = if (size == 1) "1 $noun" else "$size ${noun}s"
+
+private enum class SongSort(val label: String) { Added("Recently added"), Title("Title"), Artist("Artist") }
+
+private fun List<Track>.sortedBy(sort: SongSort): List<Track> = when (sort) {
+    SongSort.Added -> this
+    SongSort.Title -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+    SongSort.Artist -> sortedWith(compareBy<Track, String>(String.CASE_INSENSITIVE_ORDER) { it.artist }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+}
 
 @Composable
-private fun TrackListScreen(model: MuzikViewModel, title: String, tracks: List<Track>, actions: TrackActions, onBack: (() -> Unit)?, empty: String) {
+private fun TrackListScreen(
+    model: MuzikViewModel,
+    title: String,
+    tracks: List<Track>,
+    actions: TrackActions,
+    onBack: (() -> Unit)?,
+    empty: String,
+    downloads: Boolean = false,
+) {
     val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
+    val states by model.downloads.collectAsState()
     val player by model.player.collectAsState()
-    Screen(title, onBack) { modifier ->
+    var sort by rememberSaveable { mutableStateOf(SongSort.Added) }
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    val sorted = remember(tracks, sort) { tracks.sortedBy(sort) }
+    val context = LocalContext.current
+    val bytes by produceState(0L, tracks, downloads) { value = if (downloads) model.downloadBytes(tracks) else 0L }
+    val scheme = MaterialTheme.colorScheme
+    Screen("", onBack) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
-            if (tracks.isEmpty()) full("empty") { Message(empty) } else {
-                full("actions") { PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }) }
-                tracks(model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "list")
+            full("header") {
+                val size = if (bytes > 0) "${Formatter.formatShortFileSize(context, bytes)} on this phone" else null
+                PageHeader(title, listOfNotNull(count(tracks.size, "song"), if (downloads) size else lengthLabel(tracks)).joinToString(" · ")) {
+                    val (shape, icon, colors) = if (downloads) {
+                        Triple(MaterialShapes.Cookie4Sided, R.drawable.ic_download_done, scheme.secondaryContainer to scheme.onSecondaryContainer)
+                    } else {
+                        Triple(MaterialShapes.Sunny, R.drawable.ic_favorite, scheme.tertiaryContainer to scheme.onTertiaryContainer)
+                    }
+                    Box(Modifier.size(160.dp).background(colors.first, shape.toShape()), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(icon), null, Modifier.size(64.dp), tint = colors.second)
+                    }
+                }
             }
+            if (tracks.isEmpty()) full("empty") { Message(empty) } else {
+                full("actions") {
+                    PlayButtons(onPlay = { model.play(sorted) }, onShuffle = { model.play(sorted.shuffled()) }) {
+                        if (downloads) PlayExtra(R.drawable.ic_more_vert, "More for downloads") { menu = true }
+                    }
+                }
+                full("sort") { SortButtons(sort) { sort = it } }
+                tracks(model, sorted, liked, states, player.current?.id, !player.playing, actions, "list", grouped = true)
+            }
+        }
+    }
+    if (menu) {
+        ActionSheet(
+            onDismiss = { menu = false },
+            header = { SheetTitle(title) },
+            actions = listOf(SheetAction("Remove all downloads", R.drawable.ic_delete, destructive = true) { removing = true }),
+        )
+    }
+    if (removing) {
+        AlertDialog(
+            onDismissRequest = { removing = false },
+            title = { Text("Remove all downloads?") },
+            text = { Text("This deletes ${count(tracks.size, "song")} from this phone. They stay in your liked songs and playlists.") },
+            confirmButton = { TextButton({ removing = false; model.removeDownloads(tracks) }) { Text("Remove") } },
+            dismissButton = { TextButton({ removing = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SortButtons(sort: SongSort, onSort: (SongSort) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        SongSort.entries.forEachIndexed { index, option ->
+            ToggleButton(
+                checked = option == sort,
+                onCheckedChange = { onSort(option) },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    SongSort.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                contentPadding = ButtonDefaults.SmallContentPadding,
+                modifier = Modifier.heightIn(min = 40.dp),
+            ) { Text(option.label, maxLines = 1) }
         }
     }
 }
 
 @Composable
-private fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, extra: @Composable () -> Unit = {}) {
+private fun PlayButtons(
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    extra: (@Composable () -> Unit)? = null,
+) {
+    val height = ButtonDefaults.MediumContainerHeight
+    val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
+    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
+    val face = Modifier.drawWithContent {
+        if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
+    }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth().then(if (loading) Modifier.skeleton() else Modifier),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Button(onPlay) {
-            Icon(painterResource(R.drawable.ic_play_arrow), null)
-            Text("Play", Modifier.padding(start = 8.dp))
+        Row(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
+                Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+            }
+            FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
+                Icon(painterResource(R.drawable.ic_shuffle), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                Text("Shuffle", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+            }
         }
-        FilledTonalButton(onShuffle) { Text("Shuffle") }
-        extra()
+        extra?.invoke()
+    }
+}
+
+@Composable
+private fun PlayExtra(icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    FilledTonalIconButton(onClick, modifier = Modifier.size(ButtonDefaults.MediumContainerHeight), enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+        Icon(painterResource(icon), label)
     }
 }
 
@@ -1969,7 +2106,7 @@ private fun CollectionScreen(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val tracks = (state as? Loadable.Ready)?.value.orEmpty()
     val followCorner by animateDpAsState(if (following) 12.dp else 20.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "follow shape")
-    Screen(collection.title, onBack, actions = {
+    Screen("", onBack, actions = {
         IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
         FilledIconButton(
             {
@@ -1990,51 +2127,143 @@ private fun CollectionScreen(
     }) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             full("header") {
-                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val songs = if (state is Loadable.Ready) listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)) else emptyList()
+                PageHeader(collection.title, (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · ")) {
                     Artwork(collection.thumbnail, 240.dp)
-                    Text(
-                        if (collection.kind == CollectionKind.ALBUM) "Album" else "Playlist",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 20.dp),
-                    )
-                    Text(collection.title, style = MaterialTheme.typography.headlineLargeEmphasized, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Text(collection.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             when (val current = state) {
-                Loadable.Idle, Loadable.Loading -> full("loading") { TrackSkeleton(5) }
+                Loadable.Idle, Loadable.Loading -> {
+                    full("actions-loading") { PlayButtons({}, {}, loading = true) { Spacer(Modifier.size(ButtonDefaults.MediumContainerHeight)) } }
+                    full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
+                }
                 is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openCollection(collection) } }
                 is Loadable.Ready -> {
                     full("actions") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FilledTonalIconButton({ model.play(tracks.shuffled()) }, Modifier.size(56.dp), enabled = tracks.isNotEmpty()) {
-                                Icon(painterResource(R.drawable.ic_shuffle), "Shuffle")
-                            }
-                            Button(
-                                onClick = { model.play(tracks) },
-                                shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
-                                modifier = Modifier.heightIn(ButtonDefaults.MediumContainerHeight).width(168.dp),
-                                enabled = tracks.isNotEmpty(),
-                                contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight, hasStartIcon = true),
-                            ) {
-                                Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)))
-                                Text("Play", Modifier.padding(start = 8.dp), style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight))
-                            }
-                            FilledTonalIconButton({ model.download(tracks) }, Modifier.size(56.dp), enabled = tracks.isNotEmpty()) {
-                                Icon(painterResource(R.drawable.ic_download), "Download all")
-                            }
+                        PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
+                            PlayExtra(R.drawable.ic_download, "Download all", enabled = tracks.isNotEmpty()) { model.download(tracks) }
                         }
                     }
                     if (tracks.isEmpty()) full("empty") { Message("This collection has no playable tracks.") }
-                    tracks(model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "collection")
+                    tracks(
+                        model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "collection",
+                        grouped = true, numbered = collection.kind == CollectionKind.ALBUM, owner = collection.owner,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Unit, onSave: (String, List<Track>) -> Unit) {
+    var draftName by rememberSaveable { mutableStateOf(name) }
+    val draft = rememberSaveable(
+        saver = listSaver(save = { list -> list.map { it.id } }, restore = { ids -> ids.mapNotNull { id -> tracks.find { it.id == id } }.toMutableStateList() }),
+    ) { tracks.toMutableStateList() }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var dragged by remember { mutableStateOf<Int?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val back = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(back, isBackEnabled = true, onBackCompleted = onCancel)
+    Screen(
+        "Edit playlist",
+        null,
+        leading = { IconButton(onCancel) { Icon(painterResource(R.drawable.ic_close), "Cancel") } },
+        actions = {
+            Button({ onSave(draftName, draft.toList()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(end = 8.dp)) { Text("Done") }
+        },
+    ) { modifier ->
+        LazyColumn(modifier, contentPadding = listPadding()) {
+            item(key = "name") {
+                Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        draftName,
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                    )
+                    IconButton({ renaming = true }) {
+                        Icon(painterResource(R.drawable.ic_edit), "Rename playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            item(key = "count") {
+                Text(
+                    count(draft.size, "song"),
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+                )
+            }
+            itemsIndexed(draft, key = { _, track -> track.id }) { index, track ->
+                val moving = dragged == index
+                ListItem(
+                    headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
+                    supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton({ draft.removeAt(index) }) {
+                                Icon(painterResource(R.drawable.ic_remove), "Remove ${track.title}", tint = MaterialTheme.colorScheme.error)
+                            }
+                            Artwork(track.thumbnail, 48.dp)
+                        }
+                    },
+                    trailingContent = { Icon(painterResource(R.drawable.ic_drag_handle), null) },
+                    colors = ListItemDefaults.colors(
+                        containerColor = if (moving) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, bottom = 2.dp)
+                        .pointerInput(index, draft.size) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    dragged = index
+                                    offset = 0f
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    offset += amount.y
+                                },
+                                onDragEnd = {
+                                    draft.add(queueTarget(index, offset, size.height, draft.size), draft.removeAt(index))
+                                    dragged = null
+                                    offset = 0f
+                                },
+                                onDragCancel = {
+                                    dragged = null
+                                    offset = 0f
+                                },
+                            )
+                        }
+                        .zIndex(if (moving) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (moving) offset else 0f
+                            shadowElevation = if (moving) 8.dp.toPx() else 0f
+                            shape = if (moving) RoundedCornerShape(24.dp) else segmentShape(index, draft.size)
+                            clip = true
+                        }
+                        .semantics {
+                            customActions = listOfNotNull(
+                                if (index > 0) CustomAccessibilityAction("Move up") { draft.add(index - 1, draft.removeAt(index)); true } else null,
+                                if (index < draft.lastIndex) CustomAccessibilityAction("Move down") { draft.add(index + 1, draft.removeAt(index)); true } else null,
+                            )
+                        },
+                )
+            }
+            item(key = "hint") {
+                Text(
+                    if (draft.isEmpty()) "This playlist will have no songs." else "Hold a song and drag it to a new place.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
+            }
+        }
+    }
+    if (renaming) NameDialog("Playlist name", draftName, "Save", { renaming = false }) {
+        draftName = it.trim().take(100)
+        renaming = false
     }
 }
 
@@ -2047,54 +2276,42 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
     val player by model.player.collectAsState()
     val name = playlists.find { it.id == id }?.name ?: "Playlist"
     var menu by rememberSaveable { mutableStateOf(false) }
-    var renaming by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    Screen(name, onBack, actions = {
-        IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for $name") }
-    }) { modifier ->
+    if (editing) {
+        PlaylistEditor(name, tracks, onCancel = { editing = false }) { newName, newTracks ->
+            model.savePlaylist(id, newName, newTracks)
+            editing = false
+        }
+        return
+    }
+    Screen("", onBack) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             full("header") {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    PlaylistCover(tracks, 136.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text("Playlist", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        Text(name, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)).joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
+                PageHeader(name, listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)).joinToString(" · ")) { PlaylistCover(tracks, 240.dp) }
+            }
+            full("actions") {
+                PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
+                    PlayExtra(R.drawable.ic_more_vert, "More for $name") { menu = true }
                 }
             }
-            if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") } else {
-                full("actions") {
-                    PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }) {
-                        IconButton({ model.download(tracks) }) { Icon(painterResource(R.drawable.ic_download), "Download all") }
-                    }
-                }
-                tracks(model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "playlist", onRemove = { model.removeFromPlaylist(id, it) }, removeLabel = "Remove from playlist")
-            }
+            if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") }
+            tracks(
+                model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "playlist",
+                onRemove = { model.removeFromPlaylist(id, it) }, removeLabel = "Remove from playlist", grouped = true,
+            )
         }
     }
     if (menu) {
         ActionSheet(
             onDismiss = { menu = false },
             header = { SheetTitle(name) },
-            actions = listOf(
-                SheetAction("Rename", R.drawable.ic_edit) { renaming = true },
+            actions = listOfNotNull(
+                SheetAction("Edit playlist", R.drawable.ic_edit) { editing = true },
+                if (tracks.isNotEmpty()) SheetAction("Download all", R.drawable.ic_download) { model.download(tracks) } else null,
                 SheetAction("Delete playlist", R.drawable.ic_delete, destructive = true) { deleting = true },
             ),
         )
-    }
-    if (renaming) NameDialog("Rename playlist", name, "Rename", { renaming = false }) {
-        model.renamePlaylist(id, it)
-        renaming = false
     }
     if (deleting) {
         AlertDialog(

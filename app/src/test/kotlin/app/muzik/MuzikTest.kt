@@ -24,11 +24,14 @@ import app.muzik.data.bestAudio
 import app.muzik.data.channelId
 import app.muzik.data.currentLine
 import app.muzik.data.parseLrc
+import app.muzik.download.FollowStatus
 import app.muzik.download.contentRangeTotal
+import app.muzik.download.followStatus
 import app.muzik.download.fetchInChunks
 import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
 import app.muzik.ui.queueTarget
+import app.muzik.ui.restoreOrder
 import app.muzik.ui.offsetLabel
 import app.muzik.ui.sheetTarget
 import app.muzik.ui.sleepLabel
@@ -145,6 +148,29 @@ class MuzikTest {
         assertEquals(1, queueTarget(1, 20f, 64, 5))
         assertEquals(0, queueTarget(2, -500f, 64, 5))
         assertEquals(4, queueTarget(2, 900f, 64, 5))
+    }
+
+    @Test
+    fun readsFollowStatusAndIgnoresAStaleCheck() {
+        val now = 100_000_000L
+        val status = followStatus(
+            mapOf(
+                "checked-OLAK5uy_a" to now - 7_200_000, "added-OLAK5uy_a" to 2,
+                "checking-PLb" to now - 60_000,
+                "checking-PLc" to now - 3_600_000, "checked-PLc" to now - 1,
+            ),
+            now,
+        )
+        assertEquals(FollowStatus(checkedAt = now - 7_200_000, added = 2), status["OLAK5uy_a"])
+        assertEquals(FollowStatus(checking = true), status["PLb"])
+        assertEquals(FollowStatus(checkedAt = now - 1), status["PLc"])
+    }
+
+    @Test
+    fun restoresTheOrderBeforeShuffle() {
+        assertEquals(listOf(1, 2, 0), restoreOrder(listOf("c", "a", "b"), listOf("a", "b", "c")))
+        assertEquals(listOf(1, 0, 2), restoreOrder(listOf("b", "a", "new"), listOf("a", "b")))
+        assertEquals(listOf(1, 2, 0), restoreOrder(listOf("b", "a", "a"), listOf("a", "a", "b")))
     }
 
     @Test

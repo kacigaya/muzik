@@ -274,7 +274,7 @@ private fun PlaylistInfoItem.toCollection(kind: CollectionKind): MusicCollection
     val id = queryParam(url, "list") ?: return null
     if (!LIST_ID.matches(id)) return null
     val owner = uploaderName.orEmpty()
-    val subtitle = if (streamCount > 0) "$owner · $streamCount tracks" else owner
+    val subtitle = if (streamCount > 0) "$owner · $streamCount ${if (streamCount == 1L) "song" else "songs"}" else owner
     return MusicCollection(id, kind, name, subtitle.trim(' ', '·'), bestImage(thumbnails))
 }
 
