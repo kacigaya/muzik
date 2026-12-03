@@ -98,7 +98,8 @@ class NowPlayingMockups : MockupCase() {
                 y += image.height + gap
             }
         }
-        File("build/outputs/$folder/now_playing.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val file = File("build/outputs/$folder/now_playing.png").apply { parentFile.mkdirs() }
+        file.outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun nowPlaying() = film()
