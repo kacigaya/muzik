@@ -970,7 +970,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
     val current = state.index
     val upNext = state.queue.drop(current + 1)
     val first = current + 1
-    LazyColumn(Modifier.fadeEdges(), contentPadding = PaddingValues(vertical = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize().fadeEdges(), contentPadding = PaddingValues(vertical = 16.dp)) {
         if (current > 0) {
             item(key = "label-played") { QueueLabel("Played") }
             itemsIndexed(state.queue.take(current), key = { index, track -> "$index-${track.id}" }) { index, track ->

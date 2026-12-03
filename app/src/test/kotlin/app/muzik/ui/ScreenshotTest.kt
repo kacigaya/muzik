@@ -54,6 +54,7 @@ import app.muzik.data.MusicCollection
 import app.muzik.data.Playlist
 import app.muzik.data.SearchResults
 import app.muzik.data.SongQuery
+import app.muzik.data.Like
 import app.muzik.data.Track
 import app.muzik.playback.Sleep
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -548,7 +549,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun likedSongs() {
         val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
-        runBlocking { tracks.take(3).forEach { dao.like(it) } }
+        runBlocking { dao.upsertTracks(tracks.take(3)); tracks.take(3).forEachIndexed { index, track -> dao.insertLike(Like(track.id, index.toLong())) } }
         show()
         openTab("Library")
         compose.waitUntil(5_000) { model.likes.value.size == 3 }
