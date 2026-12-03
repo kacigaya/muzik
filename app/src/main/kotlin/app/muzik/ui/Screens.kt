@@ -1231,11 +1231,18 @@ private fun HomeScreen(
                         }
                     }
                     full("title-Suggested for you") {
-                        SuggestedTitle {
+                        SuggestedTitle { compact ->
                             if (picks.isNotEmpty()) {
-                                Button({ model.play(picks.map { it.track }) }, shapes = ButtonDefaults.shapes()) {
-                                    Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.IconSize))
-                                    Text("Play all", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                                val playAll = { model.play(picks.map { it.track }) }
+                                if (compact) {
+                                    FilledIconButton(playAll, shapes = IconButtonDefaults.shapes()) {
+                                        Icon(painterResource(R.drawable.ic_play_arrow), "Play all suggestions")
+                                    }
+                                } else {
+                                    Button(playAll, shapes = ButtonDefaults.shapes()) {
+                                        Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.IconSize))
+                                        Text("Play all", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                                    }
                                 }
                             }
                         }
@@ -1322,13 +1329,16 @@ private fun MixProgress(ready: Int) {
 private fun Mix.title() = "${seed.track.title} mix"
 
 @Composable
-private fun SuggestedTitle(action: @Composable () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Suggested for you", style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
-        action()
+private fun SuggestedTitle(action: @Composable (compact: Boolean) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 400.dp
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = if (compact) 8.dp else 16.dp, top = 24.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Suggested for you", style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
+            action(compact)
+        }
     }
 }
 
@@ -1336,9 +1346,10 @@ private fun LazyGridScope.homeSkeleton() {
     sectionTitle("Your mixes", "title-mixes-loading")
     full("mixes-loading") { MixSkeleton() }
     full("title-suggestions-loading") {
-        SuggestedTitle {
-            Box(Modifier.size(width = 112.dp, height = 48.dp).skeleton(), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(width = 112.dp, height = 40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
+        SuggestedTitle { compact ->
+            val width = if (compact) 40.dp else 112.dp
+            Box(Modifier.size(width = width + if (compact) 8.dp else 0.dp, height = 48.dp).skeleton(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = width, height = 40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
             }
         }
     }
