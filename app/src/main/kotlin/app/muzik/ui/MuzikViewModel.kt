@@ -119,6 +119,7 @@ data class PlayerState(
     val error: String? = null,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val hasNext: Boolean = false,
+    val shuffled: Boolean = false,
 ) {
     val current: Track? get() = queue.getOrNull(index)
 }
@@ -155,10 +156,21 @@ fun nextRepeatMode(mode: Int): Int = when (mode) {
     else -> Player.REPEAT_MODE_OFF
 }
 
+fun restoreOrder(current: List<String>, original: List<String>): List<Int> {
+    val rank = original.withIndex().groupBy({ it.value }, { it.index })
+    val used = mutableMapOf<String, Int>()
+    val keys = current.mapIndexed { index, id ->
+        val seen = used.merge(id, 1, Int::plus)!! - 1
+        rank[id]?.getOrNull(seen) ?: (original.size + index)
+    }
+    return current.indices.sortedBy { keys[it] }
+}
+
 class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as MuzikApp
     private val dao = app.dao
     private var controller: MediaController? = null
+    private var unshuffled: List<String>? = null
 
     private val _player = MutableStateFlow(PlayerState())
     val player: StateFlow<PlayerState> = _player.asStateFlow()
@@ -350,6 +362,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             error = player.playerError?.let(::playbackMessage),
             repeatMode = player.repeatMode,
             hasNext = player.hasNextMediaItem(),
+            shuffled = unshuffled != null,
         )
     }
 
@@ -596,6 +609,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     fun play(tracks: List<Track>, index: Int = 0) {
         val player = controller ?: return
         if (tracks.isEmpty()) return
+        unshuffled = null
         player.setMediaItems(tracks.map { it.toMediaItem() }, index.coerceIn(tracks.indices), 0)
         player.prepare()
         player.play()
@@ -638,7 +652,18 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cycleRepeat() = controller?.run { repeatMode = nextRepeatMode(repeatMode) }
-    fun clearQueue() = controller?.run { stop(); clearMediaItems() }
+    fun clearQueue() = controller?.run { unshuffled = null; stop(); clearMediaItems() }
+
+    fun toggleShuffle() {
+        val player = controller ?: return
+        val start = player.currentMediaItemIndex + 1
+        val upNext = (start until player.mediaItemCount).map { player.getMediaItemAt(it) }
+        val original = unshuffled
+        unshuffled = if (original == null) upNext.map { it.mediaId } else null
+        val order = if (original == null) upNext.shuffled() else restoreOrder(upNext.map { it.mediaId }, original).map { upNext[it] }
+        if (upNext.size > 1) player.replaceMediaItems(start, player.mediaItemCount, order)
+        sync()
+    }
 
     fun toggleLike(track: Track) = viewModelScope.launch {
         if (track.id in likedIds.value) dao.unlike(track.id) else dao.like(track)

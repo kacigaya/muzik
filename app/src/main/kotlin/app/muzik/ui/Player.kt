@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.animation.AnimatedVisibility
+import app.muzik.data.DownloadState
 import app.muzik.data.Track
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.StrokeCap
@@ -500,12 +501,12 @@ private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: Play
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RepeatButton(state.repeatMode, model::cycleRepeat)
+                    ShuffleButton(state.shuffled, model::toggleShuffle)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         PlayerTab("Lyrics", R.drawable.ic_lyrics, tab == 1) { tab = if (tab == 1) 0 else 1 }
                         PlayerTab("Queue", R.drawable.ic_queue_music, tab == 2) { tab = if (tab == 2) 0 else 2 }
                     }
-                    SleepButton(model)
+                    RepeatButton(state.repeatMode, model::cycleRepeat)
                 }
             }
         }
@@ -605,6 +606,9 @@ private fun WavySeekTrack(fraction: () -> Float, playing: Boolean, color: Color,
 private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackActions, artworkModifier: Modifier, play: Modifier, openArtist: (Track) -> Unit) {
     val track = state.current ?: return
     val liked by model.likedIds.collectAsState()
+    val downloads by model.downloads.collectAsState()
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var sleeping by rememberSaveable { mutableStateOf(false) }
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     val accent = MaterialTheme.colorScheme.primary
     val tint = accent.copy(alpha = 0.16f)
@@ -616,7 +620,7 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
         BoxWithConstraints(Modifier.weight(1f, fill = false)) {
             Artwork(track.thumbnail, minOf(480.dp, maxWidth, maxHeight), artworkModifier, shape = PlayerArtworkShape)
         }
-        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 MarqueeText(track.title, MaterialTheme.typography.headlineMediumEmphasized)
                 Box(
@@ -646,6 +650,13 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
                         Modifier.graphicsLayer { scaleX = pop; scaleY = pop },
                     )
                 }
+            }
+            FilledIconButton(
+                { menu = true },
+                Modifier.size(48.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = accent),
+            ) {
+                Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}")
             }
         }
         val duration = state.durationMs.coerceAtLeast(1)
@@ -691,6 +702,24 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
             TextButton(model::retry) { Text("Retry") }
         }
     }
+    if (menu) {
+        val download = downloads[track.id]
+        ActionSheet(
+            onDismiss = { menu = false },
+            header = { TrackSheetHeader(track) },
+            actions = buildList {
+                add(SheetAction("Go to artist", R.drawable.ic_music_note) { openArtist(track) })
+                add(SheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
+                if (download == null || download == DownloadState.FAILED) add(SheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
+                if (download == DownloadState.DONE) add(SheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
+                add(SheetAction("Sleep timer", R.drawable.ic_bedtime) { sleeping = true })
+                if (download == DownloadState.DONE || download == DownloadState.QUEUED) {
+                    add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) { actions.onRemoveDownload(track) })
+                }
+            },
+        )
+    }
+    if (sleeping) SleepSheet(model) { sleeping = false }
 }
 
 @Composable
@@ -733,32 +762,29 @@ fun sleepLabel(sleep: Sleep, nowMs: Long): String? = when (sleep) {
 }
 
 @Composable
-private fun SleepButton(model: MuzikViewModel) {
+private fun ShuffleButton(on: Boolean, onClick: () -> Unit) {
+    val pop by popScale(on)
+    ToggleIcon(on, onClick, Modifier.semantics { stateDescription = if (on) "On" else "Off" }) {
+        Icon(painterResource(R.drawable.ic_shuffle), "Shuffle", Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
+    }
+}
+
+@Composable
+private fun SleepSheet(model: MuzikViewModel, onDismiss: () -> Unit) {
     val sleep by model.sleep.collectAsState()
-    var open by remember { mutableStateOf(false) }
-    Box {
-        val on = sleep != Sleep.Off
-        val tilt by animateFloatAsState(if (on) -24f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "moon tilt")
-        val pop by popScale(on)
-        ToggleIcon(on, { open = true }, Modifier.semantics { stateDescription = if (on) "On" else "Off" }) {
-            Icon(painterResource(R.drawable.ic_bedtime), "Sleep timer", Modifier.graphicsLayer { rotationZ = tilt; scaleX = pop; scaleY = pop })
-        }
-    }
-    if (open) {
-        ActionSheet(
-            onDismiss = { open = false },
-            header = { SheetTitle("Sleep timer") },
-            actions = buildList {
-                for (minutes in SLEEP_MINUTES) {
-                    add(SheetAction(if (minutes == 60) "1 hour" else "$minutes minutes", R.drawable.ic_timer) {
-                        model.setSleep(Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L))
-                    })
-                }
-                add(SheetAction("End of song", R.drawable.ic_music_note) { model.setSleep(Sleep.EndOfTrack) })
-                if (sleep != Sleep.Off) add(SheetAction("Turn off timer", R.drawable.ic_close) { model.setSleep(Sleep.Off) })
-            },
-        )
-    }
+    ActionSheet(
+        onDismiss = onDismiss,
+        header = { SheetTitle("Sleep timer") },
+        actions = buildList {
+            for (minutes in SLEEP_MINUTES) {
+                add(SheetAction(if (minutes == 60) "1 hour" else "$minutes minutes", R.drawable.ic_timer) {
+                    model.setSleep(Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L))
+                })
+            }
+            add(SheetAction("End of song", R.drawable.ic_music_note) { model.setSleep(Sleep.EndOfTrack) })
+            if (sleep != Sleep.Off) add(SheetAction("Turn off timer", R.drawable.ic_close) { model.setSleep(Sleep.Off) })
+        },
+    )
 }
 
 @Composable

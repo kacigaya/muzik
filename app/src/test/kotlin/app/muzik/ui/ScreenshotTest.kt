@@ -648,7 +648,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun nowPlaying() {
         ApplicationProvider.getApplicationContext<MuzikApp>().sleep.value = Sleep.EndOfTrack
-        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true, shuffled = true))
         show()
         compose.onNodeWithText("Morning Light").performClick()
         capture("now_playing", wholeScreen = true)
@@ -659,7 +659,10 @@ class ScreenshotTest : ScreenshotCase() {
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
         show()
         compose.onNodeWithText("Morning Light").performClick()
-        compose.onNodeWithContentDescription("Sleep timer").performClick()
+        compose.onNodeWithContentDescription("More for Morning Light").performClick()
+        capture("player_menu", wholeScreen = true)
+        compose.onNodeWithText("Sleep timer").performClick()
+        compose.waitForIdle()
         capture("sleep_menu", wholeScreen = true)
     }
 

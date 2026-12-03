@@ -29,6 +29,7 @@ import app.muzik.download.fetchInChunks
 import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
 import app.muzik.ui.queueTarget
+import app.muzik.ui.restoreOrder
 import app.muzik.ui.offsetLabel
 import app.muzik.ui.sheetTarget
 import app.muzik.ui.sleepLabel
@@ -145,6 +146,13 @@ class MuzikTest {
         assertEquals(1, queueTarget(1, 20f, 64, 5))
         assertEquals(0, queueTarget(2, -500f, 64, 5))
         assertEquals(4, queueTarget(2, 900f, 64, 5))
+    }
+
+    @Test
+    fun restoresTheOrderBeforeShuffle() {
+        assertEquals(listOf(1, 2, 0), restoreOrder(listOf("c", "a", "b"), listOf("a", "b", "c")))
+        assertEquals(listOf(1, 0, 2), restoreOrder(listOf("b", "a", "new"), listOf("a", "b")))
+        assertEquals(listOf(1, 2, 0), restoreOrder(listOf("b", "a", "a"), listOf("a", "a", "b")))
     }
 
     @Test
