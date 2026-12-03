@@ -183,6 +183,17 @@ interface MusicDao {
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun removeFromPlaylist(playlistId: Long, trackId: String)
 
+    @Query("DELETE FROM playlist_tracks WHERE playlistId = :id")
+    suspend fun clearPlaylist(id: Long)
+
+    @Transaction
+    suspend fun savePlaylist(id: Long, name: String, trackIds: List<String>) {
+        require(name.isNotBlank() && trackIds.all { VIDEO_ID.matches(it) })
+        renamePlaylist(id, name)
+        clearPlaylist(id)
+        insertPlaylistTracks(trackIds.distinct().mapIndexed { position, trackId -> PlaylistTrack(id, trackId, position) })
+    }
+
     @Query("SELECT * FROM downloads")
     fun downloads(): Flow<List<Download>>
 

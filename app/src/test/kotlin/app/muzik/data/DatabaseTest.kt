@@ -178,6 +178,19 @@ class DatabaseTest {
     }
 
     @Test
+    fun savesAnEditedPlaylistInOneStep() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        val id = dao.createPlaylist(Playlist(name = "Road trip"))
+        dao.addToPlaylist(id, listOf(a, b, c))
+        dao.savePlaylist(id, "Night drive", listOf(c.id, a.id))
+        assertEquals(listOf(c, a), dao.playlistTracks(id).first())
+        assertEquals("Night drive", dao.playlists().first().single().name)
+        assertEquals(b, dao.track(b.id))
+        db.close()
+    }
+
+    @Test
     fun savesTheQueueInOrderWithRepeats() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
         val dao = db.music()

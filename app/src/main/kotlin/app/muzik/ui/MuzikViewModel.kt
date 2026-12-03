@@ -674,10 +674,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         if (tracks.isNotEmpty()) dao.addToPlaylist(id, tracks)
     }
 
-    fun renamePlaylist(id: Long, name: String) = viewModelScope.launch { dao.renamePlaylist(id, name.trim().take(100)) }
     fun deletePlaylist(id: Long) = viewModelScope.launch { dao.deletePlaylist(id) }
     fun addToPlaylist(id: Long, tracks: List<Track>) = viewModelScope.launch { dao.addToPlaylist(id, tracks) }
     fun removeFromPlaylist(id: Long, track: Track) = viewModelScope.launch { dao.removeFromPlaylist(id, track.id) }
+    fun savePlaylist(id: Long, name: String, tracks: List<Track>) = viewModelScope.launch {
+        if (name.isNotBlank()) dao.savePlaylist(id, name.trim().take(100), tracks.map { it.id })
+    }
 
     private val _playlistImport = MutableStateFlow<Loadable<ImportReview>>(Loadable.Idle)
     internal val playlistImport = _playlistImport.asStateFlow()

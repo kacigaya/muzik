@@ -60,6 +60,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import app.muzik.data.HiddenKind
@@ -74,6 +75,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+private fun hasCustomAction(label: String) = SemanticsMatcher("has the $label action") { node ->
+    node.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == label } == true
+}
 
 private val tracks = listOf(
     Track("aaaaaaaaaa1", "Morning Light", "The Harbor Lights", "Harbor Nights", coverUrl("dawn"), 215),
@@ -567,6 +572,27 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun editsAPlaylist() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        val id = runBlocking { dao.createPlaylist(Playlist(name = "Road trip")).also { dao.addToPlaylist(it, tracks) } }
+        show()
+        openTab("Library")
+        compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
+        compose.onNodeWithText("Road trip").performClick()
+        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("More for Road trip").performClick()
+        compose.onNodeWithText("Edit playlist").performClick()
+        compose.waitForIdle()
+        capture("playlist_edit")
+        compose.onNodeWithContentDescription("Rename playlist").assertExists()
+        compose.onNodeWithContentDescription("Remove Slow Tide").performClick()
+        val first = compose.onAllNodes(hasCustomAction("Move down"))[0].fetchSemanticsNode()
+        compose.runOnUiThread { first.config[SemanticsActions.CustomActions].first { it.label == "Move down" }.action() }
+        compose.onNodeWithText("Done").performClick()
+        awaitRoom { runBlocking { dao.playlistTracks(id).first() }.map { it.title } == listOf("Paper Boats", "Morning Light", "Lanterns") }
+    }
+
+    @Test
     fun librarySettings() {
         show()
         openTab("Library")
@@ -652,7 +678,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Remove").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Remove all downloads?").assertDoesNotExist()
-        compose.waitUntil(5_000) { model.downloadedTracks.value.isEmpty() }
+        awaitRoom { model.downloadedTracks.value.isEmpty() }
     }
 
     @Test
