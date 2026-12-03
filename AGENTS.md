@@ -42,6 +42,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 - Run `./gradlew :app:testDebugUnitTest --tests 'app.muzik.ui.*SearchMockups'`. Each PNG file in `app/build/outputs/search-mockups/` shows light and dark side by side.
 - Copies for review are in `docs/mockups/search/`. The tests do not compare against them.
 - `HomeMockups.kt` draws the Home loading skeletons next to the loaded page. Run `./gradlew :app:testDebugUnitTest --tests 'app.muzik.ui.HomeMockups'`. The PNG files go to `app/build/outputs/home-mockups/`, and copies for review are in `docs/mockups/home/`.
+- `ArtistMockups.kt` draws the proposed Artist page: loaded, scrolled, loading, no photo, and the large-screen detail pane. Run `./gradlew :app:testDebugUnitTest --tests 'app.muzik.ui.*ArtistMockups'`. The PNG files go to `app/build/outputs/artist-mockups/`, and copies for review are in `docs/mockups/artist/`.
 
 ## Icons
 

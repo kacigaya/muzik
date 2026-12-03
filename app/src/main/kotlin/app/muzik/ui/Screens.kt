@@ -2,6 +2,14 @@
 
 package app.muzik.ui
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.Spacer
 import app.muzik.data.SearchResults
 import androidx.compose.foundation.BorderStroke
@@ -1332,7 +1340,7 @@ private fun LazyGridScope.homeSkeleton() {
             }
         }
     }
-    full("suggestions-loading") { PickSkeleton() }
+    full("suggestions-loading") { SongSkeleton(PICK_BONES, reason = true) }
     sectionTitle("Recently played", "title-recent-loading")
     full("recent-loading") { RecentSkeleton() }
 }
@@ -1371,23 +1379,23 @@ private fun MixSkeleton() {
 private val PICK_BONES = listOf(0.72f, 0.56f, 0.64f)
 
 @Composable
-private fun PickSkeleton() {
+private fun SongSkeleton(widths: List<Float>, reason: Boolean) {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    val reason = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+    val accent = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
     Column(Modifier.skeleton()) {
-        PICK_BONES.forEachIndexed { index, width ->
+        widths.forEachIndexed { index, width ->
             ListItem(
                 headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(width, 16.dp, bone) } },
                 supportingContent = {
                     Column {
                         BoneLine(LocalTextStyle.current) { Bone(0.5f, 12.dp, bone) }
-                        BoneLine(MaterialTheme.typography.bodySmall) { Bone(0.4f, 10.dp, reason) }
+                        if (reason) BoneLine(MaterialTheme.typography.bodySmall) { Bone(0.4f, 10.dp, accent) }
                     }
                 },
                 leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
                 trailingContent = { Box(Modifier.size(48.dp)) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                modifier = Modifier.padding(bottom = 2.dp).padding(horizontal = 16.dp).clip(segmentShape(index, PICK_BONES.size)),
+                modifier = Modifier.padding(bottom = 2.dp).padding(horizontal = 16.dp).clip(segmentShape(index, widths.size)),
             )
         }
     }
@@ -1626,6 +1634,8 @@ private fun ArtistCard(artist: Artist, onClick: () -> Unit) {
     }
 }
 
+private const val TOP_SONGS = 5
+
 @Composable
 private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackActions, onBack: (() -> Unit)?, open: (MusicCollection) -> Unit) {
     LaunchedEffect(artist.id) { model.openArtist(artist) }
@@ -1633,41 +1643,121 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
     val player by model.player.collectAsState()
-    Screen(artist.name, onBack) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
-            full("header") {
-                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Artwork(artist.thumbnail, 200.dp, shape = MaterialShapes.Cookie12Sided.toShape())
-                    Text("Artist", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp))
-                    Text(artist.name, style = MaterialTheme.typography.displaySmallEmphasized, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-            }
+    var allSongs by rememberSaveable(artist.id) { mutableStateOf(false) }
+    val grid = rememberLazyGridState()
+    val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 } }
+    val bar by animateColorAsState(
+        if (scrolled) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "artist bar",
+    )
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        LazyVerticalGrid(GRID, Modifier.fillMaxSize(), grid, contentPadding = listPadding()) {
+            full("header") { ArtistHero(artist) }
             when (val current = state) {
-                Loadable.Idle, Loadable.Loading -> full("loading") { TrackSkeleton(5) }
+                Loadable.Idle, Loadable.Loading -> artistSkeleton()
                 is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openArtist(artist) } }
                 is Loadable.Ready -> {
                     val page = current.value
                     if (page.songs.isEmpty() && page.albums.isEmpty()) full("empty") { Message("No songs or albums found for this artist.") }
                     if (page.songs.isNotEmpty()) {
-                        full("actions") { PlayButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
+                        full("actions") { ArtistButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
+                        searchSection("Top songs", !allSongs && page.songs.size > TOP_SONGS) { allSongs = true }
+                        full("songs") {
+                            SongGroup(model, page.songs, liked, downloads, player.current?.id, actions, if (allSongs) page.songs.size else TOP_SONGS)
+                        }
                     }
                     if (page.albums.isNotEmpty()) {
-                        sectionTitle("Albums")
+                        searchSection("Albums", more = false) {}
                         full("row-albums") {
                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 items(page.albums, key = { it.id }) { album -> CollectionCard(album) { open(album) } }
                             }
                         }
                     }
-                    if (page.songs.isNotEmpty()) {
-                        sectionTitle("Songs")
-                        tracks(model, page.songs, liked, downloads, player.current?.id, actions, "artist")
-                    }
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().background(bar).windowInsetsPadding(WindowInsets.statusBars).height(64.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                val container by animateColorAsState(
+                    if (scrolled) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer,
+                    MaterialTheme.motionScheme.fastEffectsSpec(),
+                    label = "artist back",
+                )
+                FilledTonalIconButton(onBack, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = container)) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), "Back")
                 }
             }
         }
     }
 }
+
+@Composable
+private fun ArtistHero(artist: Artist) {
+    val surface = MaterialTheme.colorScheme.surface
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val height = (if (artist.thumbnail == null) 320.dp else 400.dp).coerceAtMost(window * 0.6f)
+    Box(Modifier.fillMaxWidth().height(height)) {
+        if (artist.thumbnail != null) {
+            Artwork(artist.thumbnail, 400.dp, Modifier.fillMaxSize(), shape = RectangleShape)
+        } else {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer).windowInsetsPadding(WindowInsets.statusBars).padding(top = 32.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(Modifier.size(120.dp).background(MaterialTheme.colorScheme.primary, MaterialShapes.Cookie12Sided.toShape()), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_music_note), null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to surface.copy(alpha = 0f), 0.75f to surface.copy(alpha = 0.6f), 1f to surface)))
+        Text(
+            artist.name,
+            style = MaterialTheme.typography.displayMediumEmphasized,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp).semantics { heading() },
+        )
+    }
+}
+
+@Composable
+private fun ArtistButtons(onPlay: () -> Unit, onShuffle: () -> Unit, loading: Boolean = false) {
+    val height = ButtonDefaults.MediumContainerHeight
+    val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
+    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
+    val face = Modifier.drawWithContent {
+        if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth().width(IntrinsicSize.Max).then(if (loading) Modifier.skeleton() else Modifier),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
+            Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+            Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+        }
+        FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
+            Icon(painterResource(R.drawable.ic_shuffle), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+            Text("Shuffle", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+        }
+    }
+}
+
+private fun LazyGridScope.artistSkeleton() {
+    full("actions-loading") { ArtistButtons({}, {}, loading = true) }
+    searchSection("Top songs", more = false) {}
+    full("songs-loading") { SongSkeleton(TOP_SONG_BONES, reason = false) }
+    searchSection("Albums", more = false) {}
+    full("albums-loading") { RecentSkeleton() }
+}
+
+private val TOP_SONG_BONES = listOf(0.62f, 0.48f, 0.7f, 0.54f, 0.66f)
 
 @Composable
 private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBackup: () -> Unit) {

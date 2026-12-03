@@ -390,6 +390,18 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun artistLoading() {
+        model.artistPage = { awaitCancellation() }
+        show()
+        search()
+        compose.onNode(chip("Artists")).performClick()
+        compose.onNode(hasText("The Harbor Lights") and hasText("Artist")).performClick()
+        compose.waitUntil(5_000) { model.artist.value == Loadable.Loading }
+        assertTrue(compose.onAllNodesWithContentDescription("Loading").fetchSemanticsNodes().isNotEmpty())
+        capture("artist_loading")
+    }
+
+    @Test
     fun home() {
         val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking {
