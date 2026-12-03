@@ -308,11 +308,13 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     pick: Pick? = null,
     mix: Track? = null,
+    number: Int? = null,
+    showArtist: Boolean = true,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     val reason = pick?.reason(mix)
     val details = if (pick != null) track.artist else buildList {
-        add(track.artist)
+        if (showArtist) add(track.artist)
         if (track.durationSeconds > 0) add(formatTime(track.durationSeconds * 1000))
         when (download) {
             DownloadState.DONE -> add("Downloaded")
@@ -345,9 +347,16 @@ fun TrackRow(
             }
         },
         leadingContent = {
-            Box {
-                Artwork(track.thumbnail, 56.dp)
-                PlayingBars(playing, paused, Modifier.matchParentSize().clip(artworkShape(56.dp)))
+            if (number != null) {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    if (!playing) Text("$number", style = MaterialTheme.typography.titleMedium, color = supporting)
+                    PlayingBars(playing, paused, Modifier.matchParentSize().clip(CircleShape))
+                }
+            } else {
+                Box {
+                    Artwork(track.thumbnail, 56.dp)
+                    PlayingBars(playing, paused, Modifier.matchParentSize().clip(artworkShape(56.dp)))
+                }
             }
         },
         trailingContent = {

@@ -557,15 +557,51 @@ private fun LazyGridScope.tracks(
     onRemove: ((Track) -> Unit)? = null,
     removeLabel: String = "Remove",
     limit: Int = tracks.size,
+    grouped: Boolean = false,
+    numbered: Boolean = false,
+    owner: String? = null,
 ) {
-    itemsIndexed(tracks.take(limit), key = { index, track -> "$keyPrefix-$index-${track.id}" }) { index, track ->
+    val shown = tracks.take(limit)
+    itemsIndexed(shown, key = { index, track -> "$keyPrefix-$index-${track.id}" }) { index, track ->
         TrackRow(
             track, track.id in liked, downloads[track.id], track.id == currentId, actions,
             onClick = { model.play(tracks, index) },
             paused = paused,
             onRemove = onRemove?.let { { it(track) } },
             removeLabel = removeLabel,
+            shape = if (grouped) segmentShape(index, shown.size) else null,
+            modifier = if (grouped) Modifier.padding(bottom = 2.dp) else Modifier,
+            number = if (numbered) index + 1 else null,
+            showArtist = !numbered || track.artist != owner,
         )
+    }
+}
+
+private val MusicCollection.owner get() = subtitle.substringBefore(" · ")
+
+@Composable
+private fun PageHeader(title: String, subtitle: String, cover: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        cover()
+        Text(
+            title,
+            style = MaterialTheme.typography.displaySmallEmphasized,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+        )
+        if (subtitle.isNotEmpty()) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 
@@ -1935,7 +1971,7 @@ private fun CollectionScreen(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val tracks = (state as? Loadable.Ready)?.value.orEmpty()
     val followCorner by animateDpAsState(if (following) 12.dp else 20.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "follow shape")
-    Screen(collection.title, onBack, actions = {
+    Screen("", onBack, actions = {
         IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
         FilledIconButton(
             {
@@ -1956,20 +1992,16 @@ private fun CollectionScreen(
     }) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             full("header") {
-                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val songs = if (state is Loadable.Ready) listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)) else emptyList()
+                PageHeader(collection.title, (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · ")) {
                     Artwork(collection.thumbnail, 240.dp)
-                    Text(
-                        if (collection.kind == CollectionKind.ALBUM) "Album" else "Playlist",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 20.dp),
-                    )
-                    Text(collection.title, style = MaterialTheme.typography.headlineLargeEmphasized, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Text(collection.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             when (val current = state) {
-                Loadable.Idle, Loadable.Loading -> full("loading") { TrackSkeleton(5) }
+                Loadable.Idle, Loadable.Loading -> {
+                    full("actions-loading") { PlayButtons({}, {}, loading = true) { Spacer(Modifier.size(ButtonDefaults.MediumContainerHeight)) } }
+                    full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
+                }
                 is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openCollection(collection) } }
                 is Loadable.Ready -> {
                     full("actions") {
@@ -1978,7 +2010,10 @@ private fun CollectionScreen(
                         }
                     }
                     if (tracks.isEmpty()) full("empty") { Message("This collection has no playable tracks.") }
-                    tracks(model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "collection")
+                    tracks(
+                        model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "collection",
+                        grouped = true, numbered = collection.kind == CollectionKind.ALBUM, owner = collection.owner,
+                    )
                 }
             }
         }
@@ -1996,45 +2031,30 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
     var menu by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    Screen(name, onBack, actions = {
-        IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for $name") }
-    }) { modifier ->
+    Screen("", onBack) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
             full("header") {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    PlaylistCover(tracks, 136.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text("Playlist", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        Text(name, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)).joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
+                PageHeader(name, listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)).joinToString(" · ")) { PlaylistCover(tracks, 240.dp) }
+            }
+            full("actions") {
+                PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
+                    PlayExtra(R.drawable.ic_more_vert, "More for $name") { menu = true }
                 }
             }
-            if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") } else {
-                full("actions") {
-                    PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }) {
-                        PlayExtra(R.drawable.ic_download, "Download all") { model.download(tracks) }
-                    }
-                }
-                tracks(model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "playlist", onRemove = { model.removeFromPlaylist(id, it) }, removeLabel = "Remove from playlist")
-            }
+            if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") }
+            tracks(
+                model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "playlist",
+                onRemove = { model.removeFromPlaylist(id, it) }, removeLabel = "Remove from playlist", grouped = true,
+            )
         }
     }
     if (menu) {
         ActionSheet(
             onDismiss = { menu = false },
             header = { SheetTitle(name) },
-            actions = listOf(
+            actions = listOfNotNull(
                 SheetAction("Rename", R.drawable.ic_edit) { renaming = true },
+                if (tracks.isNotEmpty()) SheetAction("Download all", R.drawable.ic_download) { model.download(tracks) } else null,
                 SheetAction("Delete playlist", R.drawable.ic_delete, destructive = true) { deleting = true },
             ),
         )

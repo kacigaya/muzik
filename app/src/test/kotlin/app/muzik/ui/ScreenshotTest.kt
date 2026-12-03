@@ -86,7 +86,7 @@ private val mixSongs = listOf(
     Track("bbbbbbbbbb3", "Glasshouse", "Juniper Row", null, coverUrl("paper"), 189),
     Track("bbbbbbbbbb4", "Undertow", "The Harbor Lights", null, coverUrl("tide"), 247),
 )
-private val album = MusicCollection("OLAK5uy_album0001", CollectionKind.ALBUM, "Harbor Nights", "The Harbor Lights · 2 tracks", coverUrl("dawn"))
+private val album = MusicCollection("OLAK5uy_album0001", CollectionKind.ALBUM, "Harbor Nights", "The Harbor Lights · 2 songs", coverUrl("dawn"))
 private val playlist = MusicCollection("PLplaylist000001", CollectionKind.PLAYLIST, "Quiet Evenings", "Muzik · 4 tracks", coverUrl("lantern"))
 private val artist = Artist("UCharborlights00000000ab", "The Harbor Lights", coverUrl("portrait"))
 private val results = SearchResults(tracks, listOf(album), listOf(playlist), listOf(artist))
@@ -297,14 +297,14 @@ class ScreenshotTest : ScreenshotCase() {
         capture("mini_player")
         compose.onNode(openPlayer).performClick()
         compose.onNodeWithContentDescription("Close player").assertExists()
-        compose.onNodeWithText("Album").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Download all").assertDoesNotExist()
         Espresso.pressBack()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Close player").assertDoesNotExist()
-        compose.onNodeWithText("Album").assertExists()
+        compose.onNodeWithContentDescription("Download all").assertExists()
         Espresso.pressBack()
         compose.waitForIdle()
-        compose.onNodeWithText("Album").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Download all").assertDoesNotExist()
     }
 
     @Test
