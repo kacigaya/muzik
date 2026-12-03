@@ -88,6 +88,21 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size as GeometrySize
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.sin
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -286,6 +301,7 @@ fun TrackRow(
     playing: Boolean,
     actions: TrackActions,
     onClick: () -> Unit,
+    paused: Boolean = false,
     onRemove: (() -> Unit)? = null,
     removeLabel: String = "Remove",
     shape: Shape? = null,
@@ -305,6 +321,14 @@ fun TrackRow(
             null -> Unit
         }
     }.joinToString(" · ")
+    val motion = MaterialTheme.motionScheme
+    val scheme = MaterialTheme.colorScheme
+    val idle = if (shape != null) scheme.surfaceContainer else scheme.surface
+    val container by animateColorAsState(if (playing) scheme.secondaryContainer else idle, motion.defaultEffectsSpec(), label = "row color")
+    val headline by animateColorAsState(if (playing) scheme.onSecondaryContainer else scheme.onSurface, motion.defaultEffectsSpec(), label = "headline color")
+    val supporting by animateColorAsState(if (playing) scheme.onSecondaryContainer else scheme.onSurfaceVariant, motion.defaultEffectsSpec(), label = "supporting color")
+    val inset by animateDpAsState(if (playing && shape == null) 8.dp else 0.dp, motion.defaultSpatialSpec(), label = "row inset")
+    val corner by animateDpAsState(if (playing && shape == null) 20.dp else 0.dp, motion.defaultSpatialSpec(), label = "row corner")
     ListItem(
         headlineContent = {
             Text(
@@ -320,25 +344,21 @@ fun TrackRow(
                 if (pick != null && reason != null) ReasonChip(pick, reason, playing, newArtist = mix == null && pick.newArtist)
             }
         },
-        leadingContent = { Artwork(track.thumbnail, 56.dp) },
+        leadingContent = {
+            Box {
+                Artwork(track.thumbnail, 56.dp)
+                PlayingBars(playing, paused, Modifier.matchParentSize().clip(artworkShape(56.dp)))
+            }
+        },
         trailingContent = {
             IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
         },
-        colors = if (playing) {
-            ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                headlineColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                supportingColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                trailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-        } else {
-            ListItemDefaults.colors(containerColor = if (shape != null) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface)
-        },
+        colors = ListItemDefaults.colors(containerColor = container, headlineColor = headline, supportingColor = supporting, trailingIconColor = supporting),
         modifier = modifier
-            .padding(horizontal = if (shape != null) 16.dp else if (playing) 8.dp else 0.dp)
-            .clip(shape ?: RoundedCornerShape(if (playing) 20.dp else 0.dp))
+            .padding(horizontal = if (shape != null) 16.dp else 0.dp)
+            .clip(shape ?: InsetRowShape(inset.coerceAtLeast(0.dp), corner.coerceAtLeast(0.dp)))
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (playing) stateDescription = "Playing" },
+            .semantics { if (playing) stateDescription = if (paused) "Paused" else "Playing" },
     )
     if (menu) {
         ActionSheet(
@@ -369,6 +389,43 @@ fun TrackRow(
         )
     }
 }
+
+private data class InsetRowShape(val inset: Dp, val corner: Dp) : Shape {
+    override fun createOutline(size: GeometrySize, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
+        val x = inset.toPx()
+        Outline.Rounded(RoundRect(x, 0f, size.width - x, size.height, CornerRadius(corner.toPx())))
+    }
+}
+
+@Composable
+private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier) {
+    val motion = MaterialTheme.motionScheme
+    val shown by animateFloatAsState(if (playing) 1f else 0f, motion.defaultEffectsSpec(), label = "bars fade")
+    val level by animateFloatAsState(if (playing && !paused) 1f else 0f, motion.defaultSpatialSpec(), label = "bars level")
+    val time = remember { mutableLongStateOf(0L) }
+    val moving = playing && !paused
+    LaunchedEffect(moving) {
+        if (!moving) return@LaunchedEffect
+        val start = withInfiniteAnimationFrameMillis { it } - time.longValue
+        while (true) withInfiniteAnimationFrameMillis { time.longValue = it - start }
+    }
+    if (shown <= 0f) return
+    val scrim = MaterialTheme.colorScheme.scrim
+    Canvas(modifier) {
+        drawRect(scrim.copy(alpha = 0.45f * shown))
+        val bar = 4.dp.toPx()
+        val gap = 3.dp.toPx()
+        val max = 20.dp.toPx()
+        BARS.forEachIndexed { index, (speed, phase) ->
+            val wave = (sin(time.longValue * speed + phase) + 1f) / 2f
+            val height = (bar + (max - bar) * wave * level).coerceAtLeast(bar)
+            val x = center.x + (index - 1) * (bar + gap) - bar / 2
+            drawRoundRect(Color.White.copy(alpha = shown), Offset(x, center.y - height / 2), GeometrySize(bar, height), CornerRadius(bar / 2))
+        }
+    }
+}
+
+private val BARS = listOf(0.011f to 0f, 0.017f to 1.3f, 0.013f to 2.4f)
 
 class SheetAction(val label: String, val icon: Int, val destructive: Boolean = false, val onClick: () -> Unit)
 
