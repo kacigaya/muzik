@@ -1233,14 +1233,15 @@ private fun HomeScreen(
                     full("title-Suggested for you") {
                         SuggestedTitle {
                             if (picks.isNotEmpty()) {
-                                FilledIconButton({ model.play(picks.map { it.track }) }, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(painterResource(R.drawable.ic_play_arrow), "Play all suggestions")
+                                Button({ model.play(picks.map { it.track }) }, shapes = ButtonDefaults.shapes()) {
+                                    Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.IconSize))
+                                    Text("Play all", Modifier.padding(start = ButtonDefaults.IconSpacing))
                                 }
                             }
                         }
                     }
                     if (picks.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
-                    else picks(model, picks, null, liked, downloads, player.current?.id, actions, "suggested")
+                    else picks(model, picks, null, liked, downloads, player.current?.id, actions, "suggested", grouped = false)
                 }
             }
             sectionTitle("Recently played")
@@ -1268,14 +1269,15 @@ private fun LazyGridScope.picks(
     currentId: String?,
     actions: TrackActions,
     keyPrefix: String,
+    grouped: Boolean = true,
 ) {
     val tracks = picks.map { it.track }
     itemsIndexed(picks, key = { _, pick -> "$keyPrefix-${pick.track.id}" }) { index, pick ->
         TrackRow(
             pick.track, pick.track.id in liked, downloads[pick.track.id], pick.track.id == currentId, actions,
             onClick = { model.play(tracks, index) },
-            shape = segmentShape(index, picks.size),
-            modifier = Modifier.padding(bottom = 2.dp),
+            shape = if (grouped) segmentShape(index, picks.size) else null,
+            modifier = if (grouped) Modifier.padding(bottom = 2.dp) else Modifier,
             pick = pick,
             mix = mix,
         )
@@ -1322,7 +1324,7 @@ private fun Mix.title() = "${seed.track.title} mix"
 @Composable
 private fun SuggestedTitle(action: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Suggested for you", style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
@@ -1335,12 +1337,12 @@ private fun LazyGridScope.homeSkeleton() {
     full("mixes-loading") { MixSkeleton() }
     full("title-suggestions-loading") {
         SuggestedTitle {
-            Box(Modifier.size(48.dp).skeleton(), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
+            Box(Modifier.size(width = 112.dp, height = 48.dp).skeleton(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 112.dp, height = 40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
             }
         }
     }
-    full("suggestions-loading") { SongSkeleton(PICK_BONES, reason = true) }
+    full("suggestions-loading") { PickSkeleton() }
     sectionTitle("Recently played", "title-recent-loading")
     full("recent-loading") { RecentSkeleton() }
 }
@@ -1379,18 +1381,14 @@ private fun MixSkeleton() {
 private val PICK_BONES = listOf(0.72f, 0.56f, 0.64f)
 
 @Composable
-private fun SongSkeleton(widths: List<Float>, reason: Boolean) {
+private fun SongSkeleton(widths: List<Float>) {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    val accent = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
     Column(Modifier.skeleton()) {
         widths.forEachIndexed { index, width ->
             ListItem(
                 headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(width, 16.dp, bone) } },
                 supportingContent = {
-                    Column {
-                        BoneLine(LocalTextStyle.current) { Bone(0.5f, 12.dp, bone) }
-                        if (reason) BoneLine(MaterialTheme.typography.bodySmall) { Bone(0.4f, 10.dp, accent) }
-                    }
+                    BoneLine(LocalTextStyle.current) { Bone(0.5f, 12.dp, bone) }
                 },
                 leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
                 trailingContent = { Box(Modifier.size(48.dp)) },
@@ -1400,6 +1398,32 @@ private fun SongSkeleton(widths: List<Float>, reason: Boolean) {
         }
     }
 }
+
+@Composable
+private fun PickSkeleton() {
+    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
+    val chip = MaterialTheme.colorScheme.secondaryContainer
+    Column(Modifier.skeleton()) {
+        PICK_BONES.forEachIndexed { index, width ->
+            ListItem(
+                headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(width, 16.dp, bone) } },
+                supportingContent = {
+                    Column {
+                        BoneLine(LocalTextStyle.current) { Bone(0.4f, 12.dp, bone) }
+                        Box(Modifier.padding(top = 6.dp).fillMaxWidth(PICK_CHIP_BONES[index]).background(chip, CircleShape)) {
+                            Text(" ", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 3.dp).alpha(0f))
+                        }
+                    }
+                },
+                leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
+                trailingContent = { Box(Modifier.size(48.dp)) },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+            )
+        }
+    }
+}
+
+private val PICK_CHIP_BONES = listOf(0.62f, 0.5f, 0.34f)
 
 @Composable
 private fun RecentSkeleton() {
@@ -1752,7 +1776,7 @@ private fun ArtistButtons(onPlay: () -> Unit, onShuffle: () -> Unit, loading: Bo
 private fun LazyGridScope.artistSkeleton() {
     full("actions-loading") { ArtistButtons({}, {}, loading = true) }
     searchSection("Top songs", more = false) {}
-    full("songs-loading") { SongSkeleton(TOP_SONG_BONES, reason = false) }
+    full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
     searchSection("Albums", more = false) {}
     full("albums-loading") { RecentSkeleton() }
 }

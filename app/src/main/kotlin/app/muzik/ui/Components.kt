@@ -2,6 +2,7 @@ package app.muzik.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -213,9 +214,39 @@ class TrackActions(
 )
 
 fun Pick.reason(inMix: Track? = null): String? = when {
+    inMix == null && newArtist -> "New artist"
     mixes.size >= 2 -> "On ${mixes.size} of your mixes"
-    inMix == null -> mixes.firstOrNull()?.let { "From your ${it.title} mix" }
+    inMix == null -> mixes.firstOrNull()?.let { "${it.title} mix" }
     else -> null
+}
+
+@Composable
+private fun ReasonChip(pick: Pick, reason: String, playing: Boolean, newArtist: Boolean) {
+    val container = when {
+        playing -> MaterialTheme.colorScheme.surfaceContainerLowest
+        newArtist -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.secondaryContainer
+    }
+    val covers = if (newArtist) emptyList() else pick.mixes.take(3)
+    Row(
+        Modifier.padding(top = 6.dp).background(container, CircleShape)
+            .padding(start = if (covers.isEmpty()) 10.dp else 3.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (covers.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                covers.forEach { Artwork(it.thumbnail, 18.dp, Modifier.border(2.dp, container, CircleShape), shape = CircleShape) }
+            }
+        }
+        Text(
+            reason,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (newArtist && !playing) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -286,9 +317,7 @@ fun TrackRow(
         supportingContent = {
             Column {
                 Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (reason != null) {
-                    Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                if (pick != null && reason != null) ReasonChip(pick, reason, playing, newArtist = mix == null && pick.newArtist)
             }
         },
         leadingContent = { Artwork(track.thumbnail, 56.dp) },
