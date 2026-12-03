@@ -728,6 +728,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun download(tracks: List<Track>) = viewModelScope.launch { app.queueDownloads(tracks) }
     fun removeDownload(track: Track) = viewModelScope.launch { app.removeDownload(track.id) }
+    fun removeDownloads(tracks: List<Track>) = viewModelScope.launch { tracks.forEach { app.removeDownload(it.id) } }
+    suspend fun downloadBytes(tracks: List<Track>): Long = withContext(Dispatchers.IO) { tracks.sumOf { app.downloadFile(it.id).length() } }
 
     private val _exportStatus = MutableStateFlow<Loadable<String>>(Loadable.Idle)
     internal val exportStatus = _exportStatus.asStateFlow()

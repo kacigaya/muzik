@@ -536,6 +536,10 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitUntil(5_000) { model.likes.value.size == 3 }
         compose.onNodeWithText("Liked songs").performClick()
         capture("liked")
+        compose.onNodeWithText("Title").performClick()
+        compose.waitForIdle()
+        val top = { title: String -> compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("Morning Light") < top("Paper Boats") && top("Paper Boats") < top("Slow Tide"))
     }
 
     @Test
@@ -612,6 +616,33 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Downloads").performClick()
         compose.onNodeWithContentDescription("More for Morning Light").performClick()
         capture("download_menu", wholeScreen = true)
+    }
+
+    @Test
+    fun removeAllDownloadsAsksFirst() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking {
+            dao.upsertTracks(tracks.take(2))
+            tracks.take(2).forEach { dao.setDownload(Download(it.id, DownloadState.DONE, 0)) }
+        }
+        show()
+        openTab("Library")
+        compose.waitUntil(5_000) { model.downloadedTracks.value.size == 2 }
+        compose.onNodeWithText("Downloads").performClick()
+        compose.onNodeWithContentDescription("More for downloads").performClick()
+        compose.onNodeWithText("Remove all downloads").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertTrue(model.downloadedTracks.value.size == 2)
+        compose.onNodeWithContentDescription("More for downloads").performClick()
+        compose.onNodeWithText("Remove all downloads").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove all downloads?").assertExists()
+        compose.onNodeWithText("Remove").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove all downloads?").assertDoesNotExist()
+        compose.waitUntil(5_000) { model.downloadedTracks.value.isEmpty() }
     }
 
     @Test

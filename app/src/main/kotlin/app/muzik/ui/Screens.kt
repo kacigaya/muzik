@@ -2,6 +2,11 @@
 
 package app.muzik.ui
 
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.runtime.produceState
+import android.text.format.Formatter
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -405,7 +410,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                             }
                             entry<DownloadsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                                 val downloaded by model.downloadedTracks.collectAsState()
-                                TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.")
+                                TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.", downloads = true)
                             }
                             entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                                 CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
@@ -1898,17 +1903,96 @@ private fun LibraryCard(
 
 private fun count(size: Int, noun: String) = if (size == 1) "1 $noun" else "$size ${noun}s"
 
+private enum class SongSort(val label: String) { Added("Recently added"), Title("Title"), Artist("Artist") }
+
+private fun List<Track>.sortedBy(sort: SongSort): List<Track> = when (sort) {
+    SongSort.Added -> this
+    SongSort.Title -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+    SongSort.Artist -> sortedWith(compareBy<Track, String>(String.CASE_INSENSITIVE_ORDER) { it.artist }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+}
+
 @Composable
-private fun TrackListScreen(model: MuzikViewModel, title: String, tracks: List<Track>, actions: TrackActions, onBack: (() -> Unit)?, empty: String) {
+private fun TrackListScreen(
+    model: MuzikViewModel,
+    title: String,
+    tracks: List<Track>,
+    actions: TrackActions,
+    onBack: (() -> Unit)?,
+    empty: String,
+    downloads: Boolean = false,
+) {
     val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
+    val states by model.downloads.collectAsState()
     val player by model.player.collectAsState()
-    Screen(title, onBack) { modifier ->
+    var sort by rememberSaveable { mutableStateOf(SongSort.Added) }
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    val sorted = remember(tracks, sort) { tracks.sortedBy(sort) }
+    val context = LocalContext.current
+    val bytes by produceState(0L, tracks, downloads) { value = if (downloads) model.downloadBytes(tracks) else 0L }
+    val scheme = MaterialTheme.colorScheme
+    Screen("", onBack) { modifier ->
         LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
-            if (tracks.isEmpty()) full("empty") { Message(empty) } else {
-                full("actions") { PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }) }
-                tracks(model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "list")
+            full("header") {
+                val size = if (bytes > 0) "${Formatter.formatShortFileSize(context, bytes)} on this phone" else null
+                PageHeader(title, listOfNotNull(count(tracks.size, "song"), if (downloads) size else lengthLabel(tracks)).joinToString(" · ")) {
+                    val (shape, icon, colors) = if (downloads) {
+                        Triple(MaterialShapes.Cookie4Sided, R.drawable.ic_download_done, scheme.secondaryContainer to scheme.onSecondaryContainer)
+                    } else {
+                        Triple(MaterialShapes.Sunny, R.drawable.ic_favorite, scheme.tertiaryContainer to scheme.onTertiaryContainer)
+                    }
+                    Box(Modifier.size(160.dp).background(colors.first, shape.toShape()), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(icon), null, Modifier.size(64.dp), tint = colors.second)
+                    }
+                }
             }
+            if (tracks.isEmpty()) full("empty") { Message(empty) } else {
+                full("actions") {
+                    PlayButtons(onPlay = { model.play(sorted) }, onShuffle = { model.play(sorted.shuffled()) }) {
+                        if (downloads) PlayExtra(R.drawable.ic_more_vert, "More for downloads") { menu = true }
+                    }
+                }
+                full("sort") { SortButtons(sort) { sort = it } }
+                tracks(model, sorted, liked, states, player.current?.id, !player.playing, actions, "list", grouped = true)
+            }
+        }
+    }
+    if (menu) {
+        ActionSheet(
+            onDismiss = { menu = false },
+            header = { SheetTitle(title) },
+            actions = listOf(SheetAction("Remove all downloads", R.drawable.ic_delete, destructive = true) { removing = true }),
+        )
+    }
+    if (removing) {
+        AlertDialog(
+            onDismissRequest = { removing = false },
+            title = { Text("Remove all downloads?") },
+            text = { Text("This deletes ${count(tracks.size, "song")} from this phone. They stay in your liked songs and playlists.") },
+            confirmButton = { TextButton({ removing = false; model.removeDownloads(tracks) }) { Text("Remove") } },
+            dismissButton = { TextButton({ removing = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SortButtons(sort: SongSort, onSort: (SongSort) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        SongSort.entries.forEachIndexed { index, option ->
+            ToggleButton(
+                checked = option == sort,
+                onCheckedChange = { onSort(option) },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    SongSort.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                contentPadding = ButtonDefaults.SmallContentPadding,
+                modifier = Modifier.heightIn(min = 40.dp),
+            ) { Text(option.label, maxLines = 1) }
         }
     }
 }
