@@ -652,7 +652,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cycleRepeat() = controller?.run { repeatMode = nextRepeatMode(repeatMode) }
-    fun clearQueue() = controller?.run { unshuffled = null; stop(); clearMediaItems() }
+    fun clearUpNext() = controller?.run { if (currentMediaItemIndex + 1 < mediaItemCount) removeMediaItems(currentMediaItemIndex + 1, mediaItemCount) }
 
     fun toggleShuffle() {
         val player = controller ?: return

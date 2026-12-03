@@ -1901,7 +1901,7 @@ private fun LibraryCard(
     }
 }
 
-private fun count(size: Int, noun: String) = if (size == 1) "1 $noun" else "$size ${noun}s"
+internal fun count(size: Int, noun: String) = if (size == 1) "1 $noun" else "$size ${noun}s"
 
 private enum class SongSort(val label: String) { Added("Recently added"), Title("Title"), Artist("Artist") }
 

@@ -2,6 +2,10 @@
 
 package app.muzik.ui
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import android.os.SystemClock
 import androidx.compose.ui.unit.LayoutDirection
@@ -962,80 +966,137 @@ private fun LyricsCredit() {
 private fun QueueView(model: MuzikViewModel, state: PlayerState) {
     var dragged by remember { mutableStateOf<Int?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
-    Column {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${state.queue.size} in queue", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            TextButton(model::clearQueue) { Text("Clear queue") }
+    val current = state.index
+    val upNext = state.queue.drop(current + 1)
+    val first = current + 1
+    LazyColumn(Modifier.fadeEdges(), contentPadding = PaddingValues(vertical = 16.dp)) {
+        if (current > 0) {
+            item(key = "label-played") { QueueLabel("Played") }
+            itemsIndexed(state.queue.take(current), key = { index, track -> "$index-${track.id}" }) { index, track ->
+                QueueRow(model, track, index, playing = false, played = true)
+            }
         }
-        LazyColumn(Modifier.fadeEdges(), contentPadding = PaddingValues(vertical = 16.dp)) {
-            itemsIndexed(state.queue, key = { index, track -> "$index-${track.id}" }) { index, track ->
-                val playing = index == state.index
-                val moving = dragged == index
-                ListItem(
-                    headlineContent = {
-                        Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium)
-                    },
-                    supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingContent = { Artwork(track.thumbnail, 48.dp) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (!playing) IconButton({ model.removeFromQueue(index) }) { Icon(painterResource(R.drawable.ic_close), "Remove ${track.title} from queue") }
-                            Icon(painterResource(R.drawable.ic_drag_handle), null, Modifier.padding(12.dp))
-                        }
-                    },
-                    colors = if (moving) {
-                        ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
-                    } else {
-                        val content = MaterialTheme.colorScheme.onPrimaryContainer
-                        ListItemDefaults.colors(
-                            containerColor = if (playing) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-                            headlineColor = content,
-                            supportingColor = content.copy(alpha = 0.8f),
-                            trailingIconColor = content,
-                        )
-                    },
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp)
-                        .pointerInput(index, state.queue.size) {
-                            val count = state.queue.size
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    dragged = index
-                                    offset = 0f
-                                },
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    offset += amount.y
-                                },
-                                onDragEnd = {
-                                    model.moveInQueue(index, queueTarget(index, offset, size.height, count))
-                                    dragged = null
-                                    offset = 0f
-                                },
-                                onDragCancel = {
-                                    dragged = null
-                                    offset = 0f
-                                },
-                            )
-                        }
-                        .zIndex(if (moving) 1f else 0f)
-                        .graphicsLayer {
-                            translationY = if (moving) offset else 0f
-                            shape = RoundedCornerShape(if (moving) 24.dp else 16.dp)
-                            clip = true
-                            shadowElevation = if (moving) 6.dp.toPx() else 0f
-                        }
-                        .semantics {
-                            customActions = listOfNotNull(
-                                if (index > 0) CustomAccessibilityAction("Move up") { model.moveInQueue(index, index - 1); true } else null,
-                                if (index < state.queue.lastIndex) CustomAccessibilityAction("Move down") { model.moveInQueue(index, index + 1); true } else null,
-                            )
-                        }
-                        .clickable(role = Role.Button, onClickLabel = "Play") { model.select(index) },
+        if (current >= 0) {
+            item(key = "label-now") { QueueLabel("Now playing") }
+            item(key = "$current-${state.queue[current].id}") { QueueRow(model, state.queue[current], current, playing = true, played = false) }
+        }
+        item(key = "label-next") {
+            QueueLabel(listOfNotNull("Up next", count(upNext.size, "song").takeIf { upNext.isNotEmpty() }, lengthLabel(upNext)).joinToString(" · ")) {
+                if (upNext.isNotEmpty()) TextButton(model::clearUpNext) { Text("Clear", color = MaterialTheme.colorScheme.primary) }
+            }
+        }
+        if (upNext.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    "Add songs with the menu on each song, or swipe a song to the right.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalContentColor.current.copy(alpha = 0.75f),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
             }
         }
+        itemsIndexed(upNext, key = { local, track -> "${first + local}-${track.id}" }) { local, track ->
+            val index = first + local
+            val moving = dragged == index
+            QueueRow(
+                model, track, index, playing = false, played = false, moving = moving,
+                modifier = Modifier
+                    .pointerInput(index, upNext.size) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                dragged = index
+                                offset = 0f
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                offset += amount.y
+                            },
+                            onDragEnd = {
+                                model.moveInQueue(index, first + queueTarget(local, offset, size.height, upNext.size))
+                                dragged = null
+                                offset = 0f
+                            },
+                            onDragCancel = {
+                                dragged = null
+                                offset = 0f
+                            },
+                        )
+                    }
+                    .zIndex(if (moving) 1f else 0f)
+                    .graphicsLayer {
+                        translationY = if (moving) offset else 0f
+                        shadowElevation = if (moving) 6.dp.toPx() else 0f
+                        shape = RoundedCornerShape(24.dp)
+                    }
+                    .semantics {
+                        customActions = listOfNotNull(
+                            if (local > 0) CustomAccessibilityAction("Move up") { model.moveInQueue(index, index - 1); true } else null,
+                            if (local < upNext.lastIndex) CustomAccessibilityAction("Move down") { model.moveInQueue(index, index + 1); true } else null,
+                            CustomAccessibilityAction("Remove from queue") { model.removeFromQueue(index); true },
+                        )
+                    },
+            )
+        }
     }
+}
+
+@Composable
+private fun QueueLabel(text: String, action: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 24.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f).semantics { heading() })
+        action()
+    }
+}
+
+@Composable
+private fun QueueRow(
+    model: MuzikViewModel,
+    track: Track,
+    index: Int,
+    playing: Boolean,
+    played: Boolean,
+    moving: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val content = MaterialTheme.colorScheme.onPrimaryContainer.let { if (played) it.copy(alpha = 0.5f) else it }
+    val row: @Composable () -> Unit = {
+        ListItem(
+            headlineContent = {
+                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium)
+            },
+            supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingContent = { Artwork(track.thumbnail, 48.dp, Modifier.alpha(if (played) 0.5f else 1f)) },
+            trailingContent = { if (!playing && !played) Icon(painterResource(R.drawable.ic_drag_handle), null, Modifier.padding(12.dp)) },
+            colors = ListItemDefaults.colors(
+                containerColor = when {
+                    moving -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    playing -> lerp(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, 0.14f)
+                    else -> MaterialTheme.colorScheme.primaryContainer
+                },
+                headlineColor = content,
+                supportingColor = content.copy(alpha = content.alpha * 0.8f),
+                trailingIconColor = content,
+            ),
+            modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Play") { model.select(index) },
+        )
+    }
+    val shaped = modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
+    if (playing) {
+        Box(shaped) { row() }
+        return
+    }
+    val swipe = rememberSwipeToDismissBoxState()
+    SwipeToDismissBox(
+        swipe,
+        backgroundContent = {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp), contentAlignment = Alignment.CenterEnd) {
+                Icon(painterResource(R.drawable.ic_delete), null, tint = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        },
+        modifier = shaped,
+        enableDismissFromStartToEnd = false,
+        onDismiss = { model.removeFromQueue(index) },
+    ) { row() }
 }
 
 fun queueTarget(from: Int, offset: Float, itemSize: Int, count: Int): Int =
