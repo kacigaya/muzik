@@ -23,6 +23,7 @@ class RecentSearchesTest {
             suggestSearch = { emptyList() }
             searchSongs = { emptyList() }
             searchAlbums = { emptyList() }
+            findArtists = { emptyList() }
         }
 
         try {

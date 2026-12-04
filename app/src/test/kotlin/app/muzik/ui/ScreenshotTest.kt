@@ -129,6 +129,7 @@ abstract class ScreenshotCase {
             searchMusic = { results }
             searchSongs = { results.songs }
             searchAlbums = { results.albums }
+            findArtists = { results.artists }
             suggestSearch = { emptyList() }
             collectionTracks = { tracks.take(2) }
             findLyrics = { sampleLyrics }
@@ -288,7 +289,9 @@ class ScreenshotTest : ScreenshotCase() {
     fun searchSuggestions() {
         seedRecentSearches("harbor nights")
         val albumResult = CompletableDeferred<List<MusicCollection>>()
+        val artistResult = CompletableDeferred<List<Artist>>()
         model.searchAlbums = { albumResult.await() }
+        model.findArtists = { artistResult.await() }
         model.suggestSearch = { listOf("harbor lights", "harbor nights live") }
         runBlocking { ApplicationProvider.getApplicationContext<MuzikApp>().dao.like(tracks[0]) }
         show()
@@ -308,9 +311,20 @@ class ScreenshotTest : ScreenshotCase() {
         val albumPreview = compose.onNodeWithText("Album · ${album.subtitle}")
         albumPreview.assertExists()
         assertEquals(before, term.fetchSemanticsNode().boundsInRoot)
+        compose.runOnIdle { artistResult.complete(listOf(artist)) }
+        awaitRoom { model.searchPreview.value.artists == Loadable.Ready(listOf(artist)) }
+        val artistPreview = compose.onNodeWithText("Artist")
+        artistPreview.assertExists()
+        assertEquals(before, term.fetchSemanticsNode().boundsInRoot)
         capture("search_suggestions", wholeScreen = true)
         albumPreview.performClick()
         compose.waitUntil(5_000) { model.collection.value is Loadable.Ready }
+        assertEquals("paper boats", model.searchQuery.value)
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasSetTextAction() and hasText("harbor")).performTouchInput { click() }
+        awaitRoom { model.searchPreview.value.artists is Loadable.Ready }
+        artistPreview.performClick()
+        awaitRoom { model.artist.value is Loadable.Ready }
         assertEquals("paper boats", model.searchQuery.value)
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasSetTextAction() and hasText("harbor")).performTouchInput { click() }
