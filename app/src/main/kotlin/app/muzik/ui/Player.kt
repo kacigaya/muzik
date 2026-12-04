@@ -629,8 +629,8 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
             Column(Modifier.weight(1f)) {
                 MarqueeText(track.title, MaterialTheme.typography.headlineMediumEmphasized)
                 Box(
-                    Modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
-                        .clickable(role = Role.Button, onClickLabel = "Open artist") { openArtist(track) },
+                    Modifier.heightIn(min = 48.dp)
+                        .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Open artist") { openArtist(track) },
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     MarqueeText(track.artist, MaterialTheme.typography.bodyLarge, onContainer.copy(alpha = 0.8f))
