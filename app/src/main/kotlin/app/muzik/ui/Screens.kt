@@ -784,14 +784,21 @@ private fun SearchScreen(
             }
             if (editing) {
                 val bottomInset = if (WindowInsets.ime.getBottom(LocalDensity.current) > 0) 0.dp else LocalMiniPlayerInset.current
+                val closePreview = {
+                    keyboard?.hide()
+                    focusManager.clearFocus()
+                    model.suggest("")
+                }
                 key(previewQuery) {
                     SearchPreview(
                         model, previewQuery, typed.trim(), recent, bottomInset, submit,
                         open = { album ->
-                            keyboard?.hide()
-                            focusManager.clearFocus()
-                            model.suggest("")
+                            closePreview()
                             open(album)
+                        },
+                        openArtist = { artist ->
+                            closePreview()
+                            openArtist(artist)
                         },
                         edit = {
                             text.setTextAndPlaceCursorAtEnd(it)

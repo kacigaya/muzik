@@ -430,6 +430,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             library = Loadable.Loading,
             songs = complete?.let { Loadable.Ready(it.songs) } ?: Loadable.Loading,
             albums = complete?.let { Loadable.Ready(it.albums) } ?: Loadable.Loading,
+            artists = complete?.let { Loadable.Ready(it.artists) } ?: Loadable.Loading,
             terms = Loadable.Loading,
         )
         suggestJob = viewModelScope.launch {
@@ -449,6 +450,11 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
                     val albums = load { searchAlbums(text) }
                     ensureActive()
                     _searchPreview.update { it.copy(albums = albums) }
+                }
+                launch {
+                    val artists = load { findArtists(text) }
+                    ensureActive()
+                    _searchPreview.update { it.copy(artists = artists) }
                 }
             }
             val terms = load { suggestSearch(text) }

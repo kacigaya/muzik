@@ -211,24 +211,28 @@ class ViewModelRefreshTest {
     }
 
     @Test
-    fun previewsOnlySongsAndAlbumsAndReusesCompleteResults() {
+    fun previewsArtistsAndReusesCompleteResults() {
         var fullSearches = 0
         var songSearches = 0
-        val results = SearchResults(songs, emptyList(), emptyList())
+        val artist = Artist("UC" + "1".repeat(22), "Artist", null)
+        val results = SearchResults(songs, emptyList(), emptyList(), listOf(artist))
         val model = MuzikViewModel(app).apply {
             searchMusic = { fullSearches++; results }
             searchSongs = { songSearches++; songs.take(1) }
             searchAlbums = { emptyList() }
+            findArtists = { listOf(artist) }
             suggestSearch = { emptyList() }
         }
         model.suggest("song")
         await { model.searchPreview.value.songs == Loadable.Ready(songs.take(1)) }
+        await { model.searchPreview.value.artists == Loadable.Ready(listOf(artist)) }
         assertEquals(0, fullSearches)
         model.search("song")
         await { model.search.value == Loadable.Ready(results) }
         assertEquals(SearchPreviewState(), model.searchPreview.value)
         model.suggest("song")
         assertEquals(Loadable.Ready(songs), model.searchPreview.value.songs)
+        assertEquals(Loadable.Ready(listOf(artist)), model.searchPreview.value.artists)
         model.search("song")
         await { model.search.value == Loadable.Ready(results) }
         assertEquals(1, fullSearches)
@@ -241,12 +245,14 @@ class ViewModelRefreshTest {
         val model = MuzikViewModel(app).apply {
             searchSongs = { songs }
             searchAlbums = { albumFinished.await(); throw IOException("offline") }
+            findArtists = { throw IOException("offline") }
             suggestSearch = { listOf("song live") }
         }
         model.suggest("song")
         await {
             val preview = model.searchPreview.value
-            preview.songs == Loadable.Ready(songs) && preview.terms == Loadable.Ready(listOf("song live"))
+            preview.songs == Loadable.Ready(songs) && preview.terms == Loadable.Ready(listOf("song live")) &&
+                preview.artists is Loadable.Failed
         }
         assertEquals(Loadable.Loading, model.searchPreview.value.albums)
         albumFinished.complete(Unit)
@@ -271,6 +277,7 @@ class ViewModelRefreshTest {
                 }
             }
             searchAlbums = { emptyList() }
+            findArtists = { emptyList() }
             suggestSearch = { emptyList() }
         }
         model.suggest("song")

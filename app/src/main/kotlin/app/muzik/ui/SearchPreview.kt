@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.muzik.R
+import app.muzik.data.Artist
 import app.muzik.data.DownloadState
 import app.muzik.data.MusicCollection
 import app.muzik.data.Track
@@ -51,6 +54,7 @@ internal data class SearchPreviewState(
     val library: Loadable<List<Track>> = Loadable.Idle,
     val songs: Loadable<List<Track>> = Loadable.Idle,
     val albums: Loadable<List<MusicCollection>> = Loadable.Idle,
+    val artists: Loadable<List<Artist>> = Loadable.Idle,
     val terms: Loadable<List<String>> = Loadable.Idle,
 ) {
     fun suggestions(recent: List<String>): List<String> =
@@ -69,18 +73,21 @@ internal fun SearchPreview(
     bottomInset: Dp,
     submit: (String) -> Unit,
     open: (MusicCollection) -> Unit,
+    openArtist: (Artist) -> Unit,
     edit: (String) -> Unit,
     hideKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val loaded by model.searchPreview.collectAsState()
     val preview = loaded.takeIf { it.query == query } ?: SearchPreviewState(
-        query, library = Loadable.Loading, songs = Loadable.Loading, albums = Loadable.Loading,
+        query, library = Loadable.Loading, songs = Loadable.Loading, albums = Loadable.Loading, artists = Loadable.Loading,
     )
     val library = (preview.library as? Loadable.Ready)?.value.orEmpty()
     val online = (preview.songs as? Loadable.Ready)?.value.orEmpty()
     val songs = online.distinctBy { it.id }.filter { song -> library.none { it.id == song.id } }.take(3)
     val albums = (preview.albums as? Loadable.Ready)?.value.orEmpty().distinctBy { it.id }
+    val artist = (preview.artists as? Loadable.Ready)?.value?.firstOrNull()
+    val artistPending = preview.artists == Loadable.Loading
     val terms = preview.suggestions(recent)
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
@@ -90,13 +97,14 @@ internal fun SearchPreview(
     val firstAlbum = albums.firstOrNull()?.takeIf { firstLibrary == null && firstSong == null && !pending }
     val secondAlbum = albums.getOrNull(if (firstAlbum == null) 0 else 1)
     val secondSong = songs.getOrNull(if (firstSong == null) 0 else 1)?.takeUnless { pending || secondAlbum != null }
-    val hasPreview = firstLibrary != null || firstSong != null || firstAlbum != null || pending
+    val hasPreview = firstLibrary != null || firstSong != null || firstAlbum != null || artist != null || pending || artistPending
     val status = when {
-        pending -> null
-        online.isEmpty() && albums.isEmpty() && (preview.songs is Loadable.Failed || preview.albums is Loadable.Failed) ->
+        pending || artistPending -> null
+        online.isEmpty() && albums.isEmpty() && artist == null &&
+            (preview.songs is Loadable.Failed || preview.albums is Loadable.Failed || preview.artists is Loadable.Failed) ->
             "Online matches unavailable"
         !hasPreview && preview.library is Loadable.Failed -> "Library matches unavailable"
-        !hasPreview -> "No songs or albums found"
+        !hasPreview -> "No songs, albums, or artists found"
         else -> null
     }
     val play: (List<Track>, Int) -> Unit = { tracks, index ->
@@ -117,11 +125,11 @@ internal fun SearchPreview(
             item("music-heading") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Songs and albums",
+                        "Songs, albums, and artists",
                         Modifier.weight(1f).semantics {
                             heading()
                             liveRegion = LiveRegionMode.Polite
-                            if (pending) stateDescription = "Loading songs and albums"
+                            if (pending || artistPending) stateDescription = "Loading music matches"
                         },
                         style = typography.titleMediumEmphasized,
                     )
@@ -148,6 +156,14 @@ internal fun SearchPreview(
                                     play(songs, if (firstSong == null) 0 else 1)
                                 }
                                 pending -> PreviewSkeleton(rowHeight)
+                            }
+                            if (artist != null) {
+                                MusicPreviewRow(
+                                    artist.name, "Artist", artist.thumbnail, false, rowHeight, lines,
+                                    coverShape = CircleShape, actionLabel = "Open artist",
+                                ) { openArtist(artist) }
+                            } else if (artistPending) {
+                                PreviewSkeleton(rowHeight)
                             }
                         }
                     }
@@ -202,7 +218,7 @@ private fun LibraryPreviewRow(track: Track, liked: Set<String>, downloads: Map<S
         track.id in liked -> "Liked"
         else -> "In a playlist"
     }
-    MusicPreviewRow(track.title, "$where · ${track.artist}", track.thumbnail, true, height, lines, play)
+    MusicPreviewRow(track.title, "$where · ${track.artist}", track.thumbnail, true, height, lines, click = play)
 }
 
 @Composable
@@ -211,15 +227,25 @@ private fun AlbumPreviewRow(album: MusicCollection, height: Dp, lines: Int, open
 }
 
 @Composable
-private fun MusicPreviewRow(title: String, subtitle: String, thumbnail: String?, playable: Boolean, height: Dp, lines: Int, click: () -> Unit) {
+private fun MusicPreviewRow(
+    title: String,
+    subtitle: String,
+    thumbnail: String?,
+    playable: Boolean,
+    height: Dp,
+    lines: Int,
+    coverShape: Shape = artworkShape(40.dp),
+    actionLabel: String = if (playable) "Play" else "Open album",
+    click: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = height)
-            .clickable(role = Role.Button, onClickLabel = if (playable) "Play" else "Open album", onClick = click)
+            .clickable(role = Role.Button, onClickLabel = actionLabel, onClick = click)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(thumbnail, 40.dp)
+        Artwork(thumbnail, 40.dp, shape = coverShape)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = lines, overflow = TextOverflow.Ellipsis)
             Text(
