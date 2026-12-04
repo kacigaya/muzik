@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Search suggests artists while you type. Tap an artist to open their page.
+- On phones, swipe from the edge to see the previous page before you go back.
+- Tapping the artist name in the player no longer shows a press highlight.
+
+Requires Android 8.0 or later. Install `muzik-1.1.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.0.0
 
 - Search keeps two music rows above the text suggestions while you type. Songs and albums fill those rows as results arrive.
