@@ -8,6 +8,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEvent
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsActions
@@ -111,7 +115,8 @@ abstract class ScreenshotCase {
     @get:Rule val compose = createComposeRule()
     protected val app: MuzikApp get() = ApplicationProvider.getApplicationContext()
     protected lateinit var model: MuzikViewModel
-    private var dark by mutableStateOf(false)
+    protected var dark by mutableStateOf(false)
+    private lateinit var navigation: NavigationEventDispatcher
 
     @Before
     fun setUp() {
@@ -141,10 +146,25 @@ abstract class ScreenshotCase {
         compose.setContent {
             MuzikTheme(dark = dark, dynamic = false) {
                 // Press ripples fade on the platform clock, which would make captures flaky.
-                CompositionLocalProvider(LocalRippleConfiguration provides null) { MuzikRoot(model) }
+                CompositionLocalProvider(LocalRippleConfiguration provides null) {
+                    navigation = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
+                    MuzikRoot(model)
+                }
             }
         }
         awaitRoom { model.historyLoaded.value }
+    }
+
+    protected fun backGesture(vararg steps: Float): DirectNavigationEventInput {
+        val input = DirectNavigationEventInput()
+        compose.runOnUiThread {
+            navigation.addInput(input)
+            input.backStarted(NavigationEvent(NavigationEvent.EDGE_RIGHT, 0f, 400f, 900f))
+            for (progress in steps) input.backProgressed(NavigationEvent(NavigationEvent.EDGE_RIGHT, progress, 400f, 900f))
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        return input
     }
 
     protected fun awaitRoom(condition: () -> Boolean) = compose.waitUntil(5_000) {
@@ -407,6 +427,24 @@ class ScreenshotTest : ScreenshotCase() {
         assertTrue(model.search.value is Loadable.Idle)
         compose.onNodeWithText("Moods and genres").assertExists()
         capture("search_browse")
+    }
+
+    @Test
+    fun predictiveBackShrinksThePageIntoACard() {
+        show()
+        search()
+        openAlbum()
+        compose.mainClock.autoAdvance = false
+        val cancelled = backGesture(0.4f)
+        capture("predictive_back")
+        compose.runOnUiThread { cancelled.backCancelled() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithContentDescription("Download all").assertExists()
+        val completed = backGesture(0.4f)
+        compose.runOnUiThread { completed.backCompleted() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithContentDescription("Download all").assertDoesNotExist()
+        compose.onNodeWithText("Harbor Nights").assertExists()
     }
 
     @Test

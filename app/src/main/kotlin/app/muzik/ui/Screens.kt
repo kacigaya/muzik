@@ -66,8 +66,6 @@ import app.muzik.data.topResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -84,7 +82,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
-import androidx.navigationevent.NavigationEvent
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -195,9 +192,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.muzik.R
 import app.muzik.data.Artist
@@ -332,9 +331,14 @@ fun MuzikRoot(model: MuzikViewModel) {
     val back: (() -> Unit)? = if (twoPane) null else ({ backStack.removeAt(backStack.lastIndex) })
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    val placeholder = ListDetailSceneStrategy.listPane(detailPlaceholder = {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message("Pick something to see it here.") }
-    }) + NavDisplay.transitionSpec { fadeIn(fade) togetherWith fadeOut(fade) }
+    val placeholder = remember(fade) {
+        ListDetailSceneStrategy.listPane(detailPlaceholder = {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message("Pick something to see it here.") }
+        }) + NavDisplay.transitionSpec { fadeIn(fade) togetherWith fadeOut(fade) }
+    }
+    val detail = remember { ListDetailSceneStrategy.detailPane() }
+    val backCard = rememberBackCard { backStack.size }
+    val pageCard = remember(backCard) { NavEntryDecorator<NavKey> { entry -> BackCardPage(backCard) { entry.Content() } } }
     var miniSlot by remember { mutableStateOf<Rect?>(null) }
     var searchTaps by rememberSaveable { mutableIntStateOf(0) }
     val submittedQuery by model.searchQuery.collectAsState()
@@ -393,6 +397,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                     NavDisplay(
                         backStack = backStack,
                         onBack = { backStack.removeAt(backStack.lastIndex) },
+                        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), pageCard),
                         sceneStrategies = listOf(strategy),
                         modifier = Modifier.fillMaxSize(),
                         transitionSpec = {
@@ -401,11 +406,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                         popTransitionSpec = {
                             slideInHorizontally(slide) { -it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { it / 6 } + fadeOut(fade)
                         },
-                        predictivePopTransitionSpec = { edge ->
-                            val shift = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
-                            fadeIn(fade) + scaleIn(initialScale = 0.95f) togetherWith
-                                scaleOut(targetScale = 0.9f) + slideOutHorizontally { shift * it / 10 } + fadeOut()
-                        },
+                        predictivePopTransitionSpec = { BackCardTransform },
                         entryProvider = entryProvider {
                             entry<HomeKey>(metadata = placeholder) {
                                 HomeScreen(
@@ -426,30 +427,30 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 )
                             }
                             entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail, onBackup = openBackup) }
-                            entry<SuggestionsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                            entry<SuggestionsKey>(metadata = detail) {
                                 Screen("Suggestions", back) { modifier -> SuggestionSettings(model, modifier) }
                             }
-                            entry<MixKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                            entry<MixKey>(metadata = detail) { key ->
                                 MixScreen(model, key.seed, actions, back) { addToPlaylist = it }
                             }
-                            entry<LikedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                            entry<LikedKey>(metadata = detail) {
                                 val likes by model.likes.collectAsState()
                                 TrackListScreen(model, "Liked songs", likes, actions, back, empty = "Songs you like appear here.")
                             }
-                            entry<DownloadsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                            entry<DownloadsKey>(metadata = detail) {
                                 val downloaded by model.downloadedTracks.collectAsState()
                                 TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.", downloads = true)
                             }
-                            entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                            entry<CollectionKey>(metadata = detail) { key ->
                                 CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
                             }
-                            entry<ArtistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                            entry<ArtistKey>(metadata = detail) { key ->
                                 ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
                             }
-                            entry<PlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                            entry<PlaylistKey>(metadata = detail) { key ->
                                 PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
                             }
-                            entry<ImportPlaylistKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                            entry<ImportPlaylistKey>(metadata = detail) {
                                 Screen("Import playlist", back) { modifier ->
                                     PlaylistImportContent(model, modifier) {
                                         if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
