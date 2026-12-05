@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">muzik app icon</title>
+  <desc id="desc">A white music note on a dark warm rounded square.</desc>
+  <rect width="200" height="200" rx="48" fill="#1C1917"/>
+  <g transform="translate(31 28) scale(6)" stroke="#FAFAF9" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M4,18a4,4 0,1 0,8 0a4,4 0,1 0,-8 0M12,18V2l7,4"/>
+  </g>
+</svg>

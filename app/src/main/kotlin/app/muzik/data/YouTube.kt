@@ -1,0 +1,296 @@
+package app.muzik.data
+
+import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
+import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+
+data class SearchResults(
+    val songs: List<Track>,
+    val albums: List<MusicCollection>,
+    val playlists: List<MusicCollection>,
+    val artists: List<Artist> = emptyList(),
+)
+
+data class ArtistPage(val songs: List<Track>, val albums: List<MusicCollection>)
+
+data class AudioSource(val url: String, val expiresAt: Long)
+
+private const val MAX_COLLECTION_TRACKS = 1000
+private const val MAX_CACHED_COVERS = 512
+
+object YouTube {
+    const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+    val mediaUserAgent: String get() = YoutubeParsingHelper.getVisionOsUserAgent(null)
+    private val covers = LinkedHashMap<String, String>()
+
+    fun init(client: OkHttpClient) = NewPipe.init(OkHttpDownloader(client))
+
+    suspend fun search(query: String): SearchResults = coroutineScope {
+        val songs = async { searchSongs(query) }
+        val albums = async { searchAlbums(query) }
+        val playlists = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS) }
+        val artists = async { searchArtists(query) }
+        SearchResults(
+            songs.await(),
+            albums.await(),
+            playlists.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.PLAYLIST) },
+            artists.await(),
+        )
+    }
+
+    suspend fun artist(artist: Artist): ArtistPage = coroutineScope {
+        require(CHANNEL_ID.matches(artist.id)) { "Invalid artist." }
+        val songs = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
+        val albums = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS) }
+        ArtistPage(
+            songs.await().filterIsInstance<StreamInfoItem>().filter { channelId(it.uploaderUrl) == artist.id }
+                .mapNotNull { it.toTrack(null) }.also(::rememberCovers),
+            albums.await().filterIsInstance<PlaylistInfoItem>().filter { channelId(it.uploaderUrl) == artist.id }
+                .mapNotNull { it.toCollection(CollectionKind.ALBUM) },
+        )
+    }
+
+    suspend fun tracks(collection: MusicCollection): List<Track> = withContext(Dispatchers.IO) {
+        val album = if (collection.kind == CollectionKind.ALBUM) collection.title else null
+        val (items, _) = playlistItems(playlistInfo(collection.id))
+        val cover = trustedArtworkUrl(collection.thumbnail).takeIf { album != null }
+        items.mapNotNull { item ->
+            item.toTrack(album)?.let { track -> cover?.let { track.copy(thumbnail = it) } ?: track }
+        }.distinctBy { it.id }.also(::rememberCovers)
+    }
+
+    internal suspend fun importPlaylist(id: String): ImportReview = withContext(Dispatchers.IO) {
+        val info = playlistInfo(id)
+        val (items, limited) = playlistItems(info)
+        require(items.isNotEmpty())
+        val matches = items.map { item ->
+            val track = item.toTrack(null)
+            ImportMatch(SongQuery(track?.title ?: item.name, track?.artist ?: item.uploaderName.orEmpty()), track)
+        }
+        val notice = if (limited) "Only the first $MAX_COLLECTION_TRACKS songs are shown." else null
+        ImportReview(info.name.ifBlank { "Imported playlist" }, matches, notice)
+    }
+
+    internal suspend fun searchSongs(query: String): List<Track> =
+        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS).filterIsInstance<StreamInfoItem>()
+            .mapNotNull { it.toTrack(null) }.also(::rememberCovers)
+
+    internal suspend fun searchAlbums(query: String): List<MusicCollection> =
+        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).filterIsInstance<PlaylistInfoItem>()
+            .mapNotNull { it.toCollection(CollectionKind.ALBUM) }
+
+    internal suspend fun searchArtists(query: String): List<Artist> =
+        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS).filterIsInstance<ChannelInfoItem>()
+            .mapNotNull { it.toArtist() }
+
+    private fun rememberCovers(tracks: List<Track>) = synchronized(covers) {
+        for (track in tracks) {
+            val cover = trustedArtworkUrl(track.thumbnail)?.takeIf(::isSquareCover) ?: continue
+            covers[track.id] = cover
+            if (covers.size > MAX_CACHED_COVERS) covers.remove(covers.keys.first())
+        }
+    }
+
+    private fun playlistInfo(id: String): PlaylistInfo {
+        require(LIST_ID.matches(id)) { "Invalid collection." }
+        return PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/playlist?list=$id")
+    }
+
+    private suspend fun playlistItems(info: PlaylistInfo): Pair<List<StreamInfoItem>, Boolean> {
+        val service = ServiceList.YouTube
+        val items = info.relatedItems.toMutableList()
+        var page: Page? = info.nextPage
+        while (page != null && items.size < MAX_COLLECTION_TRACKS) {
+            currentCoroutineContext().ensureActive()
+            val more = PlaylistInfo.getMoreItems(service, info.url, page)
+            items += more.items
+            page = more.nextPage
+        }
+        return items.take(MAX_COLLECTION_TRACKS) to (page != null || items.size > MAX_COLLECTION_TRACKS)
+    }
+
+    suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+        ServiceList.YouTube.suggestionExtractor.suggestionList(query)
+    }
+
+    suspend fun radio(track: Track): List<Track> = withContext(Dispatchers.IO) {
+        require(VIDEO_ID.matches(track.id)) { "Invalid video ID." }
+        val info = PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=${track.id}&list=RDAMVM${track.id}")
+        val tracks = info.relatedItems.mapNotNull { it.toTrack(null) }.filter { it.id != track.id }.distinctBy { it.id }
+        synchronized(covers) {
+            tracks.map { song -> covers[song.id]?.let { song.copy(thumbnail = it) } ?: song }
+        }
+    }
+
+    fun audio(id: String, m4aOnly: Boolean): AudioSource {
+        require(VIDEO_ID.matches(id)) { "Invalid video ID." }
+        val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$id")
+        val stream = bestAudio(info.audioStreams, m4aOnly) ?: error("No playable audio.")
+        val expire = stream.content.toUri().getQueryParameter("expire")?.toLongOrNull()
+        val expiresAt = minOf(System.currentTimeMillis() + 60 * 60_000, (expire ?: Long.MAX_VALUE / 1000) * 1000 - 60_000)
+        return AudioSource(stream.content, expiresAt)
+    }
+
+    private suspend fun searchItems(query: String, filter: String) = withContext(Dispatchers.IO) {
+        val service = ServiceList.YouTube
+        SearchInfo.getInfo(service, service.searchQHFactory.fromQuery(query, listOf(filter), "")).relatedItems
+    }
+}
+
+fun bestAudio(streams: List<AudioStream>, m4aOnly: Boolean): AudioStream? = streams
+    .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl }
+    .filter { !m4aOnly || it.format == MediaFormat.M4A }
+    .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
+    .maxByOrNull { it.averageBitrate }
+
+private fun bestImage(images: List<Image>): String? =
+    images.maxByOrNull { it.width * it.height }?.url?.takeIf { it.startsWith("https://") }
+
+internal fun trustedArtworkUrl(value: String?): String? {
+    val url = value?.toHttpUrlOrNull() ?: return null
+    if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+    return url.toString().takeIf {
+        url.host.endsWith(".ytimg.com") || url.host in SIZED_ARTWORK_HOSTS
+    }
+}
+
+private val SIZED_ARTWORK_HOSTS = setOf("lh3.googleusercontent.com", "yt3.googleusercontent.com", "yt3.ggpht.com")
+private val SIZED_ARTWORK = Regex("=w(\\d{1,5})-h(\\d{1,5})([-a-z0-9]*)$")
+private val SQUARE_ARTWORK = Regex("=s(\\d{1,5})([-a-z0-9]*)$")
+private val ARTWORK_SIZES = listOf(226, 544, 1200)
+private val VIDEO_ARTWORK = Regex("/vi/([^/]+)/(maxresdefault|hq720|sddefault|hqdefault|mqdefault|default)\\.jpg")
+
+private fun isSquareCover(url: String): Boolean {
+    val parsed = url.toHttpUrlOrNull() ?: return false
+    if (parsed.host !in SIZED_ARTWORK_HOSTS) return false
+    val size = SIZED_ARTWORK.find(parsed.encodedPath)?.groupValues
+    return size?.let { it[1] == it[2] } ?: SQUARE_ARTWORK.containsMatchIn(parsed.encodedPath)
+}
+
+private fun videoArtwork(url: HttpUrl): MatchResult? =
+    VIDEO_ARTWORK.matchEntire(url.encodedPath)?.takeIf {
+        url.host == "i.ytimg.com" && VIDEO_ID.matches(it.groupValues[1])
+    }
+
+private fun resizedArtworkPath(path: String, size: Int): String {
+    SIZED_ARTWORK.find(path)?.let { match ->
+        val (width, height, flags) = match.destructured
+        val scaledHeight = (size.toLong() * height.toLong() / width.toLong().coerceAtLeast(1)).coerceIn(1L, size * 4L)
+        return path.replaceRange(match.range, "=w$size-h$scaledHeight$flags")
+    }
+    return SQUARE_ARTWORK.find(path)?.let { path.replaceRange(it.range, "=s$size${it.groupValues[2]}") } ?: path
+}
+
+fun artworkCandidates(url: String?, px: Int): List<String> {
+    if (url == null) return emptyList()
+    val parsed = trustedArtworkUrl(url)?.toHttpUrlOrNull() ?: return listOf(url)
+    if (parsed.host in SIZED_ARTWORK_HOSTS) {
+        val size = ARTWORK_SIZES.firstOrNull { it >= px } ?: ARTWORK_SIZES.last()
+        val path = parsed.encodedPath
+        val resizedUrls = ARTWORK_SIZES.asReversed().filter { it <= size }.map {
+            val resized = resizedArtworkPath(path, it)
+            if (resized == path) url else parsed.newBuilder().encodedPath(resized).build().toString()
+        }
+        return (resizedUrls + url).distinct()
+    }
+    val id = videoArtwork(parsed)?.groupValues?.get(1) ?: return listOf(url)
+    val variants = buildList {
+        if (px > 360) addAll(listOf("maxresdefault", "hq720"))
+        if (px > 268) add("sddefault")
+        add("hqdefault")
+    }
+    return (variants.map { "https://i.ytimg.com/vi/$id/$it.jpg" } + url).distinct()
+}
+
+data class ArtworkCrop(val left: Float = 0f, val top: Float = 0f, val right: Float = 1f, val bottom: Float = 1f)
+
+fun artworkCrop(url: String): ArtworkCrop {
+    val parsed = trustedArtworkUrl(url)?.toHttpUrlOrNull() ?: return ArtworkCrop()
+    if (parsed.queryParameter("sqp") != null) return ArtworkCrop()
+    return when (videoArtwork(parsed)?.groupValues?.get(2)) {
+        "sddefault" -> ArtworkCrop(top = 60f / 480, bottom = 420f / 480)
+        "hqdefault" -> ArtworkCrop(top = 46f / 360, bottom = 314f / 360)
+        else -> ArtworkCrop()
+    }
+}
+
+fun isVideoFrame(url: String): Boolean = trustedArtworkUrl(url)?.toHttpUrlOrNull()?.let(::videoArtwork) != null
+
+fun artworkUrl(url: String?, px: Int): String? =
+    if (url?.toHttpUrlOrNull()?.host in SIZED_ARTWORK_HOSTS) artworkCandidates(url, px).firstOrNull() else url
+
+internal fun mediaArtworkUrl(url: String?, px: Int): String? {
+    val parsed = trustedArtworkUrl(url)?.toHttpUrlOrNull() ?: return null
+    val artwork = videoArtwork(parsed) ?: return artworkUrl(url, px)
+    val (id, variant) = artwork.destructured
+    return when (variant) {
+        "maxresdefault", "hq720", "sddefault" -> url
+        else -> "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+    }
+}
+
+private fun queryParam(url: String, name: String): String? = url.toUri().getQueryParameter(name)
+
+fun channelId(url: String?): String? =
+    url?.substringAfter("/channel/", "")?.substringBefore('/')?.substringBefore('?')?.takeIf { CHANNEL_ID.matches(it) }
+
+private fun ChannelInfoItem.toArtist(): Artist? = channelId(url)?.let { Artist(it, name, bestImage(thumbnails)) }
+
+private fun StreamInfoItem.toTrack(album: String?): Track? {
+    val id = queryParam(url, "v") ?: return null
+    if (!VIDEO_ID.matches(id)) return null
+    return Track(id, name, uploaderName.orEmpty().removeSuffix(" - Topic").ifBlank { "Unknown artist" }, album, bestImage(thumbnails), duration.coerceAtLeast(0))
+}
+
+private fun PlaylistInfoItem.toCollection(kind: CollectionKind): MusicCollection? {
+    val id = queryParam(url, "list") ?: return null
+    if (!LIST_ID.matches(id)) return null
+    val owner = uploaderName.orEmpty()
+    val subtitle = if (streamCount > 0) "$owner · $streamCount ${if (streamCount == 1L) "song" else "songs"}" else owner
+    return MusicCollection(id, kind, name, subtitle.trim(' ', '·'), bestImage(thumbnails))
+}
+
+private class OkHttpDownloader(private val client: OkHttpClient) : Downloader() {
+    override fun execute(request: Request): Response {
+        val data = request.dataToSend()
+        val body = data?.toRequestBody() ?: if (request.httpMethod() == "POST") ByteArray(0).toRequestBody() else null
+        val builder = okhttp3.Request.Builder().url(request.url()).method(request.httpMethod(), body)
+            .header("User-Agent", YouTube.USER_AGENT)
+        for ((name, values) in request.headers()) {
+            builder.removeHeader(name)
+            values.forEach { builder.addHeader(name, it) }
+        }
+        client.newCall(builder.build()).execute().use { response ->
+            if (response.code == 429) throw ReCaptchaException("YouTube asked for a CAPTCHA.", request.url())
+            return Response(response.code, response.message, response.headers.toMultimap(), response.body.string(), response.request.url.toString())
+        }
+    }
+}

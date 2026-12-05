@@ -1,0 +1,278 @@
+package app.muzik.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.core.net.toUri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaSession
+import app.muzik.MainActivity
+import app.muzik.MuzikApp
+import app.muzik.R
+import app.muzik.data.AudioSource
+import app.muzik.data.LEARN_FROM_SKIPS
+import app.muzik.data.RECOMMENDATION_PREFS
+import app.muzik.data.Track
+import app.muzik.data.VIDEO_ID
+import app.muzik.data.YouTube
+import app.muzik.data.mediaArtworkUrl
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+
+private const val SCHEME = "muzik"
+
+fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
+    .setMediaId(id)
+    .setUri("$SCHEME://track/$id")
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(album)
+            .setArtworkUri(mediaArtworkUrl(thumbnail, 544)?.toUri())
+            .setDurationMs(if (durationSeconds > 0) durationSeconds * 1000 else null)
+            .build(),
+    )
+    .build()
+
+fun MediaItem.toTrack(): Track = Track(
+    id = mediaId,
+    title = mediaMetadata.title?.toString().orEmpty(),
+    artist = mediaMetadata.artist?.toString().orEmpty(),
+    album = mediaMetadata.albumTitle?.toString(),
+    thumbnail = mediaMetadata.artworkUri?.toString(),
+    durationSeconds = (mediaMetadata.durationMs ?: 0) / 1000,
+)
+
+internal class PlayHistory {
+    private var recorded: String? = null
+
+    fun played(track: Track?, playing: Boolean, transitioned: Boolean): Track? {
+        if (transitioned) recorded = null
+        if (!playing || track == null || track.id == recorded || !VIDEO_ID.matches(track.id)) return null
+        recorded = track.id
+        return track
+    }
+}
+
+private const val SKIP_MS = 30_000L
+
+internal class ListenTime {
+    private var elapsed = 0L
+    private var runningSince: Long? = null
+
+    fun update(playing: Boolean, now: Long) {
+        elapsed = playedAt(now)
+        runningSince = now.takeIf { playing }
+    }
+
+    fun playedAt(now: Long) = elapsed + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
+}
+
+internal class SkipTracker {
+    private var id: String? = null
+    private var time = ListenTime()
+
+    fun update(id: String?, playing: Boolean, now: Long) {
+        if (id != this.id) {
+            this.id = id
+            time = ListenTime()
+        }
+        time.update(playing, now)
+    }
+
+    fun transition(byUser: Boolean, now: Long): String? {
+        val skipped = id.takeIf { byUser && it != null && VIDEO_ID.matches(it) && time.playedAt(now) in 1 until SKIP_MS }
+        id = null
+        time = ListenTime()
+        return skipped
+    }
+}
+
+sealed interface Sleep {
+    data object Off : Sleep
+    data class At(val elapsedMs: Long) : Sleep
+    data object EndOfTrack : Sleep
+}
+
+suspend fun runSleepTimer(sleep: MutableStateFlow<Sleep>, now: () -> Long, pauseAtEnd: (Boolean) -> Unit, pause: () -> Unit) {
+    sleep.collectLatest { value ->
+        pauseAtEnd(value == Sleep.EndOfTrack)
+        if (value is Sleep.At) {
+            delay(value.elapsedMs - now())
+            pause()
+            sleep.value = Sleep.Off
+        }
+    }
+}
+
+/** Resolves on the device, so YouTube sees the listener's own IP address. */
+class AudioResolver(private val downloadFile: (String) -> File) {
+    private val sources = ConcurrentHashMap<String, AudioSource>()
+
+    @OptIn(UnstableApi::class)
+    fun resolve(spec: DataSpec): DataSpec {
+        if (spec.uri.scheme != SCHEME) return spec
+        val id = spec.uri.lastPathSegment?.takeIf { VIDEO_ID.matches(it) } ?: throw IllegalArgumentException("Invalid track.")
+        val file = downloadFile(id)
+        if (file.exists()) return spec.withUri(Uri.fromFile(file))
+        val cached = sources[id]?.takeIf { it.expiresAt > System.currentTimeMillis() }
+        val source = cached ?: try {
+            YouTube.audio(id, m4aOnly = false).also { sources[id] = it }
+        } catch (cause: Exception) {
+            throw IOException("Could not resolve audio.", cause)
+        }
+        return spec.withUri(source.url.toUri())
+    }
+
+    fun forget() = sources.clear()
+}
+
+@OptIn(UnstableApi::class)
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val queue = MutableStateFlow<List<Track>?>(null)
+    private val saved by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
+    private val recommendations by lazy { getSharedPreferences(RECOMMENDATION_PREFS, MODE_PRIVATE) }
+    private val history = PlayHistory()
+    private val skips = SkipTracker()
+
+    override fun onCreate() {
+        super.onCreate()
+        val app = application as MuzikApp
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(YouTube.mediaUserAgent)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
+        val upstream = DefaultDataSource.Factory(this, http)
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(ResolvingDataSource.Factory(upstream, app.resolver::resolve)))
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && app.sleep.value == Sleep.EndOfTrack) {
+                    app.sleep.value = Sleep.Off
+                }
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val skipped = skips.transition(reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, SystemClock.elapsedRealtime())
+                if (skipped != null && recommendations.getBoolean(LEARN_FROM_SKIPS, true)) scope.launch { app.dao.markSkipped(skipped) }
+            }
+
+            override fun onEvents(player: Player, events: Player.Events) {
+                app.controls.update(player)
+                if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                    skips.update(player.currentMediaItem?.mediaId, player.isPlaying, SystemClock.elapsedRealtime())
+                    val track = history.played(
+                        player.currentMediaItem?.toTrack(),
+                        player.isPlaying,
+                        events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION),
+                    )
+                    if (track != null) scope.launch { app.dao.recordPlay(track) }
+                }
+                if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
+                    queue.value = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
+                }
+                if (events.containsAny(
+                        Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_POSITION_DISCONTINUITY,
+                        Player.EVENT_IS_PLAYING_CHANGED,
+                    )
+                ) savePosition(player)
+            }
+        })
+        scope.launch {
+            restoreQueue(player, app)
+            queue.filterNotNull().collect { app.dao.saveQueue(it) }
+        }
+        scope.launch {
+            runSleepTimer(app.sleep, SystemClock::elapsedRealtime, { player.pauseAtEndOfMediaItems = it }, player::pause)
+        }
+        scope.launch {
+            while (true) {
+                delay(15_000)
+                if (player.isPlaying) savePosition(player)
+            }
+        }
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_logo) })
+        session = MediaLibrarySession.Builder(this, player, LibraryCallback(app, scope) { savedItems(app) })
+            .setSessionActivity(open)
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+
+    private suspend fun restoreQueue(player: Player, app: MuzikApp) {
+        val items = savedItems(app)
+        if (items.mediaItems.isEmpty() || player.mediaItemCount > 0) return
+        player.setMediaItems(items.mediaItems, items.startIndex, items.startPositionMs)
+    }
+
+    private suspend fun savedItems(app: MuzikApp): MediaSession.MediaItemsWithStartPosition {
+        val tracks = app.dao.queue().filter { VIDEO_ID.matches(it.id) }
+        val index = if (tracks.isEmpty()) C.INDEX_UNSET else saved.getInt("index", 0).coerceIn(tracks.indices)
+        return MediaSession.MediaItemsWithStartPosition(
+            tracks.map { it.toMediaItem() },
+            index,
+            saved.getLong("position", 0).coerceAtLeast(0),
+        )
+    }
+
+    private fun savePosition(player: Player) {
+        saved.edit().putInt("index", player.currentMediaItemIndex).putLong("position", player.currentPosition.coerceAtLeast(0)).apply()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = session?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        session?.player?.let(::savePosition)
+        val app = application as MuzikApp
+        scope.cancel()
+        app.sleep.value = Sleep.Off
+        session?.run {
+            player.release()
+            release()
+        }
+        session = null
+        app.controls.stopped()
+        super.onDestroy()
+    }
+}

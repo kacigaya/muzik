@@ -1,0 +1,9 @@
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.ClassFileWriter
+-dontwarn org.mozilla.javascript.tools.**
+-dontwarn javax.script.**
+-dontwarn java.beans.**
+-dontwarn jdk.dynalink.**
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+-keepnames class * extends java.lang.Throwable
+-keep class org.schabi.newpipe.extractor.** { *; }

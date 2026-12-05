@@ -1,0 +1,214 @@
+# Changelog
+
+## 1.1.0
+
+- Search suggests artists while you type. Tap an artist to open their page.
+- On phones, swipe from the edge to see the previous page before you go back.
+- Tapping the artist name in the player no longer shows a press highlight.
+
+Requires Android 8.0 or later. Install `muzik-1.1.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 1.0.0
+
+- Search keeps two music rows above the text suggestions while you type. Songs and albums fill those rows as results arrive.
+- Artist pages show top songs and a larger photo when one is available. Album, playlist, and library pages share the same layout for playback controls.
+- Edit playlists to rename them, remove songs, or change their order. Save when you are done.
+- Turn Shuffle on from the player. The queue shows the order Muzik will play, and you can move or remove upcoming songs.
+- Swipe a song to the right to add it to the queue. The current song shows moving bars while it plays and dots when paused.
+- Home shows placeholders while your mixes and suggestions load. Suggested songs show which mixes they came from or whether the artist is new to you.
+- Library shows whether followed albums and playlists are up to date and how many new songs it found.
+
+Requires Android 8.0 or later. Install `muzik-1.0.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.9.2
+
+- Updated the Guava library from 33.3.1 to 33.7.2. This closes a security flaw in Guava ([GHSA-xxph-c9ww-hj94](https://github.com/google/guava/security/advisories/GHSA-xxph-c9ww-hj94)).
+
+Requires Android 8.0 or later. Install `muzik-0.9.2.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.9.1
+
+- The keyboard opens when you tap Search or the search field.
+
+Requires Android 8.0 or later. Install `muzik-0.9.1.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.9.0
+
+- Phones have a new navigation bar. It floats at the bottom, and the open tab shows its name. Tablets keep the side rail.
+- Search is one screen. The search field stays on the page, with your recent searches, artists, and moods below it. Results for what you type show in the same place.
+- Home keeps your mixes and suggestions for one hour. They no longer change each time a new song starts. A like, a hidden song, or a settings change still updates them at once.
+- Home no longer shows the wrong screen for a moment when the app opens. While suggestions load, Home shows the shape of your mixes and songs.
+- Home has larger section titles and a play button in place of Play all. The logo at the top has no background and no name.
+- Suggested songs no longer show "You play this artist often" or a New artist badge.
+- In the player, tap the artist name to open the artist page.
+- In the player, a long song title or artist name stays on one line and scrolls. The controls no longer move when the title is long.
+- Covers made from video frames lose the solid white or black bands that some videos have at the top and bottom. This also applies to the home screen widget.
+- The Library title is large and bold, like Search.
+- Muzik has its own set of icons, and the logo is bolder.
+
+Requires Android 8.0 or later. Install `muzik-0.9.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.8.0
+
+- Home has a new section, Your mixes. Muzik makes up to 4 mixes from your last song and the songs you play and like most. Each mix comes from the YouTube radio of one song. Tap a mix to see its songs, play it, shuffle it, or save it as a playlist.
+- Suggested for you ranks songs on your phone. A song that is on more of your mixes comes first. Each song shows why it is there, and artists you have not played yet get a New artist badge. Play all plays the whole list.
+- Muzik learns from skips. If you go to another song in the first 30 seconds, that play counts against the song. Old plays count less than new ones.
+- Open the menu on a suggested song to see why you see it. Tap Not interested to hide the song, or Suggest less to rank that artist lower. Both show Undo.
+- Library settings has a new Suggestions page. Turn Learn from skips and Mix in new artists on or off, show hidden songs and artists again, or clear your skip history.
+- Liking a song updates Home at once.
+- Backups now include skips and hidden songs and artists. Muzik still restores older backup files.
+- ListenBrainz scrobbling is removed. After the update, Muzik deletes the saved ListenBrainz token. Listens that were still waiting to be sent are not sent.
+- Fixed: in release builds, Home suggestions could stay empty without an error.
+
+Requires Android 8.0 or later. Install `muzik-0.8.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.7.0
+
+- Muzik checks for a new version at most once every 12 hours. It asks before it updates. If you tap Update, it downloads the new version, checks the file against `SHA256SUMS.txt`, and opens the Android installer. Android may ask you to allow installs from Muzik first.
+- The media controls in the notification and Quick Settings show the Muzik logo.
+- When the song changes, Recently played scrolls back to show it first. Suggested for you keeps its songs until the new ones are ready.
+- Lists show gray placeholder rows while they load: Home suggestions, search results, albums, artists, and lyrics.
+- While you type a search, songs and albums from YouTube Music appear under the songs from your library. Tap a song to play it, or an album to open it. When you search for the same text, the results appear at once.
+- Lyric timing is a small button at the bottom of the lyrics. Tap it to move the lines earlier or later. The lyrics fade out below it.
+- The queue fades out at the top and bottom.
+
+Requires Android 8.0 or later. Install `muzik-0.7.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.6.0
+
+- Search has a new start page. It shows your recent searches, the artists you play most, and six mood and genre tiles. Tap a tile or an artist to search for it.
+- While you type, songs from your library come first. They are your liked songs, songs in your playlists, and downloads. Suggestions show the rest of the term in bold. Tap the arrow next to a suggestion to edit it before you search.
+- The top result is a large card. For a song or an artist, Play and Shuffle play the matching songs from the results.
+- Library search ignores the case of letters such as Ó and Ä. This also applies to search in Android Auto.
+- Songs in the results sit in one rounded group. Albums and playlists scroll in a carousel. The filter buttons change shape when you select one.
+- The Songs filter has Play all and Shuffle buttons.
+- When a search fails, the page shows your downloads that match the search, so you can still play them.
+- Back first returns the filter to All, then clears the results. During the back gesture, the results shrink and the start page shows behind them.
+
+Requires Android 8.0 or later. Install `muzik-0.6.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.5.0
+
+- Menus open as sheets from the bottom of the screen. Each sheet names the song or playlist. Remove and Delete come last, in red.
+- An empty Home page offers three ways to start: search, import a playlist, or restore a backup.
+- Playlists show a grid of their covers and their total length. Rename and Delete moved to the playlist's More menu.
+- Library has a settings button for Scrobbling and backups. New and Import sit next to the Playlists title.
+- When you import a playlist, a song without a match has a Find button. Pick the right song from the results. Tap the pen to rename the playlist.
+- The cover and the play button move between the player, the lyrics, and the queue. The player controls use a color from the cover.
+- The play button shows a loading animation while a song loads. Lyrics fade out at the top and bottom.
+- A cancelled download stops and deletes its file. Failed downloads of followed albums and playlists try again at the next sync.
+- The player shows an error that happened before you opened the app. Player buttons are at least 48 dp.
+
+Requires Android 8.0 or later. Install `muzik-0.5.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.4.0
+
+- Albums open again. The release build removed data that album pages need, so they showed "YouTube did not answer".
+- The album cover in the player is bigger. Lyrics and Queue moved to quiet buttons at the bottom, next to Repeat and the sleep timer.
+- Player icons move: play turns into pause, the heart pops, repeat spins, and the moon tilts. The seek line has round ends.
+- Tap Search and the keyboard opens at once.
+- Cards in Recently played keep the same height, so the page no longer jumps.
+- The home-screen widget crops letterboxed covers to a clean square.
+
+Requires Android 8.0 or later. Install `muzik-0.4.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.3.0
+
+- The player takes its colors from the album cover. The status bar icons follow those colors.
+- Album covers are sharp. Songs from search and radio load their covers at the size of the screen.
+- The mini player floats above the page. It has previous, play, and next buttons. Swipe it left or right to change songs.
+- Search starts with your recent searches, and suggestions put them first. Results open with a top result, then songs, albums, artists, and playlists. Use the chips to see one type at a time.
+- The lyrics view has a small clock button to fix the timing of the lines.
+- The seek bar is thicker. The player fits on the screen, so the sleep timer text stays above the navigation bar.
+
+Requires Android 8.0 or later. Install `muzik-0.3.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.2.0
+
+- Pull the mini player up to open the player, and pull it down to close it. The player follows your finger. You can also drag a list down from its top to close it.
+- The back gesture now shows the previous page as you swipe. With the player open, back closes the player first.
+- Search shows suggestions while you type.
+- Album covers and artist photos load at the size of the screen, so large covers are sharp.
+- Titles, song names, and buttons use heavier type. Home shows the Muzik logo.
+
+Requires Android 8.0 or later. Install `muzik-0.2.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.1.0-alpha.6
+
+- Send plays to ListenBrainz from **Library → Scrobbling**. Enter your ListenBrainz token to turn it on.
+- Muzik saves listens while you are offline and sends them when you reconnect. Turning scrobbling off clears queued listens. Backups exclude your token.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.6.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.1.0-alpha.5
+
+Muzik has a new look, based on Material 3 Expressive, with the Allo typeface.
+
+- The player fills the screen with color. The seek bar waves while music plays. The Play and Pause button changes shape when you press it.
+- Switch between Playing, Lyrics, and Queue with one button group.
+- The mini player floats above the navigation bar and shows progress around the Play button.
+- Album and artist pages have a large cover and title. Artist photos have a scalloped shape.
+- Liked songs and Downloads are colored cards at the top of Library.
+- The song that plays now is highlighted in every list.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.5.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.1.0-alpha.4
+
+- Back up liked songs, playlists, follows, and play history to a JSON file. Restore merges them into your library.
+- Import YouTube playlists, public Spotify playlists, and CSV files. Review matches before saving a local playlist. Spotify's public preview shows up to 100 songs.
+- Export a downloaded song as a tagged M4A for other music apps. Muzik keeps the private original. Album and cover art tags depend on the available metadata.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.4.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
+## 0.1.0-alpha.3
+
+Muzik now has a Home tab, artist pages, and better lyrics.
+
+- Home shows your recently played and most played songs, and suggests songs based on your last song. Your play history stays on your phone.
+- Search finds artists. An artist page shows their albums and songs.
+- Move lyrics earlier or later when they are out of sync. Muzik remembers this for each song.
+- Lyrics in other scripts, such as Korean or Russian, get a romanized line on Android 10 and later. Japanese kanji come out as Mandarin pinyin.
+
+Known limits:
+
+- Downloads stay private to Muzik and have no tags.
+- If YouTube blocks your network, try another network, such as mobile data.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.3.apk` over the previous version, and check it against `SHA256SUMS.txt`.
+
+## 0.1.0-alpha.2
+
+Muzik now keeps your queue and adds a sleep timer.
+
+- Drag a song in the queue to move it. Press and hold a song first. With TalkBack, use the Move up and Move down actions.
+- Repeat the whole queue or one song.
+- The queue, the current song, and the position stay when Android stops Muzik. Press play to continue.
+- Set a sleep timer that pauses after 15, 30, 45, or 60 minutes, or at the end of the song.
+
+Known limits:
+
+- Downloads stay private to Muzik and have no tags.
+- If YouTube blocks your network, try another network, such as mobile data.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.2.apk` over the previous version, and check it against `SHA256SUMS.txt`.
+
+## 0.1.0-alpha.1
+
+First alpha of Muzik for Android. Muzik now runs on the phone, so YouTube sees your own IP address. It replaces the old self-hosted web app and needs no server.
+
+- Search YouTube Music for songs, albums, and playlists.
+- Stream with background playback, lock-screen controls, and Bluetooth controls.
+- Like songs and build playlists on the phone.
+- Download songs, albums, and playlists for offline play.
+- Follow an album or playlist. Muzik checks it every 12 hours and downloads new tracks.
+- Read synced lyrics from LRCLIB. Tap a line to jump to it.
+- Use a navigation rail and side-by-side panes on tablets and foldables.
+
+Known limits:
+
+- Downloads stay private to Muzik and have no tags.
+- Android does not keep the queue after it stops the app.
+- If YouTube blocks your network, try another network, such as mobile data.
+
+Requires Android 8.0 or later. Install `muzik-0.1.0-alpha.1.apk` and check it against `SHA256SUMS.txt`.

@@ -1,0 +1,1106 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package app.muzik.ui
+
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
+import android.os.SystemClock
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.key
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.runtime.State
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import kotlin.math.PI
+import kotlin.math.sin
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.animation.AnimatedVisibility
+import app.muzik.data.DownloadState
+import app.muzik.data.Track
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import kotlin.math.abs
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.lerp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.MarqueeSpacing
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
+import androidx.media3.common.Player
+import kotlin.math.roundToInt
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.unit.IntOffset
+import app.muzik.R
+import app.muzik.data.currentLine
+import app.muzik.data.formatOffset
+import app.muzik.data.romanize
+import app.muzik.playback.Sleep
+import kotlinx.coroutines.delay
+
+val MINI_PLAYER_HEIGHT = 64.dp
+
+@Composable
+fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: Boolean, openArtist: (Track) -> Unit, onOpenChange: (Boolean) -> Unit) {
+    val state by model.player.collectAsState()
+    if (state.current == null) return
+    val scope = rememberCoroutineScope()
+    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val progress = remember { Animatable(if (open) 1f else 0f) }
+    val range = slot.top.coerceAtLeast(1f)
+    fun moveBy(delta: Float) {
+        val next = (progress.value - delta / range).coerceIn(0f, 1f)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { progress.snapTo(next) }
+        if (next == 0f || next == 1f) onOpenChange(next == 1f)
+    }
+    fun settle(velocity: Float) {
+        val target = sheetTarget(progress.value, velocity / range)
+        scope.launch { progress.animateTo(target, spring, initialVelocity = -velocity / range) }
+        onOpenChange(target == 1f)
+    }
+    LaunchedEffect(open) {
+        val target = if (open) 1f else 0f
+        if (progress.targetValue != target) progress.animateTo(target, spring)
+    }
+    val back = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        back,
+        isBackEnabled = open,
+        onBackCancelled = { scope.launch { progress.animateTo(1f, spring) } },
+        onBackCompleted = { onOpenChange(false) },
+    )
+    LaunchedEffect(back) {
+        snapshotFlow { (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress }
+            .collect { swipe -> if (swipe != null) progress.snapTo(1f - swipe * 0.15f) }
+    }
+    val scroll = remember(range) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0f || progress.value >= 1f) return Offset.Zero
+                moveBy(available.y)
+                return Offset(0f, available.y)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+                moveBy(available.y)
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (progress.value <= 0f || progress.value >= 1f) return Velocity.Zero
+                settle(available.y)
+                return available
+            }
+        }
+    }
+    val scheme = rememberArtworkScheme(state.current?.thumbnail)
+    val showMini by remember { derivedStateOf { progress.value < 0.25f } }
+    val showFull by remember { derivedStateOf { progress.value > 0f } }
+    val expanded by remember { derivedStateOf { progress.value > 0.5f } }
+    SystemBarIcons(light = scheme.primaryContainer.luminance() > 0.5f, enabled = expanded)
+    MaterialTheme(colorScheme = scheme) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val full = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            Box(
+                Modifier
+                    .layout { measurable, _ ->
+                        val bounds = lerp(slot, full, progress.value.coerceIn(0f, 1f))
+                        val width = bounds.width.roundToInt()
+                        val height = bounds.height.roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(width, height))
+                        layout(width, height) { placeable.place(bounds.left.roundToInt(), bounds.top.roundToInt()) }
+                    }
+                    .graphicsLayer {
+                        shape = RoundedCornerShape(lerp(20.dp, 0.dp, progress.value.coerceIn(0f, 1f)))
+                        clip = true
+                        shadowElevation = (1f - progress.value.coerceIn(0f, 1f)) * 6.dp.toPx()
+                    }
+                    .drawBehind { drawRect(scheme.primaryContainer) }
+                    .nestedScroll(scroll)
+                    .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) }),
+            ) {
+                if (showFull) {
+                    FullPlayer(
+                        model, actions, state, openArtist, onClose = { onOpenChange(false) },
+                        Modifier
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(Constraints.fixed(full.width.roundToInt(), full.height.roundToInt()))
+                                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+                            }
+                            .graphicsLayer { alpha = ((progress.value - 0.15f) / 0.6f).coerceIn(0f, 1f) },
+                    )
+                }
+                if (showMini) {
+                    MiniPlayer(state, model, onOpen = { onOpenChange(true) }, Modifier.graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) })
+                }
+            }
+    }
+    }
+}
+
+@Composable
+private fun SystemBarIcons(light: Boolean, enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, light, enabled) {
+        val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        val before = bars?.let { it.isAppearanceLightStatusBars to it.isAppearanceLightNavigationBars }
+        if (enabled && bars != null) {
+            bars.isAppearanceLightStatusBars = light
+            bars.isAppearanceLightNavigationBars = light
+        }
+        onDispose {
+            if (bars != null && before != null) {
+                bars.isAppearanceLightStatusBars = before.first
+                bars.isAppearanceLightNavigationBars = before.second
+            }
+        }
+    }
+}
+
+fun sheetTarget(progress: Float, velocity: Float): Float = when {
+    velocity < -0.4f -> 1f
+    velocity > 0.4f -> 0f
+    progress > 0.5f -> 1f
+    else -> 0f
+}
+
+@Composable
+private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, onOpen: () -> Unit, modifier: Modifier) {
+    val track = state.current ?: return
+    val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val swipe = remember { Animatable(0f) }
+    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
+        BoxWithConstraints(modifier.fillMaxWidth().height(MINI_PLAYER_HEIGHT)) {
+            val skipAt = constraints.maxWidth * 0.3f
+            Row(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        translationX = swipe.value
+                        alpha = 1f - (abs(swipe.value) / constraints.maxWidth).coerceIn(0f, 0.6f)
+                    }
+                    .draggable(
+                        rememberDraggableState { delta -> scope.launch(start = CoroutineStart.UNDISPATCHED) { swipe.snapTo(swipe.value + delta) } },
+                        Orientation.Horizontal,
+                        onDragStopped = {
+                            when {
+                                swipe.value < -skipAt && state.hasNext -> model.next()
+                                swipe.value > skipAt -> model.previous()
+                            }
+                            swipe.animateTo(0f, spring)
+                        },
+                    )
+                    .clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen)
+                    .padding(start = 8.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Artwork(track.thumbnail, 48.dp, Modifier.padding(end = 8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (state.error != null) {
+                        Text(state.error, style = MaterialTheme.typography.bodyMedium, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                IconButton(model::previous) {
+                    Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
+                }
+                PlayPause(state, model, Modifier.size(48.dp), iconSize = 22.dp, playingCorner = 14.dp)
+                IconButton(model::next, enabled = state.hasNext) {
+                    Icon(painterResource(R.drawable.ic_skip_next), "Next track")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayPause(state: PlayerState, model: MuzikViewModel, modifier: Modifier, iconSize: Dp, playingCorner: Dp) {
+    val corner by animateDpAsState(if (state.playing) playingCorner else 48.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "play shape")
+    FilledIconButton(
+        model::toggle,
+        modifier.semantics {
+            contentDescription = if (state.playing) "Pause" else "Play"
+            if (state.buffering) stateDescription = "Loading"
+        },
+        shape = RoundedCornerShape(corner),
+    ) {
+        val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+        AnimatedContent(
+            state.buffering,
+            transitionSpec = { fadeIn(effects) + scaleIn(spatial, initialScale = 0.6f) togetherWith fadeOut(effects) + scaleOut(spatial, targetScale = 0.6f) },
+            contentAlignment = Alignment.Center,
+            label = "play loading",
+        ) { loading ->
+            if (loading) LoadingIndicator(Modifier.size(iconSize * 1.6f), color = LocalContentColor.current) else PlayPauseGlyph(state.playing, iconSize)
+        }
+    }
+}
+
+@Composable
+private fun PlayPauseGlyph(playing: Boolean, size: Dp) {
+    val morph = animateFloatAsState(if (playing) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "play pause")
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(size)) {
+        val unit = this.size.minDimension / 24f
+        val t = morph.value.coerceIn(-0.1f, 1.1f)
+        fun mix(play: Float, pause: Float) = (play + (pause - play) * t) * unit
+        val left = Path().apply {
+            moveTo(mix(8f, 6f), mix(5f, 5f))
+            lineTo(mix(13.5f, 10f), mix(8.5f, 5f))
+            lineTo(mix(13.5f, 10f), mix(15.5f, 19f))
+            lineTo(mix(8f, 6f), mix(19f, 19f))
+            close()
+        }
+        val right = Path().apply {
+            moveTo(mix(13.5f, 14f), mix(8.5f, 5f))
+            lineTo(mix(19f, 18f), mix(12f, 5f))
+            lineTo(mix(19f, 18f), mix(12f, 19f))
+            lineTo(mix(13.5f, 14f), mix(15.5f, 19f))
+            close()
+        }
+        val round = Stroke(width = 2f * unit, join = StrokeJoin.Round)
+        for (path in listOf(left, right)) {
+            drawPath(path, color)
+            drawPath(path, color, style = round)
+        }
+    }
+}
+
+@Composable
+private fun popScale(key: Any?): State<Float> {
+    val scale = remember { Animatable(1f) }
+    var first by remember { mutableStateOf(true) }
+    val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    LaunchedEffect(key) {
+        if (first) {
+            first = false
+        } else {
+            scale.snapTo(0.72f)
+            scale.animateTo(1f, spring)
+        }
+    }
+    return scale.asState()
+}
+
+@Composable
+private fun SkipButton(next: Boolean, enabled: Boolean, onClick: () -> Unit, colors: IconButtonColors) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val corner by animateDpAsState(if (pressed) 20.dp else 36.dp, spatial, label = "skip shape")
+    val nudge by animateDpAsState(if (pressed) (if (next) 6.dp else (-6).dp) else 0.dp, spatial, label = "skip nudge")
+    FilledIconButton(
+        onClick,
+        Modifier.size(72.dp, 96.dp),
+        enabled = enabled,
+        shape = RoundedCornerShape(corner),
+        colors = colors,
+        interactionSource = interaction,
+    ) {
+        Icon(
+            painterResource(if (next) R.drawable.ic_skip_next else R.drawable.ic_skip_previous),
+            if (next) "Next track" else "Previous track",
+            Modifier.size(32.dp).graphicsLayer { translationX = nudge.toPx() },
+        )
+    }
+}
+
+@Composable
+private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: PlayerState, openArtist: (Track) -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    val track = state.current ?: return
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
+    val closeFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { closeFocus.requestFocus() }
+    CompositionLocalProvider(LocalContentColor provides onContainer) {
+        Box(modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(64.dp, 48.dp)
+                            .focusRequester(closeFocus)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClick = onClose)
+                            .semantics { contentDescription = "Close player" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(32.dp, 4.dp).background(onContainer.copy(alpha = 0.4f), CircleShape))
+                    }
+                }
+                val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                SharedTransitionLayout(Modifier.fillMaxWidth().weight(1f)) {
+                    AnimatedContent(
+                        tab,
+                        transitionSpec = {
+                            val down = targetState == 0
+                            fadeIn(effects) + slideInVertically(slide) { if (down) -it / 12 else it / 12 } togetherWith
+                                fadeOut(effects) + slideOutVertically(slide) { if (down) it / 12 else -it / 12 }
+                        },
+                        label = "player view",
+                    ) { shown ->
+                        val artwork = Modifier.sharedElement(rememberSharedContentState("artwork"), this@AnimatedContent)
+                        val play = Modifier.sharedElement(rememberSharedContentState("play"), this@AnimatedContent)
+                        Column(Modifier.fillMaxSize()) {
+                            if (shown != 0) NowPlayingHeader(state, model, artwork, play)
+                            when (shown) {
+                                0 -> Playing(model, state, actions, artwork, play, openArtist)
+                                1 -> LyricsView(model, state)
+                                else -> QueueView(model, state)
+                            }
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ShuffleButton(state.shuffled, model::toggleShuffle)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PlayerTab("Lyrics", R.drawable.ic_lyrics, tab == 1) { tab = if (tab == 1) 0 else 1 }
+                        PlayerTab("Queue", R.drawable.ic_queue_music, tab == 2) { tab = if (tab == 2) 0 else 2 }
+                    }
+                    RepeatButton(state.repeatMode, model::cycleRepeat)
+                }
+            }
+        }
+    }
+    LaunchedEffect(track.id, tab) { if (tab == 1) model.loadLyrics(track) }
+}
+
+@Composable
+private fun PlayerTab(label: String, icon: Int, selected: Boolean, onClick: () -> Unit) {
+    val content = LocalContentColor.current
+    val accent = MaterialTheme.colorScheme.primary
+    val background by animateColorAsState(
+        if (selected) accent.copy(alpha = 0.16f) else Color.Transparent,
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "tab background",
+    )
+    val tint = if (selected) accent else content.copy(alpha = 0.72f)
+    Row(
+        Modifier.clip(CircleShape).background(background)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val pop by popScale(selected)
+        Icon(painterResource(icon), null, Modifier.size(20.dp).graphicsLayer { scaleX = pop; scaleY = pop }, tint = tint)
+        Text(label, style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge, color = tint)
+    }
+}
+
+private object PlayerArtworkShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
+        RoundedCornerShape(minOf(size.minDimension / 4, with(density) { 32.dp.toPx() })).createOutline(size, layoutDirection, density)
+}
+
+@Composable
+private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork: Modifier, play: Modifier) {
+    val track = state.current ?: return
+    Row(
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Artwork(track.thumbnail, 48.dp, artwork, shape = PlayerArtworkShape)
+        Column(Modifier.weight(1f)) {
+            Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        PlayPause(state, model, play.size(48.dp), iconSize = 22.dp, playingCorner = 14.dp)
+    }
+}
+
+@Composable
+private fun WavySeekTrack(fraction: () -> Float, playing: Boolean, color: Color, trackColor: Color) {
+    val amplitude = animateFloatAsState(if (playing) 1f else 0f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "wave height")
+    val phase = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var last = -1L
+        while (true) {
+            withInfiniteAnimationFrameMillis { now ->
+                if (last >= 0) phase.floatValue += (now - last) / 1800f
+                last = now
+            }
+        }
+    }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(Modifier.fillMaxWidth().height(28.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
+        val stroke = 10.dp.toPx()
+        val start = stroke / 2
+        val end = size.width - stroke / 2
+        val center = size.height / 2
+        val x = start + (end - start) * fraction().coerceIn(0f, 1f)
+        val gap = 8.dp.toPx()
+        if (end > x + gap) drawLine(trackColor, Offset(x + gap, center), Offset(end, center), stroke, StrokeCap.Round)
+        drawCircle(color, 2.dp.toPx(), Offset(end, center))
+        if (x <= start) {
+            drawCircle(color, stroke / 2, Offset(start, center))
+            return@Canvas
+        }
+        val wavelength = 36.dp.toPx()
+        val height = 3.5.dp.toPx() * amplitude.value
+        val path = Path()
+        var px = start
+        while (true) {
+            val taper = minOf(1f, (px - start) / (wavelength / 2), (x - px) / (wavelength / 2))
+            val py = center + height * taper * sin(((px - start) / wavelength - phase.floatValue) * 2f * PI.toFloat())
+            if (px == start) path.moveTo(px, py) else path.lineTo(px, py)
+            if (px >= x) break
+            px = minOf(px + 2f, x)
+        }
+        drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackActions, artworkModifier: Modifier, play: Modifier, openArtist: (Track) -> Unit) {
+    val track = state.current ?: return
+    val liked by model.likedIds.collectAsState()
+    val downloads by model.downloads.collectAsState()
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var sleeping by rememberSaveable { mutableStateOf(false) }
+    val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
+    val accent = MaterialTheme.colorScheme.primary
+    val tint = accent.copy(alpha = 0.16f)
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+            Artwork(track.thumbnail, minOf(480.dp, maxWidth, maxHeight), artworkModifier, shape = PlayerArtworkShape)
+        }
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                MarqueeText(track.title, MaterialTheme.typography.headlineMediumEmphasized)
+                Box(
+                    Modifier.heightIn(min = 48.dp)
+                        .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Open artist") { openArtist(track) },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    MarqueeText(track.artist, MaterialTheme.typography.bodyLarge, onContainer.copy(alpha = 0.8f))
+                }
+            }
+            val isLiked = track.id in liked
+            val likeCorner by animateDpAsState(if (isLiked) 16.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "like shape")
+            FilledIconButton(
+                { actions.onLike(track) },
+                Modifier.size(48.dp),
+                shape = RoundedCornerShape(likeCorner),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = if (isLiked) accent else tint,
+                    contentColor = if (isLiked) MaterialTheme.colorScheme.onPrimary else accent,
+                ),
+            ) {
+                key(track.id) {
+                    val pop by popScale(isLiked)
+                    Icon(
+                        painterResource(if (isLiked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline),
+                        if (isLiked) "Remove from liked songs" else "Add to liked songs",
+                        Modifier.graphicsLayer { scaleX = pop; scaleY = pop },
+                    )
+                }
+            }
+            FilledIconButton(
+                { menu = true },
+                Modifier.size(48.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = accent),
+            ) {
+                Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}")
+            }
+        }
+        val duration = state.durationMs.coerceAtLeast(1)
+        val slider = remember(duration) { SliderState(state.positionMs.toFloat().coerceIn(0f, duration.toFloat()), 0, 0f..duration.toFloat()) }
+        LaunchedEffect(slider, state.positionMs) { if (!slider.isDragging) slider.value = state.positionMs.toFloat() }
+        val shown = slider.value
+        val seekInteraction = remember { MutableInteractionSource() }
+        Column(Modifier.padding(horizontal = 8.dp)) {
+            Slider(
+                state = slider,
+                onValueChange = { slider.value = it },
+                onValueChangeFinished = { model.seek(slider.value.toLong()) },
+                enabled = state.durationMs > 0,
+                colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
+                interactionSource = seekInteraction,
+                thumb = {
+                    SliderDefaults.Thumb(
+                        interactionSource = seekInteraction,
+                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
+                        enabled = state.durationMs > 0,
+                        thumbSize = DpSize(10.dp, 44.dp),
+                    )
+                },
+                track = {
+                    WavySeekTrack({ slider.coercedValueAsFraction }, state.playing, MaterialTheme.colorScheme.primary, onContainer.copy(alpha = 0.22f))
+                },
+                modifier = Modifier.semantics { stateDescription = "${formatTime(shown.toLong())} of ${formatTime(state.durationMs)}" },
+            )
+            Row {
+                Text(formatTime(shown.toLong()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                Text(if (state.durationMs > 0) formatTime(state.durationMs) else "--:--", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val side = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = accent)
+            SkipButton(next = false, enabled = true, onClick = model::previous, colors = side)
+            PlayPause(state, model, play.size(144.dp, 96.dp), iconSize = 40.dp, playingCorner = 28.dp)
+            SkipButton(next = true, enabled = state.hasNext, onClick = model::next, colors = side)
+        }
+        SleepStatus(model)
+        state.error?.let { error ->
+            Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            TextButton(model::retry) { Text("Retry") }
+        }
+    }
+    if (menu) {
+        val download = downloads[track.id]
+        ActionSheet(
+            onDismiss = { menu = false },
+            header = { TrackSheetHeader(track) },
+            actions = buildList {
+                add(SheetAction("Go to artist", R.drawable.ic_music_note) { openArtist(track) })
+                add(SheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
+                if (download == null || download == DownloadState.FAILED) add(SheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
+                if (download == DownloadState.DONE) add(SheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
+                add(SheetAction("Sleep timer", R.drawable.ic_bedtime) { sleeping = true })
+                if (download == DownloadState.DONE || download == DownloadState.QUEUED) {
+                    add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) { actions.onRemoveDownload(track) })
+                }
+            },
+        )
+    }
+    if (sleeping) SleepSheet(model) { sleeping = false }
+}
+
+@Composable
+private fun RepeatButton(mode: Int, onClick: () -> Unit) {
+    val (icon, label) = when (mode) {
+        Player.REPEAT_MODE_ALL -> R.drawable.ic_repeat to "All"
+        Player.REPEAT_MODE_ONE -> R.drawable.ic_repeat_one to "One"
+        else -> R.drawable.ic_repeat to "Off"
+    }
+    var turns by remember { mutableIntStateOf(0) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(mode) { if (first) first = false else turns++ }
+    val spin by animateFloatAsState(turns * 360f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "repeat spin")
+    ToggleIcon(mode != Player.REPEAT_MODE_OFF, onClick, Modifier.semantics { stateDescription = label }) {
+        Icon(painterResource(icon), "Repeat", Modifier.graphicsLayer { rotationZ = spin })
+    }
+}
+
+@Composable
+private fun ToggleIcon(on: Boolean, onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+    val corner by animateDpAsState(if (on) 12.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "toggle shape")
+    FilledIconButton(
+        onClick,
+        modifier,
+        shape = RoundedCornerShape(corner),
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = if (on) MaterialTheme.colorScheme.primary else Color.Transparent,
+            contentColor = if (on) MaterialTheme.colorScheme.onPrimary else LocalContentColor.current,
+        ),
+        content = content,
+    )
+}
+
+private val SLEEP_MINUTES = listOf(15, 30, 45, 60)
+
+fun sleepLabel(sleep: Sleep, nowMs: Long): String? = when (sleep) {
+    Sleep.Off -> null
+    Sleep.EndOfTrack -> "Pauses after this song"
+    is Sleep.At -> "Pauses in ${((sleep.elapsedMs - nowMs + 59_999) / 60_000).coerceAtLeast(1)} min"
+}
+
+@Composable
+private fun ShuffleButton(on: Boolean, onClick: () -> Unit) {
+    val pop by popScale(on)
+    ToggleIcon(on, onClick, Modifier.semantics { stateDescription = if (on) "On" else "Off" }) {
+        Icon(painterResource(R.drawable.ic_shuffle), "Shuffle", Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
+    }
+}
+
+@Composable
+private fun SleepSheet(model: MuzikViewModel, onDismiss: () -> Unit) {
+    val sleep by model.sleep.collectAsState()
+    ActionSheet(
+        onDismiss = onDismiss,
+        header = { SheetTitle("Sleep timer") },
+        actions = buildList {
+            for (minutes in SLEEP_MINUTES) {
+                add(SheetAction(if (minutes == 60) "1 hour" else "$minutes minutes", R.drawable.ic_timer) {
+                    model.setSleep(Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L))
+                })
+            }
+            add(SheetAction("End of song", R.drawable.ic_music_note) { model.setSleep(Sleep.EndOfTrack) })
+            if (sleep != Sleep.Off) add(SheetAction("Turn off timer", R.drawable.ic_close) { model.setSleep(Sleep.Off) })
+        },
+    )
+}
+
+@Composable
+private fun SleepStatus(model: MuzikViewModel) {
+    val sleep by model.sleep.collectAsState()
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(sleep) {
+        while (sleep is Sleep.At) {
+            now = SystemClock.elapsedRealtime()
+            delay(1_000)
+        }
+    }
+    Text(sleepLabel(sleep, now).orEmpty(), style = MaterialTheme.typography.labelLargeEmphasized)
+}
+
+@Composable
+private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
+    val track = state.current ?: return
+    val lyrics by model.lyrics.collectAsState()
+    val offset by model.lyricsOffset.collectAsState()
+    val synced = (lyrics as? Loadable.Ready)?.value?.synced == true
+    Box(Modifier.fillMaxSize()) {
+        when (val current = lyrics) {
+            Loadable.Idle, Loadable.Loading -> LyricsSkeleton()
+            is Loadable.Failed -> Message("Could not load lyrics.", "Try again") { model.loadLyrics(track) }
+            is Loadable.Ready -> {
+                val value = current.value ?: return@Box Message("No lyrics found for this song.")
+                if (!value.synced) {
+                    val text = remember(value) { value.text.lines().joinToString("\n") { line -> romanize(line)?.let { "$line\n$it" } ?: line } }
+                    Column(Modifier.fadeEdges().verticalScroll(rememberScrollState()).padding(24.dp)) {
+                        Text(text, style = MaterialTheme.typography.titleLarge)
+                        LyricsCredit()
+                    }
+                    return@Box
+                }
+                val romanized = remember(value) { value.lines.map { romanize(it.text) } }
+                val active = currentLine(value.lines, state.positionMs - offset)
+                val list = rememberLazyListState()
+                LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
+                LazyColumn(
+                    state = list,
+                    modifier = Modifier.fadeEdges(bottom = 88.dp).padding(horizontal = 24.dp),
+                    contentPadding = PaddingValues(top = 24.dp, bottom = 88.dp),
+                ) {
+                    itemsIndexed(value.lines) { index, line ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Play from this line") { model.seek((line.timeMs + offset).coerceAtLeast(0)) }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                line.text.ifBlank { "♪" },
+                                style = if (index == active) MaterialTheme.typography.headlineSmallEmphasized else MaterialTheme.typography.titleLarge,
+                                color = if (index == active) MaterialTheme.colorScheme.primary else LocalContentColor.current.copy(alpha = 0.55f),
+                            )
+                            romanized[index]?.let {
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
+                            }
+                        }
+                    }
+                    item { LyricsCredit() }
+                }
+            }
+        }
+        if (synced) LyricsTiming(offset, model, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
+    }
+}
+
+@Composable
+private fun LyricsSkeleton() {
+    val color = LocalContentColor.current.copy(alpha = 0.14f)
+    Column(Modifier.fillMaxWidth().padding(24.dp).skeleton(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        for (width in listOf(0.72f, 0.5f, 0.84f, 0.6f, 0.42f, 0.68f)) Bone(width, 20.dp, color)
+    }
+}
+
+@Composable
+private fun LyricsTiming(offset: Long, model: MuzikViewModel, modifier: Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val content = LocalContentColor.current
+    val quiet = content.copy(alpha = 0.72f)
+    val background by animateColorAsState(
+        content.copy(alpha = if (open) 0.12f else 0.06f),
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "timing background",
+    )
+    Row(
+        modifier.clip(CircleShape).background(background)
+            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (open) {
+            IconButton({ model.shiftLyrics(-500) }) {
+                Icon(painterResource(R.drawable.ic_remove), "Show lines earlier", Modifier.size(18.dp), tint = quiet)
+            }
+            Text(
+                offsetLabel(offset),
+                style = MaterialTheme.typography.labelLarge,
+                color = quiet,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 48.dp).semantics { stateDescription = formatOffset(offset) },
+            )
+            IconButton({ model.shiftLyrics(500) }) {
+                Icon(painterResource(R.drawable.ic_add), "Show lines later", Modifier.size(18.dp), tint = quiet)
+            }
+            if (offset != 0L) TextButton(model::resetLyricsOffset) { Text("Reset", style = MaterialTheme.typography.labelLarge, color = quiet) }
+        }
+        IconButton({ open = !open }, Modifier.semantics { stateDescription = if (open) "Open" else formatOffset(offset) }) {
+            Icon(
+                painterResource(R.drawable.ic_timer),
+                "Lyric timing",
+                Modifier.size(20.dp),
+                tint = content.copy(alpha = if (open || offset != 0L) 0.9f else 0.55f),
+            )
+        }
+    }
+}
+
+private fun Modifier.fadeEdges(top: Dp = 32.dp, bottom: Dp = top) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val start = (top.toPx() / size.height).coerceIn(0f, 0.5f)
+        val end = (bottom.toPx() / size.height).coerceIn(0f, 0.5f)
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, start to Color.Black, 1f - end to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
+private fun Modifier.fadeSides(width: Dp) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val edge = (width.toPx() / size.width).coerceIn(0f, 0.5f)
+        drawRect(
+            Brush.horizontalGradient(0f to Color.Transparent, edge to Color.Black, 1f - edge to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
+@Composable
+private fun MarqueeText(text: String, style: TextStyle, color: Color = Color.Unspecified) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val overflows = remember(text, style, constraints.maxWidth) {
+            measurer.measure(text, style, maxLines = 1, softWrap = false).size.width > constraints.maxWidth
+        }
+        Text(
+            text,
+            style = style,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            modifier = if (overflows) {
+                Modifier.fadeSides(16.dp).basicMarquee(Int.MAX_VALUE, initialDelayMillis = 2000, spacing = MarqueeSpacing(48.dp))
+            } else {
+                Modifier
+            },
+        )
+    }
+}
+
+fun offsetLabel(offsetMs: Long): String = if (offsetMs == 0L) "0.0 s" else "%+.1f s".format(java.util.Locale.US, offsetMs / 1000.0)
+
+@Composable
+private fun LyricsCredit() {
+    Text(
+        "Lyrics from LRCLIB",
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalContentColor.current.copy(alpha = 0.6f),
+        modifier = Modifier.padding(vertical = 24.dp),
+    )
+}
+
+@Composable
+private fun QueueView(model: MuzikViewModel, state: PlayerState) {
+    var dragged by remember { mutableStateOf<Int?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val current = state.index
+    val upNext = state.queue.drop(current + 1)
+    val first = current + 1
+    LazyColumn(Modifier.fillMaxSize().fadeEdges(), contentPadding = PaddingValues(vertical = 16.dp)) {
+        if (current > 0) {
+            item(key = "label-played") { QueueLabel("Played") }
+            itemsIndexed(state.queue.take(current), key = { index, track -> "$index-${track.id}" }) { index, track ->
+                QueueRow(model, track, index, playing = false, played = true)
+            }
+        }
+        if (current >= 0) {
+            item(key = "label-now") { QueueLabel("Now playing") }
+            item(key = "$current-${state.queue[current].id}") { QueueRow(model, state.queue[current], current, playing = true, played = false) }
+        }
+        item(key = "label-next") {
+            QueueLabel(listOfNotNull("Up next", count(upNext.size, "song").takeIf { upNext.isNotEmpty() }, lengthLabel(upNext)).joinToString(" · ")) {
+                if (upNext.isNotEmpty()) TextButton(model::clearUpNext) { Text("Clear", color = MaterialTheme.colorScheme.primary) }
+            }
+        }
+        if (upNext.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    "Add songs with the menu on each song, or swipe a song to the right.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalContentColor.current.copy(alpha = 0.75f),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            }
+        }
+        itemsIndexed(upNext, key = { local, track -> "${first + local}-${track.id}" }) { local, track ->
+            val index = first + local
+            val moving = dragged == index
+            QueueRow(
+                model, track, index, playing = false, played = false, moving = moving,
+                modifier = Modifier
+                    .pointerInput(index, upNext.size) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                dragged = index
+                                offset = 0f
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                offset += amount.y
+                            },
+                            onDragEnd = {
+                                model.moveInQueue(index, first + queueTarget(local, offset, size.height, upNext.size))
+                                dragged = null
+                                offset = 0f
+                            },
+                            onDragCancel = {
+                                dragged = null
+                                offset = 0f
+                            },
+                        )
+                    }
+                    .zIndex(if (moving) 1f else 0f)
+                    .graphicsLayer {
+                        translationY = if (moving) offset else 0f
+                        shadowElevation = if (moving) 6.dp.toPx() else 0f
+                        shape = RoundedCornerShape(24.dp)
+                    }
+                    .semantics {
+                        customActions = listOfNotNull(
+                            if (local > 0) CustomAccessibilityAction("Move up") { model.moveInQueue(index, index - 1); true } else null,
+                            if (local < upNext.lastIndex) CustomAccessibilityAction("Move down") { model.moveInQueue(index, index + 1); true } else null,
+                            CustomAccessibilityAction("Remove from queue") { model.removeFromQueue(index); true },
+                        )
+                    },
+            )
+        }
+    }
+}
+
+@Composable
+private fun QueueLabel(text: String, action: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 24.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f).semantics { heading() })
+        action()
+    }
+}
+
+@Composable
+private fun QueueRow(
+    model: MuzikViewModel,
+    track: Track,
+    index: Int,
+    playing: Boolean,
+    played: Boolean,
+    modifier: Modifier = Modifier,
+    moving: Boolean = false,
+) {
+    val content = MaterialTheme.colorScheme.onPrimaryContainer.let { if (played) it.copy(alpha = 0.5f) else it }
+    val row: @Composable () -> Unit = {
+        ListItem(
+            headlineContent = {
+                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium)
+            },
+            supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingContent = { Artwork(track.thumbnail, 48.dp, Modifier.alpha(if (played) 0.5f else 1f)) },
+            trailingContent = { if (!playing && !played) Icon(painterResource(R.drawable.ic_drag_handle), null, Modifier.padding(12.dp)) },
+            colors = ListItemDefaults.colors(
+                containerColor = when {
+                    moving -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    playing -> lerp(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, 0.14f)
+                    else -> MaterialTheme.colorScheme.primaryContainer
+                },
+                headlineColor = content,
+                supportingColor = content.copy(alpha = content.alpha * 0.8f),
+                trailingIconColor = content,
+            ),
+            modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Play") { model.select(index) },
+        )
+    }
+    val shaped = modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
+    if (playing) {
+        Box(shaped) { row() }
+        return
+    }
+    val swipe = rememberSwipeToDismissBoxState()
+    SwipeToDismissBox(
+        swipe,
+        backgroundContent = {
+            if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp), contentAlignment = Alignment.CenterEnd) {
+                    Icon(painterResource(R.drawable.ic_delete), null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
+        },
+        modifier = modifier.padding(horizontal = 8.dp).then(if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier),
+        enableDismissFromStartToEnd = false,
+        onDismiss = { model.removeFromQueue(index) },
+    ) { row() }
+}
+
+fun queueTarget(from: Int, offset: Float, itemSize: Int, count: Int): Int =
+    (from + (offset / itemSize.coerceAtLeast(1)).roundToInt()).coerceIn(0, count - 1)

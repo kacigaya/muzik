@@ -1,0 +1,346 @@
+package app.muzik
+
+import app.muzik.data.LyricLine
+import app.muzik.data.Artist
+import app.muzik.data.ArtworkCrop
+import app.muzik.data.isDarkBand
+import app.muzik.data.CollectionKind
+import app.muzik.data.MusicCollection
+import app.muzik.data.SearchResults
+import app.muzik.data.TopResult
+import app.muzik.data.Track
+import app.muzik.data.artworkCandidates
+import app.muzik.data.artworkCrop
+import org.junit.Assert.assertTrue
+import app.muzik.data.isVideoFrame
+import app.muzik.data.mediaArtworkUrl
+import app.muzik.data.mergeSearchSuggestions
+import app.muzik.data.recentSearchHistory
+import app.muzik.data.songsBy
+import app.muzik.data.topResult
+import app.muzik.data.trustedArtworkUrl
+import app.muzik.data.artworkUrl
+import app.muzik.data.bestAudio
+import app.muzik.data.channelId
+import app.muzik.data.currentLine
+import app.muzik.data.parseLrc
+import app.muzik.download.FollowStatus
+import app.muzik.download.contentRangeTotal
+import app.muzik.download.followStatus
+import app.muzik.download.fetchInChunks
+import app.muzik.ui.nextRepeatMode
+import app.muzik.ui.playbackMessage
+import app.muzik.ui.queueTarget
+import app.muzik.ui.restoreOrder
+import app.muzik.ui.offsetLabel
+import app.muzik.ui.sheetTarget
+import app.muzik.ui.sleepLabel
+import app.muzik.playback.Sleep
+import app.muzik.playback.runSleepTimer
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import androidx.media3.common.Player
+import java.io.File
+import java.io.IOException
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+
+class MuzikTest {
+    @Test
+    fun parsesSyncedLyricsWithRepeatedStamps() {
+        val lines = parseLrc("[ar: Artist]\n[00:12.5]Hello\n[01:02.034][00:03]Chorus\nplain line\n[00:20.10]")
+        assertEquals(
+            listOf(LyricLine(3000, "Chorus"), LyricLine(12500, "Hello"), LyricLine(20100, ""), LyricLine(62034, "Chorus")),
+            lines,
+        )
+    }
+
+    @Test
+    fun plainLyricsHaveNoSyncedLines() {
+        assertEquals(emptyList<LyricLine>(), parseLrc("Just words\nMore words"))
+    }
+
+    @Test
+    fun findsTheLineForAPosition() {
+        val lines = listOf(LyricLine(1000, "a"), LyricLine(5000, "b"))
+        assertEquals(-1, currentLine(lines, 500))
+        assertEquals(0, currentLine(lines, 4999))
+        assertEquals(1, currentLine(lines, 5000))
+    }
+
+    @Test
+    fun readsTheTotalFromContentRange() {
+        assertEquals(3_456_789L, contentRangeTotal("bytes 0-4194303/3456789"))
+        assertNull(contentRangeTotal("bytes 0-10/*"))
+        assertNull(contentRangeTotal(null))
+    }
+
+    @Test
+    fun cancelledDownloadStopsBetweenChunks() = runBlocking<Unit> {
+        val target = File.createTempFile("track", ".m4a").also { it.delete() }
+        var requests = 0
+        lateinit var job: Job
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            requests += 1
+            job.cancel()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(206).message("Partial Content")
+                .header("Content-Range", "bytes 0-3/8").body(ByteArray(4).toResponseBody()).build()
+        }.build()
+        job = launch(Dispatchers.IO, CoroutineStart.LAZY) { fetchInChunks(client, "https://example.googlevideo.com/videoplayback", target) }
+        job.join()
+        assertEquals(1, requests)
+        assertFalse(target.exists())
+        File(target.path + ".part").delete()
+    }
+
+    private fun stream(id: String, format: MediaFormat, bitrate: Int, type: AudioTrackType? = null, delivery: DeliveryMethod = DeliveryMethod.PROGRESSIVE_HTTP) =
+        AudioStream.Builder().setId(id).setContent("https://example.googlevideo.com/$id", true)
+            .setMediaFormat(format).setDeliveryMethod(delivery).setAverageBitrate(bitrate)
+            .apply { type?.let(::setAudioTrackType) }.build()
+
+    @Test
+    fun picksTheBestOriginalProgressiveAudio() {
+        val streams = listOf(
+            stream("m4a", MediaFormat.M4A, 128),
+            stream("opus", MediaFormat.WEBMA_OPUS, 160),
+            stream("dubbed", MediaFormat.WEBMA_OPUS, 256, AudioTrackType.DUBBED),
+            stream("dash", MediaFormat.M4A, 512, delivery = DeliveryMethod.DASH),
+        )
+        assertEquals("opus", bestAudio(streams, m4aOnly = false)?.id)
+        assertEquals("m4a", bestAudio(streams, m4aOnly = true)?.id)
+        assertNull(bestAudio(streams.drop(1).filter { it.format != MediaFormat.M4A }, m4aOnly = true))
+    }
+
+    @Test
+    fun explainsABlockedNetwork() {
+        val blocked = IOException("wrapped", SignInConfirmNotBotException("bot"))
+        assertEquals("YouTube blocked this network. Try another network, such as mobile data.", playbackMessage(RuntimeException(blocked)))
+        assertEquals("Could not play this track. Check your connection and try again.", playbackMessage(IOException("offline")))
+    }
+
+    @Test
+    fun cyclesRepeatModes() {
+        assertEquals(Player.REPEAT_MODE_ALL, nextRepeatMode(Player.REPEAT_MODE_OFF))
+        assertEquals(Player.REPEAT_MODE_ONE, nextRepeatMode(Player.REPEAT_MODE_ALL))
+        assertEquals(Player.REPEAT_MODE_OFF, nextRepeatMode(Player.REPEAT_MODE_ONE))
+    }
+
+    @Test
+    fun dropsADraggedQueueItemOnTheNearestSlot() {
+        assertEquals(3, queueTarget(1, 130f, 64, 5))
+        assertEquals(1, queueTarget(1, 20f, 64, 5))
+        assertEquals(0, queueTarget(2, -500f, 64, 5))
+        assertEquals(4, queueTarget(2, 900f, 64, 5))
+    }
+
+    @Test
+    fun readsFollowStatusAndIgnoresAStaleCheck() {
+        val now = 100_000_000L
+        val status = followStatus(
+            mapOf(
+                "checked-OLAK5uy_a" to now - 7_200_000, "added-OLAK5uy_a" to 2,
+                "checking-PLb" to now - 60_000,
+                "checking-PLc" to now - 3_600_000, "checked-PLc" to now - 1,
+            ),
+            now,
+        )
+        assertEquals(FollowStatus(checkedAt = now - 7_200_000, added = 2), status["OLAK5uy_a"])
+        assertEquals(FollowStatus(checking = true), status["PLb"])
+        assertEquals(FollowStatus(checkedAt = now - 1), status["PLc"])
+    }
+
+    @Test
+    fun restoresTheOrderBeforeShuffle() {
+        assertEquals(listOf(1, 2, 0), restoreOrder(listOf("c", "a", "b"), listOf("a", "b", "c")))
+        assertEquals(listOf(1, 0, 2), restoreOrder(listOf("b", "a", "new"), listOf("a", "b")))
+        assertEquals(listOf(1, 2, 0), restoreOrder(listOf("b", "a", "a"), listOf("a", "a", "b")))
+    }
+
+    @Test
+    fun describesTheSleepTimer() {
+        assertNull(sleepLabel(Sleep.Off, 0))
+        assertEquals("Pauses after this song", sleepLabel(Sleep.EndOfTrack, 0))
+        assertEquals("Pauses in 15 min", sleepLabel(Sleep.At(900_000), 0))
+        assertEquals("Pauses in 15 min", sleepLabel(Sleep.At(900_000), 1))
+        assertEquals("Pauses in 1 min", sleepLabel(Sleep.At(900_000), 900_000))
+    }
+
+    @Test
+    fun sleepTimerPausesOnceAndTurnsOff() = runBlocking {
+        val sleep = MutableStateFlow<Sleep>(Sleep.Off)
+        val atEnd = mutableListOf<Boolean>()
+        var pauses = 0
+        val timer = launch { runSleepTimer(sleep, { 0L }, { atEnd += it }, { pauses += 1 }) }
+        withTimeout(5_000) {
+            while (atEnd.isEmpty()) yield()
+            sleep.value = Sleep.EndOfTrack
+            while (atEnd.size < 2) yield()
+            sleep.value = Sleep.At(30)
+            while (atEnd.size < 4) yield()
+        }
+        timer.cancel()
+        assertEquals(1, pauses)
+        assertEquals(Sleep.Off, sleep.value)
+        assertEquals(listOf(false, true, false, false), atEnd)
+    }
+
+    @Test
+    fun readsOnlyValidChannelIds() {
+        assertEquals("UCRr1xG_2WIDs18a6cIiCxeA", channelId("https://www.youtube.com/channel/UCRr1xG_2WIDs18a6cIiCxeA"))
+        assertEquals("UCRr1xG_2WIDs18a6cIiCxeA", channelId("https://music.youtube.com/channel/UCRr1xG_2WIDs18a6cIiCxeA/videos?x=1"))
+        assertNull(channelId("https://www.youtube.com/channel/UC..%2F..%2Fetc000000000000"))
+        assertNull(channelId("https://www.youtube.com/@daftpunk"))
+        assertNull(channelId(null))
+    }
+
+    @Test
+    fun requestsArtworkAtTheShownSize() {
+        val song = "https://lh3.googleusercontent.com/abc_DEF=w120-h120-l90-rj"
+        assertEquals("https://lh3.googleusercontent.com/abc_DEF=w226-h226-l90-rj", artworkUrl(song, 144))
+        assertEquals("https://lh3.googleusercontent.com/abc_DEF=w1200-h1200-l90-rj", artworkUrl(song, 960))
+        assertEquals("https://yt3.ggpht.com/xyz=s544-c-k-c0x00ffffff-no-rj", artworkUrl("https://yt3.ggpht.com/xyz=s88-c-k-c0x00ffffff-no-rj", 336))
+        assertEquals("https://lh3.googleusercontent.com/wide=w544-h306", artworkUrl("https://lh3.googleusercontent.com/wide=w1280-h720", 400))
+        val video = "https://i.ytimg.com/vi/aaaaaaaaaa1/hqdefault.jpg?sqp=x"
+        assertEquals(video, artworkUrl(video, 960))
+        assertEquals("https://lh3.googleusercontent.com/plain", artworkUrl("https://lh3.googleusercontent.com/plain", 960))
+        assertNull(artworkUrl(null, 960))
+    }
+
+    @Test
+    fun resizesSquareMusicCoversWithSmallerFallbacks() {
+        val root = "https://yt3.googleusercontent.com/CVvHUexm5663YPLyXe6B52BCivT33agz9wULampkVSrcmTHVtXnRpdSyA7SeK_xpreHg7MoBnj0VQMz0GQ"
+        val song = "$root=w120-h120-l90-rj"
+        assertEquals(
+            listOf("$root=w1200-h1200-l90-rj", "$root=w544-h544-l90-rj", "$root=w226-h226-l90-rj", song),
+            artworkCandidates(song, 960),
+        )
+        assertEquals(listOf("$root=w226-h226-l90-rj", song), artworkCandidates(song, 192))
+        assertEquals("$root=w1200-h1200-l90-rj", artworkUrl(song, 960))
+        assertEquals("$root=w544-h544-l90-rj", mediaArtworkUrl(song, 544))
+        assertEquals(song, trustedArtworkUrl(song))
+        assertEquals(ArtworkCrop(), artworkCrop(song))
+        assertFalse(isVideoFrame(song))
+    }
+
+    @Test
+    fun usesVideoVariantsAndKeepsTheSignedFallback() {
+        val root = "https://i.ytimg.com/vi/YysBIuW9Ec4"
+        val frame = "$root/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBpGqvmetU_dWv5WOcZ19L7PSIWYA"
+        val hq = "$root/hqdefault.jpg"
+        val sd = "$root/sddefault.jpg"
+        val hd = "$root/maxresdefault.jpg"
+        assertEquals(listOf(hd, "$root/hq720.jpg", sd, hq, frame), artworkCandidates(frame, 960))
+        assertEquals(listOf(sd, hq, frame), artworkCandidates(frame, 320))
+        assertEquals(listOf(hq, frame), artworkCandidates(frame, 192))
+        assertEquals(hq, mediaArtworkUrl(frame, 544))
+        assertEquals(hd, mediaArtworkUrl(hd, 544))
+        assertEquals(ArtworkCrop(), artworkCrop(frame))
+        assertEquals(ArtworkCrop(), artworkCrop(hd))
+        assertEquals(ArtworkCrop(top = 0.125f, bottom = 0.875f), artworkCrop(sd))
+        assertEquals(ArtworkCrop(top = 46f / 360, bottom = 314f / 360), artworkCrop(hq))
+        assertTrue(isVideoFrame(frame))
+        assertTrue(isVideoFrame(hd))
+        assertFalse(isVideoFrame("http://i.ytimg.com/vi/YysBIuW9Ec4/hqdefault.jpg"))
+    }
+
+    @Test
+    fun onlyRewritesTrustedArtworkWithValidVideoIds() {
+        val urls = listOf(
+            "http://yt3.googleusercontent.com/cover=w120-h120-l90-rj",
+            "https://yt3.googleusercontent.com:444/cover=w120-h120-l90-rj",
+            "https://user@yt3.googleusercontent.com/cover=w120-h120-l90-rj",
+            "https://yt3.googleusercontent.com.example.org/cover=w120-h120-l90-rj",
+            "https://i.ytimg.com/vi/%2FYysBIuW9E/hqdefault.jpg",
+            "https://i.ytimg.com/vi/not-a-video-id/hqdefault.jpg",
+        )
+        urls.forEach { assertEquals(listOf(it), artworkCandidates(it, 960)) }
+        assertNull(mediaArtworkUrl(urls.first(), 544))
+        assertEquals(emptyList<String>(), artworkCandidates(null, 960))
+    }
+
+    @Test
+    fun ranksExactArtistAndAlbumMatchesBeforeFallbacks() {
+        val artist = Artist("artist", "Beyoncé", null)
+        val album = MusicCollection("album", CollectionKind.ALBUM, "Beyonce\u0301", "", null)
+        val song = Track("abcdefghijk", "Halo", artist.name, null, null, 0)
+        val results = SearchResults(listOf(song), listOf(album), emptyList(), listOf(artist))
+        assertEquals(TopResult.ArtistResult(artist), topResult("BEYONCE", results))
+        assertEquals(TopResult.AlbumResult(album), topResult("beyoncé", results.copy(artists = emptyList())))
+        assertEquals(TopResult.SongResult(song), topResult("halo", results))
+        assertEquals(TopResult.AlbumResult(album), topResult("other", results.copy(songs = emptyList())))
+        assertEquals(TopResult.ArtistResult(artist), topResult("other", results.copy(songs = emptyList(), albums = emptyList())))
+        val playlists = listOf(album.copy(kind = CollectionKind.PLAYLIST))
+        assertNull(topResult("beyonce", SearchResults(emptyList(), emptyList(), playlists)))
+    }
+
+    @Test
+    fun playsOnlySongsByTheTopArtist() {
+        fun song(id: Char, artist: String) = Track("abcdefghij$id", "Song", artist, null, null, 0)
+        val songs = listOf(song('a', "Heart"), song('b', "Heartless Bastards"), song('c', "Ann, HEART & Nancy"), song('d', "Beyonce\u0301"))
+        assertEquals(listOf(songs[0], songs[2]), songsBy("Heart", songs))
+        assertEquals(listOf(songs[3]), songsBy("Beyoncé", songs))
+        assertEquals(emptyList<Track>(), songsBy("Nobody", songs))
+        val bands = listOf(song('e', "Of Monsters & Men"), song('f', "Earth, Wind & Fire, Guest"), song('g', "Earth"))
+        assertEquals(listOf(bands[0]), songsBy("Of Monsters & Men", bands))
+        assertEquals(listOf(bands[1]), songsBy("Earth, Wind & Fire", bands))
+        assertEquals(listOf(song('h', "Heart (")), songsBy("Heart (", songs + song('h', "Heart (")))
+    }
+
+    @Test
+    fun boundsRecentSearchesAndKeepsNewestSpelling() {
+        val longQuery = "a".repeat(99) + "🎵"
+        val queries = listOf("  Daft Punk ", "", "daft punk", longQuery) + (1..10).map { "query $it" }
+        assertEquals(listOf("Daft Punk", "a".repeat(99)) + (1..8).map { "query $it" }, recentSearchHistory(queries))
+        assertEquals(listOf("b".repeat(100)), recentSearchHistory(listOf("b".repeat(105))))
+    }
+
+    @Test
+    fun mergesMatchingHistoryBeforeDistinctRemoteSuggestions() {
+        val history = listOf("Daft Punk", "Idir", "Daft Punk Live")
+        val remote = listOf(" daft punk ", "", "Discovery", "DISCOVERY") + (1..8).map { "Daft $it" }
+        assertEquals(
+            listOf("Daft Punk", "Daft Punk Live", "Discovery") + (1..5).map { "Daft $it" },
+            mergeSearchSuggestions(" DAFT ", history, remote),
+        )
+        assertEquals(emptyList<String>(), mergeSearchSuggestions(" ", history, remote))
+    }
+
+    @Test
+    fun playerSettlesByVelocityThenPosition() {
+        assertEquals(1f, sheetTarget(0.2f, -2f))
+        assertEquals(0f, sheetTarget(0.9f, 2f))
+        assertEquals(1f, sheetTarget(0.6f, 0f))
+        assertEquals(0f, sheetTarget(0.4f, 0.2f))
+    }
+
+    @Test
+    fun labelsTheLyricOffsetWithASign() {
+        assertEquals("0.0 s", offsetLabel(0))
+        assertEquals("-1.5 s", offsetLabel(-1500))
+        assertEquals("+0.5 s", offsetLabel(500))
+    }
+
+    @Test
+    fun cropsOnlyRealLetterboxBars() {
+        assertEquals(true, isDarkBand(IntArray(100) { 0xFF050505.toInt() }))
+        assertEquals(false, isDarkBand(IntArray(100) { if (it < 50) 0xFF000000.toInt() else 0xFF8899AA.toInt() }))
+        assertEquals(true, isDarkBand(IntArray(0)))
+    }
+}

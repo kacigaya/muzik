@@ -1,147 +1,122 @@
-<p align="center">
-  <img src="app/icon.svg" alt="Muzik logo" width="140">
-</p>
+<div align="center">
 
-<h1 align="center">Muzik</h1>
+<picture><source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="assets/readme/dark/banner-m.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/banner.svg"><source media="(max-width: 640px)" srcset="assets/readme/light/banner-m.svg"><img src="assets/readme/light/banner.svg" alt="Muzik: Open-source music for Android" width="100%"></picture>
 
-<p align="center">
-   <strong>A YouTube Music search and download front end for your own music library.</strong><br>
-   <em>Search or paste a link, queue the download, and the tracks land tagged on disk.</em>
-</p>
+<a href="https://github.com/kacigaya/muzik/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-download.svg"><img src="assets/readme/light/btn-download.svg" alt="Download APK"></picture></a>
+<a href="ROADMAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-roadmap.svg"><img src="assets/readme/light/btn-roadmap.svg" alt="Roadmap"></picture></a>
+<a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/btn-changelog.svg"><img src="assets/readme/light/btn-changelog.svg" alt="Changelog"></picture></a>
 
-<p align="center">
-  <a href="https://nextjs.org"><img alt="Next.js 16.3.2" src="https://shieldcn.dev/badge/Next.js-16.3.2-171717.svg?variant=secondary&amp;logo=nextdotjs"></a>
-  <a href="https://nodejs.org"><img alt="Node.js 22+" src="https://shieldcn.dev/badge/Node.js-22+-5fa04e.svg?variant=secondary&amp;logo=nodedotjs"></a>
-  <a href="https://tailwindcss.com"><img alt="Tailwind CSS 4" src="https://shieldcn.dev/badge/Tailwind_CSS-4-06b6d4.svg?variant=secondary&amp;logo=tailwindcss"></a>
-  <a href="https://www.docker.com"><img alt="Docker" src="https://shieldcn.dev/badge/Docker-ready-2496ed.svg?variant=secondary&amp;logo=docker"></a>
-  <a href="https://github.com/kacigaya/muzik/blob/main/LICENSE"><img alt="MIT License" src="https://shieldcn.dev/github/license/kacigaya/muzik.svg?variant=secondary"></a>
-</p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-adfree.svg"><img src="assets/readme/light/badge-adfree.svg" alt="No ads"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-server.svg"><img src="assets/readme/light/badge-server.svg" alt="No server"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-m3e.svg"><img src="assets/readme/light/badge-m3e.svg" alt="Material 3 Expressive"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/badge-gpl.svg"><img src="assets/readme/light/badge-gpl.svg" alt="GPL-3.0"></picture>
 
-<p align="center">
-  <a href="https://kacigaya.github.io/muzik/"><strong>Documentation</strong></a>
-</p>
+</div>
 
-Muzik writes into a directory you choose, in an `Artist/Album/Track` layout that Navidrome,
-Jellyfin, Plex, or a plain file browser can read. It has no accounts and no database.
+<h2 id="features"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-features.svg"><img src="assets/readme/light/h-features.svg" alt="Features"></picture></h2>
 
-## Screenshots
+<picture><source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="assets/readme/dark/features-m.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/features.svg"><source media="(max-width: 640px)" srcset="assets/readme/light/features-m.svg"><img src="assets/readme/light/features.svg" alt="Features: search, background playback, offline downloads, follow, synced lyrics, and no server" width="100%"></picture>
 
-### Search and download queue
+<details>
+<summary><b>All features</b></summary>
 
-![YouTube Music search results beside the download queue](public/screenshots/search-and-queue.png)
+- Search YouTube Music for songs, artists, albums, and playlists.
+- Open an artist page with their songs and albums.
+- Home shows what you played recently, what you play most, and suggestions based on your last song. The play history stays on your phone.
+- Stream with background playback, lock-screen controls, and Bluetooth controls.
+- Play or shuffle an album or playlist. Add songs to the queue, play one next, drag to reorder, remove them, or clear the queue. Repeat the queue or one song.
+- The queue, the current song, and the position stay when Android stops Muzik.
+- Set a sleep timer that pauses after 15 to 60 minutes or at the end of the song.
+- Add the Muzik widget to your home screen or the Muzik tile to Quick Settings. Both can play and pause your queue.
+- Browse liked songs, playlists, and downloads in Android Auto. Use the car controls to play and pause.
+- Like songs and build playlists. They stay on your phone.
+- Download songs, albums, and playlists for offline play.
+- Export a downloaded song as an M4A with title and artist. Muzik adds the album and cover art when available. On Android 10 and later, the copy goes to `Music/Muzik`. On Android 8 and 9, the file picker lets you choose where to save it.
+- Follow an album or playlist. Muzik checks it every 12 hours and downloads new tracks.
+- Synced lyrics from [LRCLIB](https://lrclib.net). Tap a line to jump to it. Move the lines earlier or later when they are out of sync; Muzik remembers this for each song. A download saves the lyrics next to the audio.
+- On Android 10 and later, lyrics in other scripts get a romanized line. Japanese kanji come out as Mandarin pinyin.
+- Light and dark themes, with Material You colors on Android 12 and later.
+- A bottom bar on phones, and a navigation rail with list and detail side by side on tablets and foldables.
 
-### Library browser
+</details>
 
-![Downloaded music organized by artist in the library browser](public/screenshots/library.png)
+<h2 id="install"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-install.svg"><img src="assets/readme/light/h-install.svg" alt="Install"></picture></h2>
 
-## Features
+Download `muzik-<version>.apk` from the [newest release](https://github.com/kacigaya/muzik/releases), then open it on your phone. The app needs Android 8.0 or later. Alpha releases are pre-releases.
 
-- Search songs, albums, and playlists from YouTube Music, or paste a YouTube, YouTube Music, SoundCloud, or Bandcamp link
-- Expand an album or playlist and queue only the tracks you want
-- Follow a collection and Muzik re-checks it on a schedule, downloading whatever was added since
-- Serial queue with live progress, speed, and time remaining, persisted to disk and recovered after a restart
-- Pick m4a, opus, mp3, or transcoded FLAC
-- Album artist, album year, and one broad MusicBrainz genre normalized from the files themselves
-- Synced lyrics written next to each track as `.lrc`, on by default and switchable in settings
-- Optional Navidrome links and a scan trigger after each download
-- Optional Lidarr requests: send an album to Lidarr to monitor and download
-- Optional routing of all downloads through a VPN container
-- Installable as a PWA, with `/` and `⌘K` shortcuts and light and dark themes
+<h2 id="build"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-build.svg"><img src="assets/readme/light/h-build.svg" alt="Build from source"></picture></h2>
 
-## Quick start
+Requirements: JDK 21 and the Android SDK with platform `android-37.2` and build-tools `36.0.0`. Set `sdk.dir` in `local.properties`.
 
-With Docker:
-
-```bash
-docker build -t muzik .
-docker run -d --name muzik \
-  -p 3020:3020 \
-  -v /path/to/your/music:/music \
-  -v muzik-data:/data \
-  muzik
+```sh
+git clone https://github.com/kacigaya/muzik.git
+cd muzik
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
 ```
 
-From source, with Node.js 22+, Python 3.12+, and ffmpeg on `PATH`:
+The debug APK is in `app/build/outputs/apk/debug/`.
 
-```bash
-npm install
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-npm run dev
-```
+<details>
+<summary><b>Technical specifications</b></summary>
 
-Muzik asks for a music folder the first time you open it. Set `MUZIK_MUSIC_DIR` to skip
-that screen.
+- **Core platform**: Kotlin 2.4.21, AGP 9.5.3, Gradle 9.9.2, JDK 21. Compile SDK 37.2, min SDK 26 (Android 8.0).
+- **UI & design**: Jetpack Compose, Material 3 Expressive, Navigation 3 with a list-detail scene, and `NavigationSuiteScaffold`. Dynamic color (Material You) on Android 12+, Material 3 baseline colors otherwise. Light and dark themes. The Allo variable typeface (`res/font/allo.ttf`, SIL Open Font License 1.1).
+- **YouTube**: [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) over OkHttp. It uses the visionOS client and needs no PO token.
+- **Playback**: Media3 ExoPlayer in a `MediaSessionService`.
+- **Storage**: Room with KSP for likes, playlists, downloads, and follows.
+- **Background work**: WorkManager for downloads and the 12-hour follow check.
+- **Images**: Coil 3.
+- **Lyrics**: [LRCLIB](https://lrclib.net), with an LRC parser.
+- **License & requirements**: free and open source under GNU GPL v3.0. No account, no ads, no analytics. Android 8.0 or later.
 
-**Muzik has no authentication.** Bind it to a private interface or put it behind whatever
-front end you already use. See [Deploy](https://kacigaya.github.io/muzik/docs/getting-started/deploy/).
+</details>
 
-## Documentation
+<details>
+<summary><b>Project structure, CI, and release signing</b></summary>
 
-Full documentation lives at **<https://kacigaya.github.io/muzik/>**.
+- Code: `app/src/main/kotlin/app/muzik/` has `data/` (YouTube, Room, lyrics), `playback/` (the Media3 service and the audio resolver), `download/` (WorkManager workers), and `ui/` (Compose screens and the view model).
+- Tests: `:app:testDebugUnitTest` runs the unit tests and the screenshot tests. The screenshot tests use Robolectric and Roborazzi, and compare the screens with the images in `app/src/test/screenshots/`. To record new images after an intended change, add `-Proborazzi.test.record=true`.
+- CI: `.github/workflows/ci.yml` runs tests, lint, and the debug build on each push to `main` and on pull requests. A failed run uploads reports and screenshot differences.
+- Release builds: set `MUZIK_KEYSTORE`, `MUZIK_KEYSTORE_PASSWORD`, `MUZIK_KEY_ALIAS`, and `MUZIK_KEY_PASSWORD` (or `muzik.keystore`, `muzik.keystorePassword`, `muzik.keyAlias`, `muzik.keyPassword` as Gradle properties; environment variables take priority). If any value is missing, the release APK stays unsigned. Keep keys outside the repository. A `vX.Y.Z` tag runs [release.yml](.github/workflows/release.yml): tests, lint, the signed build, a certificate check, and publishing with `SHA256SUMS.txt`. The tag must match `versionName`, and `CHANGELOG.md` must have a section for the version.
+- README images: `uv run tools/readme-art.py` builds the images in `assets/readme/`. Run it after a change to their texts.
+- Website: `web/` holds the documentation site. Its pages still describe the old self-hosted web app.
 
-- [Install](https://kacigaya.github.io/muzik/docs/getting-started/install/)
-- [Deploy](https://kacigaya.github.io/muzik/docs/getting-started/deploy/)
-- [Downloads](https://kacigaya.github.io/muzik/docs/guide/downloads/)
-- [Audio formats](https://kacigaya.github.io/muzik/docs/guide/audio-formats/)
-- [Configuration](https://kacigaya.github.io/muzik/docs/reference/configuration/)
-- [Security](https://kacigaya.github.io/muzik/docs/reference/security/)
+</details>
 
-The site source is in [`web/`](web).
+<h2 id="privacy"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-privacy.svg"><img src="assets/readme/light/h-privacy.svg" alt="Privacy"></picture></h2>
 
-### Lidarr
+- No account, no analytics, no ads.
+- Muzik has no server. Your phone talks to YouTube directly, so YouTube sees your own IP address, as it does in its own app.
+- Likes, playlists, follows, and downloads stay on your phone. Uninstalling Muzik deletes its private downloads. Exported copies stay in shared storage.
+- Android cloud backup is off for the app data. On Android 12 and later, a device-to-device transfer copies your likes, playlists, and follows, but not your downloads.
+- In Library, tap **Backup** to save liked songs, playlists, follows, play history with skips, and hidden suggestions as a JSON file. Restore adds missing entries and keeps existing data. Two playlists with the same name and different songs stay separate. Backup files can be up to 4 MiB and exclude downloaded audio.
+- In Library, tap **Import playlist** to load a YouTube link, a public Spotify link, or a CSV file with `title` and `artist` columns. Review matches before you save. A CSV can contain up to 1,000 songs and must fit in 1 MiB. Spotify's public preview exposes up to 100 songs.
+- When you follow an album or playlist, Muzik checks it in the background every 12 hours.
 
-Enable Lidarr in Muzik's Settings and enter its server URL and API key from
-Lidarr **Settings > General**. Use **Test connection** before saving.
+The app sends requests to these services only:
 
-Songs and albums in search results then show **Request in Lidarr**. Muzik finds the
-matching album in Lidarr, adds it as monitored, and starts a search. Lidarr downloads
-and imports it with its own indexers and download clients. A song requests its album.
-New artists go into Lidarr's first root folder, or the one set in
-**Root folder for new artists**, with that folder's default profiles and no other
-albums monitored. Albums Lidarr already has are monitored and searched again.
-Environment overrides are listed in the
-[configuration reference](https://kacigaya.github.io/muzik/docs/reference/configuration/).
+| Service | Use | Data sent |
+|---|---|---|
+| YouTube | Search, artist, album, and playlist pages, Home suggestions, audio streams, downloads, cover images, playlist import | Search text, the names of the artists you open, the IDs of the songs, albums, and playlists you open, play, download, or follow, the IDs of up to 4 songs from your plays and likes for Home mixes, and song titles and artists from a Spotify or CSV import you start. The User-Agents are generic and carry no personal data. |
+| Spotify | Public playlist import | The playlist ID from the link you enter. |
+| [LRCLIB](https://lrclib.net) | Synced lyrics | The title, artist, album, and duration of the song, and the User-Agent `Muzik/<version> ( https://github.com/kacigaya/muzik )` |
 
-## Development
+<h2 id="faq"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-faq.svg"><img src="assets/readme/light/h-faq.svg" alt="FAQ"></picture></h2>
 
-```bash
-npm test         # node --test plus the Python unittest suite
-npm run lint
-npm run typecheck
-npm run build
-node scripts/audit_dependencies.mjs
-```
+- **Is Muzik really free?** Yes. Open source under GNU GPL v3.0, with no ads, no analytics, and no account.
+- **Do I need a Google account?** No. Muzik does not sign in to YouTube.
+- **Why does playback fail with "Sign in to confirm you're not a bot"?** YouTube blocks some networks. Try another network, such as mobile data.
+- **Can other music apps play my downloads?** Use **Export song** in the downloaded song's menu to save a tagged copy that other music apps can play. Muzik keeps the original in its private storage.
+- **How do I verify a download?** Compare it with `SHA256SUMS.txt` of the release, or run `apksigner verify --print-certs` and check the certificate SHA-256 in [Install](#install).
 
-GitHub Actions runs all four on every push and pull request, plus `npm audit` and a build
-of the Docker image. See
-[Development](https://kacigaya.github.io/muzik/docs/reference/development/) for the project
-structure.
+<h2 id="credits"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-credits.svg"><img src="assets/readme/light/h-credits.svg" alt="Credits"></picture></h2>
 
-The audit gate rejects high and critical findings. Until November 7, 2026 UTC, it reports
-but excepts [GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)
-only for dev-only `braces@3.0.3` and its dependent findings. Next.js lint tooling requires
-it and no patched release is available. Other advisories, production copies, changed
-versions, audit failures, and expiry still fail CI. Remove the exception when upstream
-provides a fix.
+YouTube search, pages, and streams: [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor). Lyrics: [LRCLIB](https://lrclib.net). Playback: [AndroidX Media3](https://github.com/androidx/media). The icons are Material Symbols, under the Apache License 2.0. The app text uses the [Allo](https://allo.joshpuckett.me/) typeface by Josh Puckett, under the SIL Open Font License 1.1. The README images use the [Google Sans Flex](https://github.com/google/fonts/tree/main/ofl/googlesansflex) typeface, under the SIL Open Font License 1.1.
 
-## Notes
+Muzik is licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)), because it includes NewPipeExtractor. Muzik is not affiliated with YouTube or Google.
 
-Normal downloads talk to public, anonymous YouTube Music. There is no YouTube login or
-cookie jar. Use every source only for content you are allowed to save.
+M4A tagging uses JAudioTagger 3.0.1. The APK includes its license. [Source code](https://repo.maven.apache.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar) · [LGPL 2.1 license](app/src/main/assets/licenses/jaudiotagger-LGPL-2.1.txt)
 
-### Album artwork
-
-After downloads, Muzik crops embedded YouTube artwork with solid sidebars to a square
-and writes it to `cover.jpg` and back into each audio file. Audio streams are copied
-without re-encoding. Navidrome serves embedded artwork for per-track cover requests,
-which many Subsonic clients use, so both copies matter. Existing `cover.*`, `folder.*`,
-and `front.*` artwork takes priority and is preserved. Square images and landscape
-images without solid sidebars are left alone.
-
-Repair existing albums with `node --experimental-strip-types scripts/fix_artwork.mjs`
-(using the configured music folder or `MUZIK_MUSIC_DIR`), then rescan the library in
-Navidrome. Clients may need to refresh their cached album images.
-
-## License
-
-MIT
+Version history is in [CHANGELOG.md](CHANGELOG.md). Planned features are in [ROADMAP.md](ROADMAP.md).

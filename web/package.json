@@ -1,12 +1,13 @@
 {
-  "name": "muzik-docs",
-  "version": "0.1.0",
+  "name": "muzik-site",
   "private": true,
+  "type": "module",
   "scripts": {
+    "predev": "cp ../assets/logo.svg public/logo.svg",
     "dev": "next dev",
+    "prebuild": "cp ../assets/logo.svg public/logo.svg",
     "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
+    "test": "node --test app/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -29,20 +30,14 @@
     "shiki": "^4.5.0",
     "tailwind-merge": "^3.7.0",
     "unified": "^11.0.5"
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.3",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "16.4.0",
-    "tailwindcss": "^4.3.3",
-    "typescript": "^5.9.3"
-  },
-  "overrides": {
-    "@tailwindcss/typography": {
-      "postcss-selector-parser": "7.1.6"
-    }
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3"
   }
 }
