@@ -128,6 +128,7 @@ data class PlayerState(
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val hasNext: Boolean = false,
     val shuffled: Boolean = false,
+    val step: Int = 0,
 ) {
     val current: Track? get() = queue.getOrNull(index)
 }
@@ -362,9 +363,17 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private fun sync() {
         val player = controller ?: return
         val queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
+        val index = if (queue.isEmpty()) -1 else player.currentMediaItemIndex
+        val before = _player.value
+        val step = when {
+            index == before.index -> before.step
+            now() - skip.second < 1_000 -> skip.first
+            else -> 0
+        }
+        if (index != before.index) skip = 0 to 0L
         _player.value = PlayerState(
             queue = queue,
-            index = if (queue.isEmpty()) -1 else player.currentMediaItemIndex,
+            index = index,
             playing = player.isPlaying,
             buffering = player.playbackState == Player.STATE_BUFFERING,
             positionMs = player.currentPosition,
@@ -373,6 +382,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             repeatMode = player.repeatMode,
             hasNext = player.hasNextMediaItem(),
             shuffled = unshuffled != null,
+            step = step,
         )
     }
 
@@ -670,9 +680,26 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         player.play()
     }
 
-    fun next() = controller?.seekToNextMediaItem()
-    fun previous() = controller?.seekToPrevious()
-    fun previousSong() = controller?.seekToPreviousMediaItem()
+    private var skip = 0 to 0L
+
+    private fun hintSkip(step: Int) {
+        skip = step to now()
+    }
+
+    fun next() {
+        hintSkip(1)
+        controller?.seekToNextMediaItem()
+    }
+
+    fun previous() {
+        hintSkip(-1)
+        controller?.seekToPrevious()
+    }
+
+    fun previousSong() {
+        hintSkip(-1)
+        controller?.seekToPreviousMediaItem()
+    }
     fun seek(positionMs: Long) = controller?.seekTo(positionMs)
     fun select(index: Int) = controller?.run { seekTo(index, 0); prepare(); play() }
     fun removeFromQueue(index: Int) = controller?.removeMediaItem(index)

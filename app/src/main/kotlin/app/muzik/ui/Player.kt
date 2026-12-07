@@ -422,7 +422,7 @@ fun sheetTarget(progress: Float, velocity: Float): Float = when {
     else -> 0f
 }
 
-private data class MiniPage(val index: Int, val track: Track)
+private data class MiniPage(val index: Int, val track: Track, val step: Int = 0)
 
 fun neighborIndex(index: Int, step: Int, size: Int, repeatAll: Boolean): Int? {
     val next = index + step
@@ -434,7 +434,8 @@ fun neighborIndex(index: Int, step: Int, size: Int, repeatAll: Boolean): Int? {
     return target.takeIf { it != index }
 }
 
-fun skipDirection(from: Int, to: Int, size: Int): Int = when {
+fun skipDirection(from: Int, to: Int, size: Int, step: Int = 0): Int = when {
+    step != 0 && size > 0 && to == (from + step).mod(size) -> step
     from == size - 1 && to == 0 && size > 2 -> 1
     from == 0 && to == size - 1 && size > 2 -> -1
     to < from -> -1
@@ -464,15 +465,18 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
             page.snapTo(0f)
             return@LaunchedEffect
         }
-        val pending = incoming
-        if (pending?.track?.id != track.id) {
-            if (pending != null) shown = pending
-            direction = skipDirection(shown.index, state.index, state.queue.size)
-            incoming = target
-            page.snapTo(0f)
+        try {
+            val pending = incoming
+            if (pending?.track?.id != track.id) {
+                if (pending != null) shown = pending
+                direction = skipDirection(shown.index, state.index, state.queue.size, state.step)
+                incoming = target
+                page.snapTo(0f)
+            }
+            page.animateTo(1f, spring)
+        } finally {
+            shown = target
         }
-        page.animateTo(1f, spring)
-        shown = target
         incoming = null
         page.snapTo(0f)
     }
@@ -878,13 +882,13 @@ private fun Playing(
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val textShift = with(LocalDensity.current) { 48.dp.roundToPx() }
     fun AnimatedContentTransitionScope<MiniPage>.trackSlide(cover: Boolean): ContentTransform {
-        val step = skipDirection(initialState.index, targetState.index, state.queue.size)
+        val step = skipDirection(initialState.index, targetState.index, state.queue.size, targetState.step)
         val enter = slideInHorizontally(slide) { step * if (cover) it else textShift } + fadeIn(fade)
         val exit = slideOutHorizontally(slide) { -step * if (cover) it else textShift } + fadeOut(fade)
         return (if (cover) enter + scaleIn(grow, 0.88f) togetherWith exit + scaleOut(grow, 0.88f) else enter togetherWith exit)
             .using(SizeTransform(clip = false))
     }
-    val current = MiniPage(state.index, track)
+    val current = MiniPage(state.index, track, state.step)
     Column(
         Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

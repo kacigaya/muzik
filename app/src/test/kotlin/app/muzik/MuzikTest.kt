@@ -171,6 +171,10 @@ class MuzikTest {
         assertEquals(-1, skipDirection(0, 4, 5))
         assertEquals(-1, skipDirection(1, 0, 2))
         assertEquals(1, skipDirection(0, 1, 2))
+        assertEquals(1, skipDirection(1, 0, 2, step = 1))
+        assertEquals(-1, skipDirection(0, 1, 2, step = -1))
+        assertEquals(1, skipDirection(1, 2, 5, step = -1))
+        assertEquals(-1, skipDirection(3, 1, 5, step = 1))
     }
 
     @Test
