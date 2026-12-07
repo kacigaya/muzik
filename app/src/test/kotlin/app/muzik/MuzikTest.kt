@@ -30,7 +30,9 @@ import app.muzik.download.followStatus
 import app.muzik.download.fetchInChunks
 import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
+import app.muzik.ui.neighborIndex
 import app.muzik.ui.queueTarget
+import app.muzik.ui.skipDirection
 import app.muzik.ui.restoreOrder
 import app.muzik.ui.offsetLabel
 import app.muzik.ui.sheetTarget
@@ -148,6 +150,31 @@ class MuzikTest {
         assertEquals(1, queueTarget(1, 20f, 64, 5))
         assertEquals(0, queueTarget(2, -500f, 64, 5))
         assertEquals(4, queueTarget(2, 900f, 64, 5))
+    }
+
+    @Test
+    fun findsTheSongASwipeBringsIn() {
+        assertEquals(3, neighborIndex(2, 1, 5, repeatAll = false))
+        assertEquals(1, neighborIndex(2, -1, 5, repeatAll = false))
+        assertNull(neighborIndex(4, 1, 5, repeatAll = false))
+        assertNull(neighborIndex(0, -1, 5, repeatAll = false))
+        assertEquals(0, neighborIndex(4, 1, 5, repeatAll = true))
+        assertEquals(4, neighborIndex(0, -1, 5, repeatAll = true))
+        assertNull(neighborIndex(0, 1, 1, repeatAll = true))
+    }
+
+    @Test
+    fun slidesSongsInTheSkipDirection() {
+        assertEquals(1, skipDirection(1, 2, 5))
+        assertEquals(-1, skipDirection(2, 1, 5))
+        assertEquals(1, skipDirection(4, 0, 5))
+        assertEquals(-1, skipDirection(0, 4, 5))
+        assertEquals(-1, skipDirection(1, 0, 2))
+        assertEquals(1, skipDirection(0, 1, 2))
+        assertEquals(1, skipDirection(1, 0, 2, step = 1))
+        assertEquals(-1, skipDirection(0, 1, 2, step = -1))
+        assertEquals(1, skipDirection(1, 2, 5, step = -1))
+        assertEquals(-1, skipDirection(3, 1, 5, step = 1))
     }
 
     @Test

@@ -174,6 +174,25 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toPath
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.util.lerp
+import androidx.graphics.shapes.Morph
 import app.muzik.R
 import app.muzik.data.currentLine
 import app.muzik.data.formatOffset
@@ -241,6 +260,9 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
     val showMini by remember { derivedStateOf { progress.value < 0.25f } }
     val showFull by remember { derivedStateOf { progress.value > 0f } }
     val expanded by remember { derivedStateOf { progress.value > 0.5f } }
+    val moving by remember { derivedStateOf { progress.value > 0f && progress.value < 1f } }
+    val morph = remember { SheetMorph { progress.value.coerceIn(0f, 1f) } }
+    val rest = animateFloatAsState(if (state.playing || state.buffering) 1f else 0.86f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "cover rest")
     SystemBarIcons(light = scheme.primaryContainer.luminance() > 0.5f, enabled = expanded)
     MaterialTheme(colorScheme = scheme) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -261,11 +283,12 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                     }
                     .drawBehind { drawRect(scheme.primaryContainer) }
                     .nestedScroll(scroll)
-                    .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) }),
+                    .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) })
+                    .onPlaced { morph.sheet = it },
             ) {
                 if (showFull) {
                     FullPlayer(
-                        model, actions, state, openArtist, onClose = { onOpenChange(false) },
+                        model, actions, state, morph, rest, openArtist, onClose = { onOpenChange(false) },
                         Modifier
                             .layout { measurable, constraints ->
                                 val placeable = measurable.measure(Constraints.fixed(full.width.roundToInt(), full.height.roundToInt()))
@@ -275,10 +298,100 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                     )
                 }
                 if (showMini) {
-                    MiniPlayer(state, model, onOpen = { onOpenChange(true) }, Modifier.graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) })
+                    MiniPlayer(state, model, morph, onOpen = { onOpenChange(true) }, Modifier.graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) })
                 }
+                if (moving) SheetMorphOverlay(morph, state)
             }
     }
+    }
+}
+
+private class SheetMorph(val progress: () -> Float) {
+    var sheet: LayoutCoordinates? = null
+    val mini = mutableStateMapOf<String, Rect>()
+    val full = mutableStateMapOf<String, Rect>()
+    val scales = HashMap<String, () -> Float>()
+
+    fun hidden(key: String): Boolean {
+        val p = progress()
+        return p > 0f && p < 1f && key in mini && key in full
+    }
+}
+
+private fun Modifier.morphSlot(morph: SheetMorph, key: String, mini: Boolean, active: Boolean = true, scale: () -> Float = { 1f }) =
+    onGloballyPositioned { coordinates ->
+        val sheet = morph.sheet?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+        if (!active) return@onGloballyPositioned
+        val bounds = sheet.localBoundingBoxOf(coordinates, clipBounds = false)
+        val rects = if (mini) morph.mini else morph.full
+        if (rects[key] != bounds) rects[key] = bounds
+        if (!mini) morph.scales[key] = scale
+    }.graphicsLayer { alpha = if (morph.hidden(key)) 0f else 1f }
+
+@Composable
+private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState) {
+    val track = state.current ?: return
+    val coverFrom = morph.mini["cover"]
+    val coverTo = morph.full["cover"]
+    if (coverFrom != null && coverTo != null) {
+        val side = coverTo.width.roundToInt().coerceAtLeast(1)
+        Artwork(
+            track.thumbnail,
+            with(LocalDensity.current) { side.toDp() },
+            Modifier.layout { measurable, _ ->
+                val placeable = measurable.measure(Constraints.fixed(side, side))
+                layout(0, 0) {
+                    placeable.placeWithLayer(0, 0) {
+                        val p = morph.progress()
+                        val bounds = lerp(coverFrom, coverTo, p)
+                        val rest = morph.scales["cover"]?.invoke() ?: 1f
+                        val visible = bounds.width * lerp(1f, rest, p)
+                        val scale = visible / side
+                        val corner = lerp(12.dp.toPx(), minOf(coverTo.width / 4f, 32.dp.toPx()) * rest, p)
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = bounds.center.x - visible / 2f
+                        translationY = bounds.center.y - visible / 2f
+                        shape = RoundedCornerShape(corner / scale)
+                        clip = true
+                    }
+                }
+            },
+            shape = RectangleShape,
+        )
+    }
+    val playFrom = morph.mini["play"]
+    val playTo = morph.full["play"]
+    if (playFrom != null && playTo != null) {
+        val bounds = { lerp(playFrom, playTo, morph.progress()) }
+        Box(
+            Modifier
+                .layout { measurable, _ ->
+                    val now = bounds()
+                    val placeable = measurable.measure(Constraints.fixed(now.width.roundToInt(), now.height.roundToInt()))
+                    layout(0, 0) { placeable.place(now.left.roundToInt(), now.top.roundToInt()) }
+                }
+                .graphicsLayer {
+                    val height = bounds().height
+                    shape = RoundedCornerShape(if (state.playing) height * 0.29f else height / 2f)
+                    clip = true
+                }
+                .background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onPrimary) {
+                PlayPauseGlyph(
+                    state.playing,
+                    Modifier.layout { measurable, _ ->
+                        val end = if (playTo.height > 60.dp.toPx()) 40.dp.toPx() else 22.dp.toPx()
+                        val glyph = lerp(22.dp.toPx(), end, morph.progress()).roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(glyph, glyph))
+                        layout(glyph, glyph) { placeable.place(0, 0) }
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -309,61 +422,177 @@ fun sheetTarget(progress: Float, velocity: Float): Float = when {
     else -> 0f
 }
 
+private data class MiniPage(val index: Int, val track: Track, val step: Int = 0)
+
+fun neighborIndex(index: Int, step: Int, size: Int, repeatAll: Boolean): Int? {
+    val next = index + step
+    val target = when {
+        next in 0 until size -> next
+        repeatAll && size > 1 -> next.mod(size)
+        else -> return null
+    }
+    return target.takeIf { it != index }
+}
+
+fun skipDirection(from: Int, to: Int, size: Int, step: Int = 0): Int = when {
+    step != 0 && size > 0 && to == (from + step).mod(size) -> step
+    from == size - 1 && to == 0 && size > 2 -> 1
+    from == 0 && to == size - 1 && size > 2 -> -1
+    to < from -> -1
+    else -> 1
+}
+
 @Composable
-private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, onOpen: () -> Unit, modifier: Modifier) {
+private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMorph, onOpen: () -> Unit, modifier: Modifier) {
     val track = state.current ?: return
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    val swipe = remember { Animatable(0f) }
     val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val latest by rememberUpdatedState(state)
+    var shown by remember { mutableStateOf(MiniPage(state.index, track)) }
+    var incoming by remember { mutableStateOf<MiniPage?>(null) }
+    var direction by remember { mutableIntStateOf(1) }
+    val page = remember { Animatable(0f) }
+    val pull = remember { Animatable(0f) }
+    var width by remember { mutableIntStateOf(1) }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    val fling = with(LocalDensity.current) { 500.dp.toPx() }
+    LaunchedEffect(state.index, track.id) {
+        val target = MiniPage(state.index, track)
+        if (track.id == shown.track.id) {
+            shown = target
+            incoming = null
+            page.snapTo(0f)
+            return@LaunchedEffect
+        }
+        try {
+            val pending = incoming
+            if (pending?.track?.id != track.id) {
+                if (pending != null) shown = pending
+                direction = skipDirection(shown.index, state.index, state.queue.size, state.step)
+                incoming = target
+                page.snapTo(0f)
+            }
+            page.animateTo(1f, spring)
+        } finally {
+            shown = target
+        }
+        incoming = null
+        page.snapTo(0f)
+    }
+    suspend fun settle() {
+        incoming?.takeIf { it.track.id == latest.current?.id }?.let { shown = it }
+        incoming = null
+        page.snapTo(0f)
+    }
+    val drag = rememberDraggableState { delta ->
+        dragged += delta
+        val now = latest
+        val step = if (dragged < 0f) 1 else -1
+        val target = neighborIndex(now.index, step, now.queue.size, now.repeatMode == Player.REPEAT_MODE_ALL)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (target == null) {
+                incoming = null
+                page.snapTo(0f)
+                pull.snapTo(dragged * 0.25f)
+            } else {
+                direction = step
+                incoming = MiniPage(target, now.queue[target])
+                pull.snapTo(0f)
+                page.snapTo((abs(dragged) / width).coerceAtMost(1f))
+            }
+        }
+    }
     CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
-        BoxWithConstraints(modifier.fillMaxWidth().height(MINI_PLAYER_HEIGHT)) {
-            val skipAt = constraints.maxWidth * 0.3f
-            Row(
-                Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        translationX = swipe.value
-                        alpha = 1f - (abs(swipe.value) / constraints.maxWidth).coerceIn(0f, 0.6f)
-                    }
-                    .draggable(
-                        rememberDraggableState { delta -> scope.launch(start = CoroutineStart.UNDISPATCHED) { swipe.snapTo(swipe.value + delta) } },
-                        Orientation.Horizontal,
-                        onDragStopped = {
-                            when {
-                                swipe.value < -skipAt && state.hasNext -> model.next()
-                                swipe.value > skipAt -> model.previous()
+        Row(
+            modifier.fillMaxWidth().height(MINI_PLAYER_HEIGHT)
+                .draggable(
+                    drag,
+                    Orientation.Horizontal,
+                    onDragStarted = {
+                        dragged = 0f
+                        settle()
+                    },
+                    onDragStopped = { velocity ->
+                        launch { pull.animateTo(0f, spring) }
+                        val target = incoming
+                        if (target != null && (page.value > 0.3f || -velocity * direction > fling)) {
+                            if (direction == 1) model.next() else model.previousSong()
+                            delay(1_000)
+                            if (incoming == target && latest.current?.id != target.track.id) {
+                                page.animateTo(0f, spring)
+                                incoming = null
                             }
-                            swipe.animateTo(0f, spring)
+                        } else if (target != null) {
+                            page.animateTo(0f, spring)
+                            incoming = null
+                        }
+                    },
+                )
+                .clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen)
+                .padding(start = 8.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().onSizeChanged { width = it.width.coerceAtLeast(1) }) {
+                val next = incoming
+                MiniInfo(
+                    shown.track,
+                    state.error.takeIf { shown.track.id == track.id },
+                    Modifier.graphicsLayer {
+                        translationX = -direction * page.value * width + pull.value
+                        alpha = if (next == null) 1f else 1f - 0.7f * page.value.coerceIn(0f, 1f)
+                    },
+                    Modifier.morphSlot(morph, "cover", mini = true, active = next == null),
+                )
+                if (next != null) {
+                    MiniInfo(
+                        next.track,
+                        state.error.takeIf { next.track.id == track.id },
+                        Modifier.graphicsLayer {
+                            translationX = direction * (1f - page.value) * width
+                            alpha = 0.3f + 0.7f * page.value.coerceIn(0f, 1f)
                         },
                     )
-                    .clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen)
-                    .padding(start = 8.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Artwork(track.thumbnail, 48.dp, Modifier.padding(end = 8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (state.error != null) {
-                        Text(state.error, style = MaterialTheme.typography.bodyMedium, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    } else {
-                        Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
                 }
-                IconButton(model::previous) {
-                    Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
-                }
-                PlayPause(state, model, Modifier.size(48.dp), iconSize = 22.dp, playingCorner = 14.dp)
-                IconButton(model::next, enabled = state.hasNext) {
-                    Icon(painterResource(R.drawable.ic_skip_next), "Next track")
-                }
+            }
+            IconButton(model::previous) {
+                Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
+            }
+            PlayPause(state, model, Modifier.size(48.dp).morphSlot(morph, "play", mini = true), iconSize = 22.dp, playingCorner = 14.dp)
+            IconButton(model::next, enabled = state.hasNext) {
+                Icon(painterResource(R.drawable.ic_skip_next), "Next track")
             }
         }
     }
 }
 
 @Composable
-private fun PlayPause(state: PlayerState, model: MuzikViewModel, modifier: Modifier, iconSize: Dp, playingCorner: Dp) {
+private fun MiniInfo(track: Track, error: String?, modifier: Modifier, cover: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Artwork(track.thumbnail, 48.dp, Modifier.padding(end = 12.dp).then(cover))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (error != null) {
+                Text(error, style = MaterialTheme.typography.bodyMedium, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            } else {
+                Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayPause(
+    state: PlayerState,
+    model: MuzikViewModel,
+    modifier: Modifier,
+    iconSize: Dp,
+    playingCorner: Dp,
+    interaction: MutableInteractionSource? = null,
+    press: State<Float>? = null,
+) {
     val corner by animateDpAsState(if (state.playing) playingCorner else 48.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "play shape")
     FilledIconButton(
         model::toggle,
@@ -371,7 +600,8 @@ private fun PlayPause(state: PlayerState, model: MuzikViewModel, modifier: Modif
             contentDescription = if (state.playing) "Pause" else "Play"
             if (state.buffering) stateDescription = "Loading"
         },
-        shape = RoundedCornerShape(corner),
+        shape = RoundedCornerShape(corner - 10.dp * (press?.value ?: 0f)),
+        interactionSource = interaction,
     ) {
         val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
@@ -381,16 +611,16 @@ private fun PlayPause(state: PlayerState, model: MuzikViewModel, modifier: Modif
             contentAlignment = Alignment.Center,
             label = "play loading",
         ) { loading ->
-            if (loading) LoadingIndicator(Modifier.size(iconSize * 1.6f), color = LocalContentColor.current) else PlayPauseGlyph(state.playing, iconSize)
+            if (loading) LoadingIndicator(Modifier.size(iconSize * 1.6f), color = LocalContentColor.current) else PlayPauseGlyph(state.playing, Modifier.size(iconSize))
         }
     }
 }
 
 @Composable
-private fun PlayPauseGlyph(playing: Boolean, size: Dp) {
+private fun PlayPauseGlyph(playing: Boolean, modifier: Modifier) {
     val morph = animateFloatAsState(if (playing) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "play pause")
     val color = LocalContentColor.current
-    Canvas(Modifier.size(size)) {
+    Canvas(modifier) {
         val unit = this.size.minDimension / 24f
         val t = morph.value.coerceIn(-0.1f, 1.1f)
         fun mix(play: Float, pause: Float) = (play + (pause - play) * t) * unit
@@ -433,30 +663,45 @@ private fun popScale(key: Any?): State<Float> {
 }
 
 @Composable
-private fun SkipButton(next: Boolean, enabled: Boolean, onClick: () -> Unit, colors: IconButtonColors) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
-    val corner by animateDpAsState(if (pressed) 20.dp else 36.dp, spatial, label = "skip shape")
-    val nudge by animateDpAsState(if (pressed) (if (next) 6.dp else (-6).dp) else 0.dp, spatial, label = "skip nudge")
+private fun SkipButton(next: Boolean, enabled: Boolean, onClick: () -> Unit, colors: IconButtonColors, interaction: MutableInteractionSource, press: State<Float>, modifier: Modifier) {
     FilledIconButton(
         onClick,
-        Modifier.size(72.dp, 96.dp),
+        modifier,
         enabled = enabled,
-        shape = RoundedCornerShape(corner),
+        shape = RoundedCornerShape(36.dp - 16.dp * press.value),
         colors = colors,
         interactionSource = interaction,
     ) {
         Icon(
             painterResource(if (next) R.drawable.ic_skip_next else R.drawable.ic_skip_previous),
             if (next) "Next track" else "Previous track",
-            Modifier.size(32.dp).graphicsLayer { translationX = nudge.toPx() },
+            Modifier.size(32.dp).graphicsLayer { translationX = (if (next) 6.dp else (-6).dp).toPx() * press.value },
         )
     }
 }
 
+private fun Modifier.pressWidth(height: Dp, width: () -> Float) = layout { measurable, _ ->
+    val placeable = measurable.measure(Constraints.fixed(width().dp.roundToPx(), height.roundToPx()))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
 @Composable
-private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: PlayerState, openArtist: (Track) -> Unit, onClose: () -> Unit, modifier: Modifier) {
+private fun pressState(interaction: MutableInteractionSource): State<Float> {
+    val pressed by interaction.collectIsPressedAsState()
+    return animateFloatAsState(if (pressed) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
+}
+
+@Composable
+private fun FullPlayer(
+    model: MuzikViewModel,
+    actions: TrackActions,
+    state: PlayerState,
+    morph: SheetMorph,
+    rest: State<Float>,
+    openArtist: (Track) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
     val track = state.current ?: return
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
@@ -489,12 +734,16 @@ private fun FullPlayer(model: MuzikViewModel, actions: TrackActions, state: Play
                         },
                         label = "player view",
                     ) { shown ->
-                        val artwork = Modifier.sharedElement(rememberSharedContentState("artwork"), this@AnimatedContent)
+                        val active = shown == tab
+                        val artwork: @Composable (Track) -> Modifier = { song ->
+                            Modifier.sharedElement(rememberSharedContentState("artwork-${song.id}"), this@AnimatedContent)
+                        }
                         val play = Modifier.sharedElement(rememberSharedContentState("play"), this@AnimatedContent)
+                            .morphSlot(morph, "play", mini = false, active = active)
                         Column(Modifier.fillMaxSize()) {
-                            if (shown != 0) NowPlayingHeader(state, model, artwork, play)
+                            if (shown != 0) NowPlayingHeader(state, model, artwork(track).morphSlot(morph, "cover", mini = false, active = active), play)
                             when (shown) {
-                                0 -> Playing(model, state, actions, artwork, play, openArtist)
+                                0 -> Playing(model, state, actions, morph, rest, active, artwork, play, openArtist)
                                 1 -> LyricsView(model, state)
                                 else -> QueueView(model, state)
                             }
@@ -608,7 +857,17 @@ private fun WavySeekTrack(fraction: () -> Float, playing: Boolean, color: Color,
 }
 
 @Composable
-private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackActions, artworkModifier: Modifier, play: Modifier, openArtist: (Track) -> Unit) {
+private fun Playing(
+    model: MuzikViewModel,
+    state: PlayerState,
+    actions: TrackActions,
+    morph: SheetMorph,
+    rest: State<Float>,
+    active: Boolean,
+    artwork: @Composable (Track) -> Modifier,
+    play: Modifier,
+    openArtist: (Track) -> Unit,
+) {
     val track = state.current ?: return
     val liked by model.likedIds.collectAsState()
     val downloads by model.downloads.collectAsState()
@@ -617,30 +876,92 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     val accent = MaterialTheme.colorScheme.primary
     val tint = accent.copy(alpha = 0.16f)
+    val scope = rememberCoroutineScope()
+    val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val grow = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val textShift = with(LocalDensity.current) { 48.dp.roundToPx() }
+    fun AnimatedContentTransitionScope<MiniPage>.trackSlide(cover: Boolean): ContentTransform {
+        val step = skipDirection(initialState.index, targetState.index, state.queue.size, targetState.step)
+        val enter = slideInHorizontally(slide) { step * if (cover) it else textShift } + fadeIn(fade)
+        val exit = slideOutHorizontally(slide) { -step * if (cover) it else textShift } + fadeOut(fade)
+        return (if (cover) enter + scaleIn(grow, 0.88f) togetherWith exit + scaleOut(grow, 0.88f) else enter togetherWith exit)
+            .using(SizeTransform(clip = false))
+    }
+    val current = MiniPage(state.index, track, state.step)
     Column(
         Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-            Artwork(track.thumbnail, minOf(480.dp, maxWidth, maxHeight), artworkModifier, shape = PlayerArtworkShape)
+            val side = minOf(480.dp, maxWidth, maxHeight)
+            AnimatedContent(current, transitionSpec = { trackSlide(cover = true) }, contentKey = { it.track.id }, label = "cover") { page ->
+                Artwork(
+                    page.track.thumbnail,
+                    side,
+                    artwork(page.track)
+                        .morphSlot(morph, "cover", mini = false, active = active && page.track.id == track.id, scale = { rest.value })
+                        .graphicsLayer {
+                            scaleX = rest.value
+                            scaleY = rest.value
+                        },
+                    shape = PlayerArtworkShape,
+                )
+            }
         }
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                MarqueeText(track.title, MaterialTheme.typography.headlineMediumEmphasized)
-                Box(
-                    Modifier.heightIn(min = 48.dp)
-                        .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Open artist") { openArtist(track) },
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    MarqueeText(track.artist, MaterialTheme.typography.bodyLarge, onContainer.copy(alpha = 0.8f))
+            AnimatedContent(current, Modifier.weight(1f), transitionSpec = { trackSlide(cover = false) }, contentKey = { it.track.id }, label = "title") { page ->
+                Column(Modifier.fillMaxWidth()) {
+                    MarqueeText(page.track.title, MaterialTheme.typography.headlineMediumEmphasized)
+                    Box(
+                        Modifier.heightIn(min = 48.dp)
+                            .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Open artist") { openArtist(page.track) },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        MarqueeText(page.track.artist, MaterialTheme.typography.bodyLarge, onContainer.copy(alpha = 0.8f))
+                    }
                 }
             }
             val isLiked = track.id in liked
             val likeCorner by animateDpAsState(if (isLiked) 16.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "like shape")
+            val burst = remember(track.id) { Animatable(0f) }
+            val ring = remember(track.id) { Animatable(1f) }
+            val burstSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+            val ringSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+            val cookie = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie7Sided) }
+            val cookiePath = remember { Path() }
             FilledIconButton(
-                { actions.onLike(track) },
-                Modifier.size(48.dp),
+                {
+                    if (!isLiked) {
+                        scope.launch {
+                            burst.snapTo(0f)
+                            burst.animateTo(0f, burstSpec, initialVelocity = 57f)
+                        }
+                        scope.launch {
+                            ring.snapTo(0f)
+                            ring.animateTo(1f, ringSpec)
+                        }
+                    }
+                    actions.onLike(track)
+                },
+                Modifier.size(48.dp).drawBehind {
+                    val amount = burst.value
+                    if (amount > 0f) {
+                        cookiePath.rewind()
+                        cookie.toPath(amount.coerceAtMost(1f), cookiePath)
+                        val side = size.minDimension * (1f + 0.25f * amount)
+                        withTransform({
+                            rotate(30f * amount)
+                            translate(center.x - side / 2f, center.y - side / 2f)
+                            scale(side, side, Offset.Zero)
+                        }) { drawPath(cookiePath, accent) }
+                    }
+                    val spread = ring.value
+                    if (spread < 1f) {
+                        drawCircle(accent.copy(alpha = 1f - spread), size.minDimension / 2f * (0.9f + spread), style = Stroke(3.dp.toPx() * (1f - spread)))
+                    }
+                },
                 shape = RoundedCornerShape(likeCorner),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = if (isLiked) accent else tint,
@@ -697,9 +1018,25 @@ private fun Playing(model: MuzikViewModel, state: PlayerState, actions: TrackAct
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val side = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = accent)
-            SkipButton(next = false, enabled = true, onClick = model::previous, colors = side)
-            PlayPause(state, model, play.size(144.dp, 96.dp), iconSize = 40.dp, playingCorner = 28.dp)
-            SkipButton(next = true, enabled = state.hasNext, onClick = model::next, colors = side)
+            val previousTouch = remember { MutableInteractionSource() }
+            val playTouch = remember { MutableInteractionSource() }
+            val nextTouch = remember { MutableInteractionSource() }
+            val previousPress = pressState(previousTouch)
+            val playPress = pressState(playTouch)
+            val nextPress = pressState(nextTouch)
+            SkipButton(
+                next = false, enabled = true, onClick = model::previous, colors = side, interaction = previousTouch, press = previousPress,
+                modifier = Modifier.pressWidth(96.dp) { 72f + 12f * previousPress.value - 8f * playPress.value },
+            )
+            PlayPause(
+                state, model,
+                play.pressWidth(96.dp) { 144f + 16f * playPress.value - 12f * (previousPress.value + nextPress.value) },
+                iconSize = 40.dp, playingCorner = 28.dp, interaction = playTouch, press = playPress,
+            )
+            SkipButton(
+                next = true, enabled = state.hasNext, onClick = model::next, colors = side, interaction = nextTouch, press = nextPress,
+                modifier = Modifier.pressWidth(96.dp) { 72f + 12f * nextPress.value - 8f * playPress.value },
+            )
         }
         SleepStatus(model)
         state.error?.let { error ->
