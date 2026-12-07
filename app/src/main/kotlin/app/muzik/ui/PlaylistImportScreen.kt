@@ -95,6 +95,10 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
     var excluded by rememberSaveable(review?.name) { mutableStateOf(arrayListOf<Int>()) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var finding by rememberSaveable { mutableStateOf<Int?>(null) }
+    var link by rememberSaveable { mutableStateOf("") }
+    val csv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) model.loadPlaylistCsv(it)
+    }
     LaunchedEffect(saveState) {
         (saveState as? Loadable.Ready)?.let {
             model.resetPlaylistImport()
@@ -133,7 +137,15 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
     }) { modifier ->
         LazyColumn(modifier, contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp + LocalMiniPlayerInset.current)) {
             when (val value = state) {
-                Loadable.Idle, is Loadable.Failed -> item { ImportSources(model, (value as? Loadable.Failed)?.message) }
+                Loadable.Idle, is Loadable.Failed -> item {
+                    ImportSources(
+                        link = link,
+                        onLinkChange = { link = it.take(2048) },
+                        error = (value as? Loadable.Failed)?.message,
+                        onLoad = { if (link.isNotBlank()) model.loadPlaylistLink(link) },
+                        onChooseFile = { csv.launch(arrayOf("text/*", "application/octet-stream")) },
+                    )
+                }
                 Loadable.Loading -> {
                     item { ImportProgressCard(progress, model::resetPlaylistImport) }
                     val found = progress?.found.orEmpty()
@@ -228,15 +240,10 @@ private fun ImportSection(text: String, action: @Composable () -> Unit = {}) {
 }
 
 @Composable
-private fun ImportSources(model: MuzikViewModel, error: String?) {
-    var link by rememberSaveable { mutableStateOf("") }
-    val csv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        if (it != null) model.loadPlaylistCsv(it)
-    }
+private fun ImportSources(link: String, onLinkChange: (String) -> Unit, error: String?, onLoad: () -> Unit, onChooseFile: () -> Unit) {
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val load = { if (link.isNotBlank()) model.loadPlaylistLink(link) }
     val medium = ButtonDefaults.MediumContainerHeight
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (error != null) {
@@ -249,29 +256,29 @@ private fun ImportSources(model: MuzikViewModel, error: String?) {
         SourceCard(MaterialShapes.Clover4Leaf.toShape(), R.drawable.ic_playlist_add, "From a link", "YouTube or a public Spotify playlist") {
             OutlinedTextField(
                 value = link,
-                onValueChange = { link = it.take(2048) },
+                onValueChange = onLinkChange,
                 label = { Text("Playlist link") },
                 trailingIcon = {
                     TextButton({
                         scope.launch {
                             clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)
-                                ?.coerceToText(context)?.toString()?.trim()?.take(2048)?.let { link = it }
+                                ?.coerceToText(context)?.toString()?.trim()?.let(onLinkChange)
                         }
                     }, Modifier.padding(end = 4.dp)) { Text("Paste") }
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { load() }),
+                keyboardActions = KeyboardActions(onGo = { onLoad() }),
                 shape = RoundedCornerShape(16.dp),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Button(load, modifier = Modifier.fillMaxWidth().heightIn(medium), enabled = link.isNotBlank(), shapes = ButtonDefaults.shapes()) {
+            Button(onLoad, modifier = Modifier.fillMaxWidth().heightIn(medium), enabled = link.isNotBlank(), shapes = ButtonDefaults.shapes()) {
                 Text("Load playlist", style = ButtonDefaults.textStyleFor(medium))
             }
         }
         SourceCard(MaterialShapes.Cookie4Sided.toShape(), R.drawable.ic_upload, "From a CSV file", "The file needs title and artist columns") {
             FilledTonalButton(
-                { csv.launch(arrayOf("text/*", "application/octet-stream")) },
+                onChooseFile,
                 modifier = Modifier.fillMaxWidth().heightIn(medium),
                 shapes = ButtonDefaults.shapes(),
             ) { Text("Choose CSV file", style = ButtonDefaults.textStyleFor(medium)) }
