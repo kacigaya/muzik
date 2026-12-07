@@ -1,0 +1,444 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package app.muzik.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.muzik.data.ImportMatch
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import app.muzik.data.Track
+import app.muzik.data.SongQuery
+import app.muzik.R
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import app.muzik.data.ImportProgress
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Unit) {
+    val state by model.playlistImport.collectAsState()
+    val progress by model.importProgress.collectAsState()
+    val saveState by model.importSave.collectAsState()
+    val saving = saveState == Loadable.Loading
+    val review = (state as? Loadable.Ready)?.value
+    var name by rememberSaveable(review?.name) { mutableStateOf(review?.name.orEmpty().take(100)) }
+    var excluded by rememberSaveable(review?.name) { mutableStateOf(arrayListOf<Int>()) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var finding by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(saveState) {
+        (saveState as? Loadable.Ready)?.let {
+            model.resetPlaylistImport()
+            onSaved(it.value)
+        }
+    }
+
+    if (renaming) NameDialog("Playlist name", name, "Save", { renaming = false }) {
+        name = it.trim().take(100)
+        renaming = false
+    }
+    val findIndex = finding
+    val findMatch = review?.matches?.getOrNull(findIndex ?: -1)
+    if (findIndex != null && findMatch != null) {
+        FindSongSheet(model, findMatch.song, onDismiss = { finding = null }) { track ->
+            model.setImportMatch(findIndex, track)
+            excluded = ArrayList(excluded - findIndex)
+            finding = null
+        }
+    }
+    val selected = review?.matches.orEmpty().mapIndexedNotNull { index, match -> match.track?.takeUnless { index in excluded } }
+    val chosen = selected.distinctBy { it.id }
+    Screen("Import playlist", onBack, actions = {
+        if (review != null) {
+            if (saving) {
+                LoadingIndicator(Modifier.padding(end = 8.dp).size(40.dp))
+            } else {
+                Button(
+                    onClick = { model.saveImportedPlaylist(name, chosen) },
+                    enabled = name.isNotBlank() && chosen.isNotEmpty(),
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.padding(end = 8.dp),
+                ) { Text(if (chosen.size == 1) "Save 1 song" else "Save ${chosen.size} songs") }
+            }
+        }
+    }) { modifier ->
+        LazyColumn(modifier, contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp + LocalMiniPlayerInset.current)) {
+            when (val value = state) {
+                Loadable.Idle, is Loadable.Failed -> item { ImportSources(model, (value as? Loadable.Failed)?.message) }
+                Loadable.Loading -> {
+                    item { ImportProgressCard(progress, model::resetPlaylistImport) }
+                    val found = progress?.found.orEmpty()
+                    if (found.isNotEmpty()) {
+                        item { ImportSection("Found so far") }
+                        itemsIndexed(found) { index, track ->
+                            SegmentedListItem(
+                                shapes = ListItemDefaults.segmentedShapes(index, found.size),
+                                colors = segmentColors(),
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
+                                leadingContent = { Artwork(track.thumbnail, 56.dp) },
+                                supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            ) { Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                    item { TrackSkeleton(3, Modifier.padding(top = 8.dp)) }
+                }
+                is Loadable.Ready -> {
+                    val matches = value.value.matches
+                    val missing = matches.indices.filter { matches[it].track == null }
+                    val found = matches.indices.filter { matches[it].track != null }
+                    item {
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        name.ifBlank { "Untitled playlist" },
+                                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
+                                    Text(
+                                        "${found.size} of ${count(matches.size, "song")} found",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton({ renaming = true }, enabled = !saving) {
+                                    Icon(painterResource(R.drawable.ic_edit), "Rename playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            val notes = listOfNotNull(
+                                value.value.notice,
+                                "Local playlists keep one copy of each song.".takeIf { selected.size != chosen.size },
+                            )
+                            notes.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            (saveState as? Loadable.Failed)?.let {
+                                Text(it.message, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            }
+                        }
+                    }
+                    if (missing.isNotEmpty()) {
+                        item { ImportSection("No match · ${missing.size}") }
+                        itemsIndexed(missing, key = { _, index -> "missing-$index" }) { position, index ->
+                            NoMatchRow(matches[index], position, missing.size, !saving) { finding = index }
+                        }
+                        item {
+                            Text(
+                                if (missing.size == 1) "Find it yourself, or save the playlist without it." else "Find them yourself, or save the playlist without them.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
+                            )
+                        }
+                    }
+                    item {
+                        ImportSection("Found · ${found.size}") {
+                            TextButton(onClick = model::resetPlaylistImport, enabled = !saving) { Text("Start over") }
+                        }
+                    }
+                    itemsIndexed(found, key = { _, index -> "found-$index" }) { position, index ->
+                        FoundRow(matches[index], position, found.size, index !in excluded, !saving) { on ->
+                            excluded = if (on) ArrayList(excluded - index) else ArrayList(excluded + index)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportSection(text: String, action: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
+        action()
+    }
+}
+
+@Composable
+private fun ImportSources(model: MuzikViewModel, error: String?) {
+    var link by rememberSaveable { mutableStateOf("") }
+    val csv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) model.loadPlaylistCsv(it)
+    }
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val load = { if (link.isNotBlank()) model.loadPlaylistLink(link) }
+    val medium = ButtonDefaults.MediumContainerHeight
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (error != null) {
+            Text(
+                error,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        SourceCard(MaterialShapes.Clover4Leaf.toShape(), R.drawable.ic_playlist_add, "From a link", "YouTube or a public Spotify playlist") {
+            OutlinedTextField(
+                value = link,
+                onValueChange = { link = it.take(2048) },
+                label = { Text("Playlist link") },
+                trailingIcon = {
+                    TextButton({
+                        scope.launch {
+                            clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+                                ?.coerceToText(context)?.toString()?.trim()?.take(2048)?.let { link = it }
+                        }
+                    }, Modifier.padding(end = 4.dp)) { Text("Paste") }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { load() }),
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(load, modifier = Modifier.fillMaxWidth().heightIn(medium), enabled = link.isNotBlank(), shapes = ButtonDefaults.shapes()) {
+                Text("Load playlist", style = ButtonDefaults.textStyleFor(medium))
+            }
+        }
+        SourceCard(MaterialShapes.Cookie4Sided.toShape(), R.drawable.ic_upload, "From a CSV file", "The file needs title and artist columns") {
+            FilledTonalButton(
+                { csv.launch(arrayOf("text/*", "application/octet-stream")) },
+                modifier = Modifier.fillMaxWidth().heightIn(medium),
+                shapes = ButtonDefaults.shapes(),
+            ) { Text("Choose CSV file", style = ButtonDefaults.textStyleFor(medium)) }
+        }
+        Row(Modifier.padding(horizontal = 32.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(R.drawable.ic_info), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "For Spotify and CSV playlists, Muzik sends each song title and artist to YouTube to find a match.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourceCard(shape: Shape, icon: Int, title: String, detail: String, content: @Composable ColumnScope.() -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(56.dp).background(scheme.primaryContainer, shape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(icon), null, tint = scheme.onPrimaryContainer)
+                }
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.semantics { heading() })
+                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ImportProgressCard(progress: ImportProgress?, onCancel: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
+        shape = RoundedCornerShape(28.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LoadingIndicator(Modifier.size(56.dp))
+                Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                    Text(if (progress == null) "Loading playlist" else "Finding songs", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.semantics { heading() })
+                    if (progress != null) {
+                        Text(
+                            listOf("${progress.done} of ${progress.total}", progress.name).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            val track = scheme.primary.copy(alpha = 0.24f)
+            if (progress != null && progress.total > 0) {
+                LinearWavyProgressIndicator(progress = { progress.done / progress.total.toFloat() }, Modifier.fillMaxWidth().padding(end = 8.dp), color = scheme.primary, trackColor = track)
+            } else {
+                LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(end = 8.dp), color = scheme.primary, trackColor = track)
+            }
+            TextButton(onCancel, Modifier.align(Alignment.End)) { Text("Cancel") }
+        }
+    }
+}
+
+@Composable
+private fun NoMatchRow(match: ImportMatch, position: Int, count: Int, enabled: Boolean, onFind: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val title = match.song.title.ifBlank { "Missing title" }
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(position, count),
+        colors = segmentColors(),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
+        leadingContent = {
+            Box(Modifier.size(56.dp).border(2.dp, scheme.outlineVariant, artworkShape(56.dp)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_music_note), null, tint = scheme.outline)
+            }
+        },
+        supportingContent = {
+            Text(
+                buildAnnotatedString {
+                    append(match.song.artist)
+                    if (match.song.artist.isNotBlank()) append(" · ")
+                    withStyle(SpanStyle(color = scheme.error)) { append(if (match.searchFailed) "Search failed" else "No match") }
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = {
+            if (enabled) SmallTonalButton("Find", R.drawable.ic_search, "Find $title", primary = true, onClick = onFind)
+        },
+    ) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+}
+
+@Composable
+private fun FoundRow(match: ImportMatch, position: Int, count: Int, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val track = match.track ?: return
+    SegmentedListItem(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        shapes = ListItemDefaults.segmentedShapes(position, count),
+        colors = segmentColors(),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
+        leadingContent = { Artwork(track.thumbnail, 56.dp) },
+        supportingContent = {
+            Column {
+                Text(match.song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (track.title != match.song.title || track.artist != match.song.artist) {
+                    Text("Matched to ${track.title} · ${track.artist}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        },
+        trailingContent = { Checkbox(checked, onCheckedChange = null, enabled = enabled) },
+    ) { Text(match.song.title.ifBlank { track.title }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FindSongSheet(model: MuzikViewModel, song: SongQuery, onDismiss: () -> Unit, onPick: (Track) -> Unit) {
+    val initial = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ")
+    var query by rememberSaveable { mutableStateOf(initial) }
+    var submitted by rememberSaveable { mutableStateOf(initial) }
+    var attempt by rememberSaveable { mutableIntStateOf(0) }
+    val results by produceState<Loadable<List<Track>>>(Loadable.Loading, submitted, attempt) {
+        value = Loadable.Loading
+        value = if (submitted.isBlank()) Loadable.Ready(emptyList()) else model.findSongs(submitted)
+    }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismiss, sheetState = sheet) {
+        SheetTitle("Find a song")
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it.take(200) },
+            label = { Text("Song and artist") },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { submitted = query.trim() }),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        when (val state = results) {
+            Loadable.Idle, Loadable.Loading -> Loading()
+            is Loadable.Failed -> Message(state.message, "Try again") { attempt++ }
+            is Loadable.Ready -> if (state.value.isEmpty()) Message("No songs found. Try other words.") else LazyColumn {
+                items(state.value, key = { it.id }) { track ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Use this song") { onPick(track) }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Artwork(track.thumbnail, 56.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val details = if (track.durationSeconds > 0) "${track.artist} · ${formatTime(track.durationSeconds * 1000)}" else track.artist
+                            Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}

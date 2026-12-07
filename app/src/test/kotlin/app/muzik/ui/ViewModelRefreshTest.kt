@@ -339,6 +339,19 @@ class ViewModelRefreshTest {
         await { checks == 2 }
         assertEquals(UpdateState.None, model.update.value)
     }
+
+    @Test
+    fun manualUpdateCheckSkipsTheIntervalAndReportsTheResult() {
+        var fail = false
+        val model = MuzikViewModel(app).apply { latestUpdate = { if (fail) throw IOException("offline") else null } }
+        val start = 1_000_000_000L
+        model.checkForUpdate(start)
+        await { model.updateCheck.value == Loadable.Ready(start) }
+        fail = true
+        model.checkForUpdate(start + 1_000, force = true)
+        await { model.updateCheck.value is Loadable.Failed }
+        assertEquals(UpdateState.None, model.update.value)
+    }
 }
 
 internal fun Loadable<Recommendations>.picked(): List<Track>? = (this as? Loadable.Ready)?.value?.picks?.map { it.track }

@@ -540,7 +540,7 @@ class ScreenshotTest : ScreenshotCase() {
         runBlocking { app.dao.hide(mixSongs[0].toHidden(HiddenKind.ARTIST, 1)) }
         show()
         openTab("Library")
-        compose.onNodeWithContentDescription("Library settings").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Suggestions").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Mix in new artists").performClick()
@@ -673,21 +673,22 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
-    fun librarySettings() {
+    fun libraryEmpty() {
         show()
         openTab("Library")
-        compose.onNodeWithContentDescription("Library settings").performClick()
-        capture("library_settings", wholeScreen = true)
+        compose.onNodeWithText("No playlists yet").assertExists()
+        capture("library_empty")
     }
 
     @Test
-    fun libraryBackup() {
+    fun settings() {
         show()
         openTab("Library")
-        compose.onNodeWithContentDescription("Library settings").performClick()
-        compose.onNodeWithText("Backup and restore").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForIdle()
-        capture("library_backup", wholeScreen = true)
+        compose.onNodeWithText("Save backup").assertExists()
+        compose.onNodeWithContentDescription("Check for updates").assertExists()
+        capture("settings")
     }
 
     @Test
@@ -709,7 +710,7 @@ class ScreenshotTest : ScreenshotCase() {
         model.loadPlaylistLink("https://www.youtube.com/playlist?list=PLplaylist000001")
         compose.waitUntil(5_000) { model.playlistImport.value is Loadable.Ready }
         capture("import_review")
-        compose.onNodeWithText("Find").performClick()
+        compose.onNodeWithContentDescription("Find After Dark").performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Lanterns")).fetchSemanticsNodes().isNotEmpty() }
         capture("import_find", wholeScreen = true)
         compose.onNodeWithText("Lanterns").performClick()

@@ -31,6 +31,7 @@ internal data class SongQuery(val title: String, val artist: String)
 internal data class ImportSource(val name: String, val songs: List<SongQuery>, val notice: String? = null)
 internal data class ImportMatch(val song: SongQuery, val track: Track?, val searchFailed: Boolean = false)
 internal data class ImportReview(val name: String, val matches: List<ImportMatch>, val notice: String? = null)
+internal data class ImportProgress(val name: String, val done: Int, val total: Int, val found: List<Track>)
 
 internal fun parsePlaylistLink(text: String): PlaylistLink? {
     if (text.length > 2048) return null
@@ -184,9 +185,15 @@ internal fun matchImportSong(song: SongQuery, candidates: List<Track>): Track? {
     }.maxByOrNull { it.second }?.first
 }
 
-internal suspend fun matchImport(source: ImportSource, search: suspend (String) -> List<Track>): ImportReview {
-    val matches = hashMapOf<SongQuery, ImportMatch>()
-    for (batch in source.songs.distinct().chunked(4)) {
+internal suspend fun matchImport(
+    source: ImportSource,
+    progress: (ImportProgress) -> Unit = {},
+    search: suspend (String) -> List<Track>,
+): ImportReview {
+    val matches = linkedMapOf<SongQuery, ImportMatch>()
+    val songs = source.songs.distinct()
+    progress(ImportProgress(source.name, 0, songs.size, emptyList()))
+    for (batch in songs.chunked(4)) {
         val results = coroutineScope {
             batch.map { song ->
                 async {
@@ -204,6 +211,7 @@ internal suspend fun matchImport(source: ImportSource, search: suspend (String) 
             }.awaitAll()
         }
         matches.putAll(results)
+        progress(ImportProgress(source.name, matches.size, songs.size, matches.values.mapNotNull { it.track }))
     }
     return ImportReview(source.name, source.songs.map(matches::getValue), source.notice)
 }

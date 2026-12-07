@@ -3,6 +3,9 @@
 package app.muzik.ui
 
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.Badge
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.foundation.layout.RowScope
 import app.muzik.download.FollowStatus
 import android.text.format.DateUtils
 import androidx.compose.ui.semantics.customActions
@@ -150,6 +153,8 @@ import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -230,6 +235,7 @@ import kotlinx.serialization.json.Json
 @Serializable data class ArtistKey(val artist: Artist) : NavKey
 @Serializable data class MixKey(val seed: Seed) : NavKey
 @Serializable data object SuggestionsKey : NavKey
+@Serializable data object SettingsKey : NavKey
 
 private val TOP_LEVEL = listOf(HomeKey, SearchKey, LibraryKey)
 private val TABS = listOf(
@@ -243,6 +249,7 @@ private val TrackListSaver = Saver<List<Track>?, String>(
 )
 
 private val GRID = GridCells.Adaptive(360.dp)
+private val PAGE = GridCells.Fixed(1)
 @Composable
 private fun listPadding() = PaddingValues(bottom = 16.dp + LocalMiniPlayerInset.current)
 
@@ -333,18 +340,18 @@ fun MuzikRoot(model: MuzikViewModel) {
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val placeholder = remember(fade) {
         ListDetailSceneStrategy.listPane(detailPlaceholder = {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message("Pick something to see it here.") }
+            PaneCard { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message("Pick something to see it here.") } }
         }) + NavDisplay.transitionSpec { fadeIn(fade) togetherWith fadeOut(fade) }
     }
     val detail = remember { ListDetailSceneStrategy.detailPane() }
     val backCard = rememberBackCard { backStack.size }
     val pageCard = remember(backCard) { NavEntryDecorator<NavKey> { entry -> BackCardPage(backCard) { entry.Content() } } }
+    val paneCard = remember { NavEntryDecorator<NavKey> { entry -> PaneCard { entry.Content() } } }
+    val paneColor = MaterialTheme.colorScheme.surfaceContainer
     var miniSlot by remember { mutableStateOf<Rect?>(null) }
     var searchTaps by rememberSaveable { mutableIntStateOf(0) }
     val submittedQuery by model.searchQuery.collectAsState()
     val searchDraft = rememberTextFieldState(submittedQuery)
-    var backup by rememberSaveable { mutableStateOf(false) }
-    val openBackup = { model.clearBackupStatus(); backup = true }
     val openSearch = {
         if (backStack.firstOrNull() != SearchKey) searchDraft.setTextAndPlaceCursorAtEnd(submittedQuery)
         searchTaps++
@@ -391,13 +398,22 @@ fun MuzikRoot(model: MuzikViewModel) {
                 }
             },
             layoutType = if (floatingBar) NavigationSuiteType.None else suiteType,
+            navigationSuiteColors = if (twoPane) {
+                NavigationSuiteDefaults.colors(
+                    navigationRailContainerColor = paneColor,
+                    wideNavigationRailColors = WideNavigationRailDefaults.colors(containerColor = paneColor),
+                )
+            } else {
+                NavigationSuiteDefaults.colors()
+            },
+            containerColor = if (twoPane) paneColor else NavigationSuiteScaffoldDefaults.containerColor,
         ) {
             Box(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalMiniPlayerInset provides miniSpace + barSpace) {
                     NavDisplay(
                         backStack = backStack,
                         onBack = { backStack.removeAt(backStack.lastIndex) },
-                        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), pageCard),
+                        entryDecorators = listOfNotNull(rememberSaveableStateHolderNavEntryDecorator(), paneCard.takeIf { twoPane }, pageCard),
                         sceneStrategies = listOf(strategy),
                         modifier = Modifier.fillMaxSize(),
                         transitionSpec = {
@@ -415,7 +431,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                                     openMix = { openDetail(MixKey(it)) },
                                     onSearch = openSearch,
                                     onImport = { model.resetPlaylistImport(); openDetail(ImportPlaylistKey) },
-                                    onRestore = openBackup,
+                                    onRestore = { model.clearBackupStatus(); openDetail(SettingsKey) },
                                 )
                             }
                             entry<SearchKey>(metadata = placeholder) {
@@ -426,7 +442,12 @@ fun MuzikRoot(model: MuzikViewModel) {
                                     openArtist = { openDetail(ArtistKey(it)) },
                                 )
                             }
-                            entry<LibraryKey>(metadata = placeholder) { LibraryScreen(model, openDetail, onBackup = openBackup) }
+                            entry<LibraryKey>(metadata = placeholder) {
+                                LibraryScreen(model, currentScreen.takeIf { twoPane }, openDetail, onSearch = openSearch)
+                            }
+                            entry<SettingsKey>(metadata = detail) {
+                                Screen("Settings", back) { modifier -> SettingsContent(model, modifier) { backStack.add(SuggestionsKey) } }
+                            }
                             entry<SuggestionsKey>(metadata = detail) {
                                 Screen("Suggestions", back) { modifier -> SuggestionSettings(model, modifier) }
                             }
@@ -451,10 +472,8 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
                             }
                             entry<ImportPlaylistKey>(metadata = detail) {
-                                Screen("Import playlist", back) { modifier ->
-                                    PlaylistImportContent(model, modifier) {
-                                        if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
-                                    }
+                                PlaylistImportScreen(model, back) {
+                                    if (backStack.lastOrNull() == ImportPlaylistKey) openDetail(PlaylistKey(it))
                                 }
                             }
                         },
@@ -480,7 +499,6 @@ fun MuzikRoot(model: MuzikViewModel) {
             PlayerSheet(model, actions, slot, nowPlaying, openArtist) { nowPlaying = it }
         }
     }
-    LibraryBackupDialog(model, backup) { backup = false }
     UpdateDialog(model)
     addToPlaylist?.let { tracks ->
         AddToPlaylistDialog(
@@ -489,6 +507,13 @@ fun MuzikRoot(model: MuzikViewModel) {
             onPick = { model.addToPlaylist(it, tracks); addToPlaylist = null },
             onCreate = { model.createPlaylist(it, tracks); addToPlaylist = null },
         )
+    }
+}
+
+@Composable
+private fun PaneCard(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(top = 16.dp, bottom = 16.dp, end = 16.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface)) {
+        content()
     }
 }
 
@@ -532,7 +557,7 @@ private fun FloatingNavBar(selected: NavKey?, onSelect: (NavKey) -> Unit, modifi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Screen(
+internal fun Screen(
     title: String,
     onBack: (() -> Unit)?,
     actions: @Composable () -> Unit = {},
@@ -1572,7 +1597,7 @@ private fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions, 
     val mix = (state as? Loadable.Ready)?.value?.takeIf { it.seed.track.id == seed.track.id }
     val tracks = mix?.picks?.map { it.track }.orEmpty()
     Screen("", onBack) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
+        LazyVerticalGrid(PAGE, modifier, contentPadding = listPadding()) {
             full("header") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Artwork(seed.track.thumbnail, 200.dp, shape = MaterialShapes.Cookie9Sided.toShape())
@@ -1729,7 +1754,7 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
         label = "artist bar",
     )
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        LazyVerticalGrid(GRID, Modifier.fillMaxSize(), grid, contentPadding = listPadding()) {
+        LazyVerticalGrid(PAGE, Modifier.fillMaxSize(), grid, contentPadding = listPadding()) {
             full("header") { ArtistHero(artist) }
             when (val current = state) {
                 Loadable.Idle, Loadable.Loading -> artistSkeleton()
@@ -1813,19 +1838,20 @@ private fun LazyGridScope.artistSkeleton() {
 
 private val TOP_SONG_BONES = listOf(0.62f, 0.48f, 0.7f, 0.54f, 0.66f)
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBackup: () -> Unit) {
+private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKey) -> Unit, onSearch: () -> Unit) {
     val likes by model.likes.collectAsState()
     val downloaded by model.downloadedTracks.collectAsState()
     val playlists by model.playlists.collectAsState()
     val follows by model.follows.collectAsState()
     val statuses by model.followStatuses.collectAsState()
     var creating by rememberSaveable { mutableStateOf(false) }
-    var settings by rememberSaveable { mutableStateOf(false) }
+    val import = { model.resetPlaylistImport(); open(ImportPlaylistKey) }
     Screen("Library", null, large = true, actions = {
-        IconButton({ settings = true }) { Icon(painterResource(R.drawable.ic_settings), "Library settings") }
+        IconButton({ open(SettingsKey) }) { Icon(painterResource(R.drawable.ic_settings), "Settings") }
     }) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
+        LazyVerticalGrid(GridCells.Fixed(1), modifier, contentPadding = listPadding()) {
             full("collections") {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LibraryCard(
@@ -1842,39 +1868,77 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
             }
             full("title-Playlists") {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Playlists", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
-                    SmallTonalButton("New", R.drawable.ic_add, "New playlist") { creating = true }
-                    SmallTonalButton("Import", R.drawable.ic_upload, "Import playlist") { model.resetPlaylistImport(); open(ImportPlaylistKey) }
+                    if (playlists.isNotEmpty()) {
+                        SmallTonalButton("Import", R.drawable.ic_upload, "Import playlist", onClick = import)
+                        SmallTonalButton("New", R.drawable.ic_add, "New playlist", primary = true) { creating = true }
+                    }
                 }
             }
-            if (playlists.isEmpty()) full("no-playlists") { Message("Make a playlist, or import one from YouTube, Spotify, or a CSV file.") }
-            items(playlists, key = { "playlist-${it.id}" }) { playlist ->
+            if (playlists.isEmpty()) {
+                full("no-playlists") {
+                    EmptyCard(MaterialShapes.Clover4Leaf.toShape(), R.drawable.ic_playlist_add, "No playlists yet", "Make one, or bring one from YouTube, Spotify, or a CSV file.") {
+                        SmallTonalButton("New playlist", R.drawable.ic_add, "New playlist", primary = true) { creating = true }
+                        SmallTonalButton("Import", R.drawable.ic_upload, "Import playlist", onClick = import)
+                    }
+                }
+            }
+            itemsIndexed(playlists, key = { _, playlist -> "playlist-${playlist.id}" }) { index, playlist ->
                 val tracks by remember(playlist.id) { model.playlistTracks(playlist.id) }.collectAsState(emptyList())
-                ListItem(
+                SegmentedListItem(
+                    selected = selected == PlaylistKey(playlist.id),
                     onClick = { open(PlaylistKey(playlist.id)) },
+                    shapes = ListItemDefaults.segmentedShapes(index, playlists.size),
+                    colors = segmentColors(),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
                     leadingContent = { PlaylistCover(tracks, 56.dp) },
                     supportingContent = { Text(listOfNotNull(count(playlist.size, "song"), lengthLabel(tracks)).joinToString(" · ")) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 ) { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) }
             }
-            sectionTitle("Following")
-            if (follows.isEmpty()) full("no-follows") { Message("Follow an album or playlist to download its new tracks on its own.") }
-            items(follows, key = { "follow-${it.id}" }) { collection ->
-                ListItem(
+            full("title-Following") {
+                Text(
+                    "Following",
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
+                )
+            }
+            if (follows.isEmpty()) {
+                full("no-follows") {
+                    EmptyCard(MaterialShapes.Cookie9Sided.toShape(), R.drawable.ic_notifications_outline, "Nothing followed yet", "Tap the bell on an album or playlist. Muzik then downloads its new songs.") {
+                        SmallTonalButton("Find music", R.drawable.ic_search, "Find music", onClick = onSearch)
+                    }
+                }
+            }
+            itemsIndexed(follows, key = { _, collection -> "follow-${collection.id}" }) { index, collection ->
+                val status = statuses[collection.id] ?: FollowStatus()
+                val fresh = !status.checking && status.checkedAt > 0 && status.added > 0
+                SegmentedListItem(
+                    selected = (selected as? CollectionKey)?.collection?.id == collection.id,
                     onClick = { open(CollectionKey(collection)) },
+                    shapes = ListItemDefaults.segmentedShapes(index, follows.size),
+                    colors = segmentColors(),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
                     leadingContent = { Artwork(collection.thumbnail, 56.dp) },
                     supportingContent = {
                         Column {
                             val kind = if (collection.kind == CollectionKind.ALBUM) "Album" else "Playlist"
                             Text(listOf(kind, collection.owner).filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            FollowStatusLine(statuses[collection.id] ?: FollowStatus())
+                            FollowStatusLine(status)
                         }
                     },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    trailingContent = if (fresh) {
+                        {
+                            Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                                Text("${status.added} new", Modifier.padding(horizontal = 4.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    } else {
+                        null
+                    },
                 ) { Text(collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) }
             }
         }
@@ -1883,18 +1947,30 @@ private fun LibraryScreen(model: MuzikViewModel, open: (NavKey) -> Unit, onBacku
         model.createPlaylist(it)
         creating = false
     }
-    if (settings) {
-        ActionSheet(
-            onDismiss = { settings = false },
-            header = { SheetTitle("Library settings") },
-            actions = listOf(
-                SheetAction("Suggestions", R.drawable.ic_queue_music) { open(SuggestionsKey) },
-                SheetAction("Backup and restore", R.drawable.ic_upload, onClick = onBackup),
-            ),
-        )
+}
+
+@Composable
+private fun EmptyCard(shape: Shape, icon: Int, title: String, text: String, actions: @Composable RowScope.() -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(color = scheme.surfaceContainerLow, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(56.dp).background(scheme.primaryContainer, shape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(icon), null, tint = scheme.onPrimaryContainer)
+                }
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
+            }
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FollowStatusLine(status: FollowStatus) {
     val scheme = MaterialTheme.colorScheme
@@ -1904,18 +1980,17 @@ private fun FollowStatusLine(status: FollowStatus) {
     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         when {
             status.checking -> LoadingIndicator(Modifier.size(16.dp))
-            fresh -> Box(Modifier.size(8.dp).background(scheme.primary, CircleShape))
             status.checkedAt > 0 -> Icon(painterResource(R.drawable.ic_download_done), null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
         }
         Text(
             when {
                 status.checking -> "Checking for new songs"
-                fresh -> "${if (status.added == 1) "1 new song" else "${status.added} new songs"} · $checked"
+                fresh -> checked.replaceFirstChar { it.uppercase() }
                 status.checkedAt > 0 -> "Up to date · $checked"
                 else -> "Not checked yet"
             },
             style = MaterialTheme.typography.bodySmall,
-            color = if (fresh) scheme.primary else scheme.onSurfaceVariant,
+            color = scheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1923,15 +1998,15 @@ private fun FollowStatusLine(status: FollowStatus) {
 }
 
 @Composable
-private fun SmallTonalButton(label: String, icon: Int, description: String, onClick: () -> Unit) {
-    FilledTonalButton(
-        onClick,
-        Modifier.heightIn(ButtonDefaults.ExtraSmallContainerHeight).semantics { contentDescription = description },
-        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.ExtraSmallContainerHeight, hasStartIcon = true),
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.ExtraSmallContainerHeight)))
-        Text(label, Modifier.padding(start = 4.dp).clearAndSetSemantics {}, style = ButtonDefaults.textStyleFor(ButtonDefaults.ExtraSmallContainerHeight))
+internal fun SmallTonalButton(label: String, icon: Int, description: String, primary: Boolean = false, onClick: () -> Unit) {
+    val height = ButtonDefaults.ExtraSmallContainerHeight
+    val modifier = Modifier.heightIn(height).semantics { contentDescription = description }
+    val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(painterResource(icon), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+        Text(label, Modifier.padding(start = 4.dp).clearAndSetSemantics {}, style = ButtonDefaults.textStyleFor(height))
     }
+    if (primary) Button(onClick, modifier, contentPadding = padding, content = content) else FilledTonalButton(onClick, modifier, contentPadding = padding, content = content)
 }
 
 @Composable
@@ -1991,7 +2066,7 @@ private fun TrackListScreen(
     val bytes by produceState(0L, tracks, downloads) { value = if (downloads) model.downloadBytes(tracks) else 0L }
     val scheme = MaterialTheme.colorScheme
     Screen("", onBack) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
+        LazyVerticalGrid(PAGE, modifier, contentPadding = listPadding()) {
             full("header") {
                 val size = if (bytes > 0) "${Formatter.formatShortFileSize(context, bytes)} on this phone" else null
                 PageHeader(title, listOfNotNull(count(tracks.size, "song"), if (downloads) size else lengthLabel(tracks)).joinToString(" · ")) {
@@ -2133,7 +2208,7 @@ private fun CollectionScreen(
             )
         }
     }) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
+        LazyVerticalGrid(PAGE, modifier, contentPadding = listPadding()) {
             full("header") {
                 val songs = if (state is Loadable.Ready) listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)) else emptyList()
                 PageHeader(collection.title, (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · ")) {
@@ -2294,7 +2369,7 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
         return
     }
     Screen("", onBack) { modifier ->
-        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
+        LazyVerticalGrid(PAGE, modifier, contentPadding = listPadding()) {
             full("header") {
                 PageHeader(name, listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)).joinToString(" · ")) { PlaylistCover(tracks, 240.dp) }
             }

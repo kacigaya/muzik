@@ -59,6 +59,16 @@ class PlaylistImportTest {
     }
 
     @Test
+    fun reportsProgressAfterEachBatch() = runBlocking {
+        val songs = (1..5).map { SongQuery("Song $it", "Artist") }
+        val found = Track("aaaaaaaaaa1", "Song 1", "Artist", null, null, 42)
+        val steps = ArrayList<ImportProgress>()
+        matchImport(ImportSource("Mix", songs), steps::add) { query -> if (query.startsWith("Song 1 ")) listOf(found) else emptyList() }
+        assertEquals(listOf(0 to 5, 4 to 5, 5 to 5), steps.map { it.done to it.total })
+        assertEquals(listOf(emptyList(), listOf(found), listOf(found)), steps.map { it.found })
+    }
+
+    @Test
     fun picksTheRightArtistOverAnExactTitleFromAnotherArtist() {
         val song = SongQuery("Home", "The Harbor Lights, Guest")
         val wrong = Track("aaaaaaaaaa1", "Home", "Another artist", null, null, 42)
