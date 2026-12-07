@@ -2,6 +2,7 @@ package app.muzik.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.OptIn
@@ -12,13 +13,16 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -32,6 +36,10 @@ import app.muzik.data.Track
 import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.data.mediaArtworkUrl
+import app.muzik.data.squareArtwork
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -69,6 +77,15 @@ fun MediaItem.toTrack(): Track = Track(
     thumbnail = mediaMetadata.artworkUri?.toString(),
     durationSeconds = (mediaMetadata.durationMs ?: 0) / 1000,
 )
+
+@OptIn(UnstableApi::class)
+internal class SquareArtworkLoader(private val loader: BitmapLoader) : BitmapLoader by loader {
+    override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> =
+        Futures.transform(loader.loadBitmap(uri), { squareArtwork(it, uri.toString()) }, MoreExecutors.directExecutor())
+
+    override fun loadBitmapFromMetadata(metadata: MediaMetadata): ListenableFuture<Bitmap>? =
+        metadata.artworkData?.let(::decodeBitmap) ?: metadata.artworkUri?.let(::loadBitmap)
+}
 
 internal class PlayHistory {
     private var recorded: String? = null
@@ -232,6 +249,7 @@ class PlaybackService : MediaLibraryService() {
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_logo) })
         session = MediaLibrarySession.Builder(this, player, LibraryCallback(app, scope) { savedItems(app) })
             .setSessionActivity(open)
+            .setBitmapLoader(CacheBitmapLoader(SquareArtworkLoader(DataSourceBitmapLoader(this))))
             .build()
     }
 
