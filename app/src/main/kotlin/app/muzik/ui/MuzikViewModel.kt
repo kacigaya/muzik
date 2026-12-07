@@ -672,6 +672,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun next() = controller?.seekToNextMediaItem()
     fun previous() = controller?.seekToPrevious()
+    fun previousSong() = controller?.seekToPreviousMediaItem()
     fun seek(positionMs: Long) = controller?.seekTo(positionMs)
     fun select(index: Int) = controller?.run { seekTo(index, 0); prepare(); play() }
     fun removeFromQueue(index: Int) = controller?.removeMediaItem(index)

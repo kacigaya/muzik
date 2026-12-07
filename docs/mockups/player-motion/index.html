@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik player motion</title>
+<style>
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 360px; width: 100%; max-width: 360px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+#phone { position: relative; width: 100%; height: 760px; overflow: hidden; border-radius: 32px; border: 1px solid var(--border); background: var(--surface); color: var(--on); user-select: none; -webkit-user-select: none; }
+#phone[data-theme="dark"] { --surface: #141218; --on: #E6E0E9; --onv: #CAC4D0; --sch: #2B2930; --bpc: #4F378B; --bonpc: #EADDFF; }
+#phone[data-theme="light"] { --surface: #FEF7FF; --on: #1D1B20; --onv: #49454F; --sch: #ECE6F0; --bpc: #EADDFF; --bonpc: #4F378B; }
+:where(#phone) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#phone :focus-visible { outline: 2px solid var(--onpc, currentColor); outline-offset: 2px; }
+#phone #miniOpen:focus-visible { outline-offset: -4px; border-radius: 20px; }
+#phone svg { display: block; fill: currentColor; }
+.art { background-color: var(--sch); }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#page { position: absolute; inset: 0; padding: 44px 16px 0; }
+#page h3 { margin: 0 0 20px; font-size: 28px; line-height: 36px; font-weight: 700; }
+#page p { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--onv); }
+.prow { display: flex; align-items: center; gap: 16px; height: 64px; }
+.prow .art { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+.prow div { min-width: 0; }
+.prow b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.prow span { font-size: 14px; line-height: 20px; color: var(--onv); }
+#nav { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); height: 64px; padding: 8px; border-radius: 32px; background: var(--sch); display: flex; box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
+#nav div { height: 48px; border-radius: 24px; padding: 0 12px; display: flex; align-items: center; gap: 8px; color: var(--onv); font-size: 14px; font-weight: 700; }
+#nav svg { width: 24px; height: 24px; }
+#nav .on { background: var(--bpc); color: var(--bonpc); padding: 0 20px; }
+
+#sheet { position: absolute; overflow: hidden; background: var(--pc); color: var(--onpc); touch-action: none; }
+#mini { position: absolute; left: 0; top: 0; width: 100%; height: 64px; }
+#miniRow { display: flex; align-items: center; gap: 4px; height: 100%; padding-right: 4px; }
+#miniOpen { flex: 1; min-width: 0; height: 64px; position: relative; overflow: hidden; text-align: left; display: block; }
+.mi { position: absolute; inset: 0; display: flex; align-items: center; gap: 12px; padding-left: 8px; }
+.mi .art { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+.mi .tx { min-width: 0; flex: 1; font-size: 14px; line-height: 20px; }
+.mi b { font-weight: 700; }
+.mi .tx span { opacity: .75; }
+#mini.sharing .art, #mini.sharing #miniPlay { visibility: hidden; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; }
+.ib svg { width: 24px; height: 24px; }
+#phone button:disabled { opacity: .38; cursor: default; }
+#miniPlay, #play { background: var(--p); color: var(--onp); display: grid; place-items: center; }
+.glyph { stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+#miniPlay .glyph { width: 22px; height: 22px; }
+
+#full { position: absolute; left: 0; top: 0; height: 760px; padding: 28px 0 20px; display: flex; flex-direction: column; align-items: center; }
+#handle { width: 64px; height: 48px; margin: 4px 0; border-radius: 24px; display: grid; place-items: center; flex: none; }
+#handle i { width: 32px; height: 4px; border-radius: 2px; background: currentColor; opacity: .4; }
+#playing { flex: 1; min-height: 0; width: 100%; padding: 8px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+#coverSlot { position: relative; flex: none; }
+#cover { position: absolute; }
+#cover .art { position: absolute; inset: 0; border-radius: var(--r); }
+.meta { width: 100%; padding: 0 8px; display: flex; align-items: center; gap: 8px; flex: none; }
+#titles { flex: 1; min-width: 0; height: 84px; position: relative; }
+.ti { position: absolute; inset: 0; }
+.ti b { font-size: 28px; line-height: 36px; font-weight: 700; }
+.ti span { font-size: 16px; line-height: 48px; opacity: .8; }
+#like, .more { width: 48px; height: 48px; flex: none; position: relative; display: grid; place-items: center; color: var(--p); }
+.more { border-radius: 24px; background: color-mix(in srgb, var(--p) 16%, transparent); }
+.more svg, #like .ic { width: 24px; height: 24px; position: relative; }
+#like .bg { position: absolute; inset: 0; width: 48px; height: 48px; overflow: visible; }
+#likeRing { fill: none; stroke: var(--p); }
+.seek { width: 100%; padding: 0 8px; flex: none; }
+#slider { display: block; width: 100%; height: 44px; touch-action: none; cursor: pointer; border-radius: 8px; }
+#slider svg { width: 100%; height: 44px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 10; }
+.times { display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.controls { display: flex; align-items: center; gap: 8px; height: 96px; flex: none; }
+.skip { height: 96px; background: color-mix(in srgb, var(--p) 16%, transparent); display: grid; place-items: center; flex: none; }
+#phone .skip { color: var(--p); }
+.skip svg { width: 32px; height: 32px; }
+#playSlot { position: relative; height: 96px; flex: none; }
+#play { position: absolute; }
+.sleep { height: 20px; flex: none; }
+.bottom { width: 100%; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; flex: none; }
+.tg { width: 48px; height: 48px; display: grid; place-items: center; position: relative; }
+.tg i { position: absolute; inset: 4px; background: var(--p); }
+.tg svg { position: relative; width: 24px; height: 24px; }
+.tabs { display: flex; gap: 4px; }
+.tabs span { height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; opacity: .72; }
+.tabs svg { width: 20px; height: 20px; }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground); }
+.btn, .seg span { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; font: inherit; color: var(--foreground); background: transparent; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.btn:focus-visible, .seg input:focus-visible + span, .opt input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 4px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary); color: var(--secondary-foreground); border-color: var(--foreground); }
+.group { margin: 16px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.opt { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; align-items: flex-start; }
+.opt input { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; border-radius: 10px; background: var(--muted); border: 1px solid var(--border); position: relative; flex: none; margin: 2px 0 0; cursor: pointer; }
+.opt input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 7px; background: var(--muted-foreground); transition: transform .15s; }
+.opt input:checked { background: var(--primary); border-color: var(--primary); }
+.opt input:checked::after { transform: translateX(16px); background: var(--primary-foreground); }
+.opt b { display: block; font-weight: 600; }
+.opt span span { display: block; color: var(--muted-foreground); }
+.opt code { display: block; margin-top: 2px; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .opt input::after { transition: none; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <div id="phone" data-theme="dark">
+      <div id="page">
+        <h3>Home</h3>
+        <p>Suggested for you</p>
+        <div id="rows"></div>
+      </div>
+      <div id="nav" aria-hidden="true">
+        <div class="on"><svg viewBox="0 0 24 24" data-icon="home"></svg>Home</div>
+        <div><svg viewBox="0 0 24 24" data-icon="search"></svg></div>
+        <div><svg viewBox="0 0 24 24" data-icon="library"></svg></div>
+      </div>
+      <div id="sheet">
+        <div id="full">
+          <button id="handle" class="fade" aria-label="Close player"><i></i></button>
+          <div id="playing">
+            <div id="coverSlot"><div id="cover"><div class="art"></div><div class="art"></div></div></div>
+            <div class="meta fade">
+              <div id="titles">
+                <div class="ti"><b class="clip"></b><span class="clip"></span></div>
+                <div class="ti"><b class="clip"></b><span class="clip"></span></div>
+              </div>
+              <button id="like" aria-pressed="false" aria-label="Like">
+                <svg class="bg" viewBox="-24 -24 48 48"><circle id="likeRing" r="0"/><path id="likeBg"/></svg>
+                <svg class="ic" viewBox="0 0 24 24"><path id="likeIcon" fill-rule="evenodd"/></svg>
+              </button>
+              <span class="more" aria-hidden="true"><svg viewBox="0 0 24 24" data-icon="more"></svg></span>
+            </div>
+            <div class="seek fade">
+              <div id="slider" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0">
+                <svg><path id="seekRest"/><circle id="seekDot" r="2" stroke="none"/><path id="seekWave"/><rect id="seekThumb" height="44" stroke="none"/></svg>
+              </div>
+              <div class="times"><span id="elapsed"></span><span id="length"></span></div>
+            </div>
+            <div class="controls">
+              <button id="prev" class="skip fade" aria-label="Previous track"><svg viewBox="0 0 24 24" data-icon="prev"></svg></button>
+              <div id="playSlot"><button id="play"><svg class="glyph" viewBox="0 0 24 24"><path/><path/></svg></button></div>
+              <button id="next" class="skip fade" aria-label="Next track"><svg viewBox="0 0 24 24" data-icon="next"></svg></button>
+            </div>
+            <div class="sleep fade"></div>
+          </div>
+          <div class="bottom fade">
+            <button id="shuffle" class="tg" aria-pressed="false" aria-label="Shuffle"><i></i><svg viewBox="0 0 24 24" data-icon="shuffle"></svg></button>
+            <div class="tabs" aria-hidden="true">
+              <span><svg viewBox="0 0 24 24" data-icon="lyrics"></svg>Lyrics</span>
+              <span><svg viewBox="0 0 24 24" data-icon="queue"></svg>Queue</span>
+            </div>
+            <button id="repeat" class="tg" aria-label="Repeat"><i></i><svg viewBox="0 0 24 24"><path id="repeatIcon" fill-rule="evenodd"/></svg></button>
+          </div>
+        </div>
+        <div id="mini">
+          <div id="miniRow">
+            <button id="miniOpen">
+              <span class="sr">Open player.</span>
+              <span class="mi"><span class="art"></span><span class="tx"><b class="clip"></b><span class="clip"></span></span></span>
+              <span class="mi"><span class="art"></span><span class="tx"><b class="clip"></b><span class="clip"></span></span></span>
+            </button>
+            <button id="miniPrev" class="ib" aria-label="Previous track"><svg viewBox="0 0 24 24" data-icon="prev"></svg></button>
+            <button id="miniPlay" class="ib"><svg class="glyph" viewBox="0 0 24 24"><path/><path/></svg></button>
+            <button id="miniNext" class="ib" aria-label="Next track"><svg viewBox="0 0 24 24" data-icon="next"></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="hint">Tap the mini player or drag it up. Swipe it left or right to change the song. Each switch adds one animation. With a switch off, you see the app as it is today.</p>
+    <div class="bar">
+      <button class="btn" id="allOff">Today</button>
+      <button class="btn" id="allOn">All proposed</button>
+    </div>
+    <div class="bar">
+      <div class="pair"><span id="speedLabel">Speed</span>
+      <div class="seg" role="radiogroup" aria-labelledby="speedLabel">
+        <label><input type="radio" name="speed" value="1" checked><span>1×</span></label>
+        <label><input type="radio" name="speed" value="0.5"><span>½×</span></label>
+        <label><input type="radio" name="speed" value="0.25"><span>¼×</span></label>
+      </div></div>
+      <div class="pair"><span id="themeLabel">Phone</span>
+      <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+        <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </div></div>
+    </div>
+
+    <div class="group">Mini player</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="pager" checked><span><b>Swipe brings the next song in</b><span>The next title follows your finger and the old one leaves. The skip buttons use the same slide. Today the row springs back and the text changes at once.</span><code>Animatable offset, two layers · defaultSpatialSpec()</code></span></label>
+
+    <div class="group">Open and close</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="shared" checked><span><b>Cover and play button grow into the player</b><span>One cover and one play button move between the two sizes. Today both fade out and in.</span><code>lerp(miniRect, fullRect, progress) in Modifier.layout</code></span></label>
+
+    <div class="group">Player</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="track" checked><span><b>Songs slide in the skip direction</b><span>The cover and title leave to one side and the new ones spring in from the other. Today they change at once.</span><code>AnimatedContent(track.id) · slideInHorizontally(defaultSpatialSpec())</code></span></label>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="breathe" checked><span><b>Cover rests on pause</b><span>The cover shrinks to 86% when playback pauses and springs back on play.</span><code>animateFloatAsState(scale, defaultSpatialSpec())</code></span></label>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="press" checked><span><b>Pressed button pushes its neighbours</b><span>The button under your finger grows wider and the buttons beside it give way.</span><code>animateFloatAsState(pressed, fastSpatialSpec()) · Modifier.layout width</code></span></label>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="like" checked><span><b>Like bursts</b><span>The button swells into a cookie shape, turns, and sends out a ring. Removing a like stays quiet.</span><code>Morph(MaterialShapes.Circle, MaterialShapes.Cookie7Sided)</code></span></label>
+  </div>
+</div>
+
+<script>
+(() => {
+const SPECS = { fastSpatial: [.6, 800], defaultSpatial: [.8, 380], slowEffects: [1, 800] };
+const ICONS = {
+  prev: 'M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  next: 'M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  heart: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92z',
+  heartHole: 'M17.21 5.97l-0.62-0.19-0.73-0.07-0.72 0.03-0.44 0.09-0.3 0.14-0.49 0.4c-0.04 0.03-0.07 0.06-0.12 0.09-0.04 0.03-0.08 0.06-0.12 0.08l-0.17 0.12c-0.11 0.07-0.22 0.14-0.34 0.19-0.12 0.05-0.24 0.1-0.37 0.13l-0.12 0.03c-0.16 0.05-0.32 0.08-0.49 0.09-0.17 0.01-0.33 0-0.5-0.02l-0.12-0.02c-0.14-0.02-0.27-0.04-0.4-0.09-0.13-0.04-0.26-0.1-0.38-0.16l-0.16-0.07c-0.06-0.03-0.12-0.06-0.17-0.1-0.06-0.03-0.11-0.07-0.17-0.11l-0.58-0.41-0.45-0.23-0.5-0.13-0.64-0.05-0.7 0.07-0.62 0.19-0.56 0.31-0.49 0.4-0.41 0.5-0.31 0.56-0.19 0.62-0.07 0.67 0.07 0.67 0.2 0.63 0.31 0.57 0.48 0.58 6.18 6.18 6.2-6.19 0.47-0.58 0.31-0.57 0.19-0.61 0.07-0.67-0.07-0.68-0.19-0.62-0.31-0.56-0.41-0.5-0.49-0.4z',
+  more: 'M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z',
+  shuffle: 'M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z',
+  repeat: 'M4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+  one: 'M10.17 11.37c-0.26-0.46-0.1-1.04 0.36-1.3l1.6-0.9c0.29-0.17 0.65-0.16 0.95 0.01 0.29 0.17 0.47 0.48 0.47 0.82v4c0 0.52-0.43 0.95-0.95 0.95-0.52 0-0.95-0.43-0.95-0.95l0-2.38-0.18 0.11c-0.46 0.26-1.04 0.1-1.3-0.36z',
+  lyrics: 'M5 17.86c-1.45-0.43-2.5-1.77-2.5-3.36v-8.5c0-1.93 1.57-3.5 3.5-3.5h12c1.93 0 3.5 1.57 3.5 3.5v8.5c0 1.93-1.57 3.5-3.5 3.5h-9.18l-2.48 2.27c-0.23 0.21-0.57 0.27-0.86 0.14-0.29-0.13-0.48-0.42-0.48-0.73zM10.6 11.13c-1.36 0-2.46 1.1-2.46 2.47 0 1.36 1.1 2.46 2.46 2.46 1.05 0 1.95-0.66 2.3-1.58 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.13z',
+  queue: 'M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  home: 'M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z',
+  search: 'M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z',
+  library: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z',
+};
+const tracks = [
+  { title: 'Paper Lanterns', artist: 'Mira Solène', dur: 214, seed: [194, 65, 12] },
+  { title: 'Low Tide Radio', artist: 'The Harbor Lights', dur: 187, seed: [14, 116, 144] },
+  { title: 'Seventeen Windows', artist: 'Okan Bell', dur: 243, seed: [124, 58, 237] },
+  { title: 'Glass Orchard', artist: 'Nova Ferrand', dur: 201, seed: [190, 24, 93] },
+  { title: 'Night Bus Home', artist: 'Tall Pines', dur: 226, seed: [77, 124, 15] },
+];
+const H = 760;
+const $ = id => document.getElementById(id);
+const Clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const Lerp = (a, b, t) => a + (b - a) * t;
+const Px = v => v.toFixed(2) + 'px';
+const Time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+const Lin = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+const Gam = c => Math.round(255 * Clamp(c <= .0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - .055, 0, 1));
+const LabF = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+const LabG = t => t ** 3 > .008856 ? t ** 3 : (t - 16 / 116) / 7.787;
+function ToLab(rgb) {
+  const [r, g, b] = rgb.map(Lin);
+  const x = LabF((.4124 * r + .3576 * g + .1805 * b) / .95047), y = LabF(.2126 * r + .7152 * g + .0722 * b), z = LabF((.0193 * r + .1192 * g + .9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+function FromLab(l, a, b) {
+  const fy = (l + 16) / 116, x = LabG(fy + a / 500) * .95047, y = LabG(fy), z = LabG(fy - b / 200) * 1.08883;
+  return [Gam(3.2406 * x - 1.5372 * y - .4986 * z), Gam(-.9689 * x + 1.8758 * y + .0415 * z), Gam(.0557 * x - .204 * y + 1.057 * z)];
+}
+function Tone(seed, lightness, maxChroma) {
+  const [, a, b] = ToLab(seed), chroma = Math.hypot(a, b), scale = chroma > maxChroma ? maxChroma / chroma : 1;
+  return FromLab(lightness, a * scale, b * scale);
+}
+const Scheme = (seed, dark) => dark
+  ? [Tone(seed, 82, 48), Tone(seed, 18, 40), Tone(seed, 26, 36), Tone(seed, 94, 12)]
+  : [Tone(seed, 38, 48), [255, 255, 255], Tone(seed, 90, 24), Tone(seed, 12, 24)];
+const Rgb = c => `rgb(${c.map(Math.round).join(' ')})`;
+tracks.forEach((t, i) => {
+  const hi = Rgb(Tone(t.seed, 80, 60)), mid = Rgb(Tone(t.seed, 50, 70)), lo = Rgb(Tone(t.seed, 22, 44));
+  t.art = `radial-gradient(circle at ${26 + i * 11}% ${30 + i * 8}%, ${hi} 0 17%, transparent 17.6%), conic-gradient(from ${i * 67}deg at 66% 70%, ${lo}, ${mid}, ${hi}, ${lo})`;
+});
+
+const springs = [];
+let raf = 0, last = 0, speed = 1;
+class spring {
+  constructor(value, spec, eps = .001) {
+    Object.assign(this, { v: value, t: value, vel: 0, spec: SPECS[spec], eps, idle: true, rest: null });
+    springs.push(this);
+  }
+  To(target, velocity, rest) {
+    this.t = target;
+    if (velocity !== undefined) this.vel = velocity;
+    this.rest = rest || null;
+    this.idle = false;
+    Kick();
+  }
+  Snap(value) {
+    this.v = this.t = value;
+    this.vel = 0;
+    this.idle = true;
+    this.rest = null;
+    Kick();
+  }
+  Step(dt) {
+    if (this.idle) return;
+    const [zeta, k] = this.spec, c = 2 * zeta * Math.sqrt(k);
+    for (let left = dt; left > 0; left -= .001) {
+      const h = Math.min(left, .001);
+      this.vel += (-k * (this.v - this.t) - c * this.vel) * h;
+      this.v += this.vel * h;
+    }
+    if (Math.abs(this.v - this.t) < this.eps && Math.abs(this.vel) < this.eps * 20) {
+      this.v = this.t;
+      this.vel = 0;
+      this.idle = true;
+      const rest = this.rest;
+      this.rest = null;
+      if (rest) rest();
+    }
+  }
+}
+
+const phone = $('phone'), sheet = $('sheet'), full = $('full'), mini = $('mini'), miniRow = $('miniRow'), page = $('page');
+const cover = $('cover'), coverSlot = $('coverSlot'), play = $('play'), playSlot = $('playSlot'), miniPlay = $('miniPlay'), slider = $('slider');
+const [coverA, coverB] = cover.children, [titleA, titleB] = $('titles').children, [miniA, miniB] = mini.querySelectorAll('.mi');
+const fades = [...full.querySelectorAll('.fade')], glyphs = [...sheet.querySelectorAll('.glyph')];
+const flags = { pager: true, shared: true, track: true, breathe: true, press: true, like: true };
+
+const prog = new spring(0, 'defaultSpatial'), tr = new spring(0, 'defaultSpatial'), miniX = new spring(0, 'defaultSpatial', .3);
+const playShape = new spring(0, 'defaultSpatial'), glyph = new spring(0, 'fastSpatial'), wave = new spring(0, 'slowEffects');
+const breathe = new spring(1, 'defaultSpatial'), mix = new spring(1, 'slowEffects');
+const likeCorner = new spring(0, 'defaultSpatial'), likePop = new spring(1, 'fastSpatial'), burst = new spring(0, 'fastSpatial'), ring = new spring(1, 'slowEffects');
+const shuffleCorner = new spring(0, 'defaultSpatial'), shufflePop = new spring(1, 'fastSpatial'), repeatCorner = new spring(0, 'defaultSpatial'), repeatSpin = new spring(0, 'defaultSpatial', .3);
+const press = { prev: new spring(0, 'fastSpatial'), play: new spring(0, 'fastSpatial'), next: new spring(0, 'fastSpatial') };
+
+let width = 360, slot = { x: 8, y: H - 164, w: 344, h: 64 }, coverSize = 248, coverAt = { x: 0, y: 0 }, playAt = { x: 0, y: 0 }, seekWidth = 300;
+let cur = 1, pos = 42, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, phase = 0, scrub = null;
+let shuffled = false, repeatMode = 0, expanded = null, shownSecond = -1;
+const liked = tracks.map(() => false);
+const view = { a: 1, b: null, dir: 1 };
+let fromColors = Scheme(tracks[cur].seed, true), toColors = fromColors, colors = fromColors, colorsStale = true;
+
+function Kick() {
+  if (!raf) {
+    last = 0;
+    raf = requestAnimationFrame(Frame);
+  }
+}
+function Frame(now) {
+  raf = 0;
+  const real = last ? Math.min(now - last, 48) / 1000 : 0;
+  last = now;
+  for (const s of springs) s.Step(real * speed);
+  if (playing) {
+    phase += real * speed / 1.8;
+    if (scrub == null) pos += real;
+    if (pos >= tracks[cur].dur) {
+      if (Neighbor(1) == null) {
+        pos = 0;
+        Toggle();
+      } else Skip(1);
+    }
+  }
+  Render();
+  if (playing || springs.some(s => !s.idle)) raf = requestAnimationFrame(Frame);
+}
+
+const Neighbor = dir => tracks[cur + dir] ? cur + dir : null;
+const SheetTarget = (progress, velocity) => velocity < -.4 ? 1 : velocity > .4 ? 0 : progress > .5 ? 1 : 0;
+function FinalizeView() {
+  view.a = cur;
+  view.b = null;
+  tr.Snap(0);
+}
+function SetTrack(index) {
+  cur = index;
+  pos = 0;
+  fromColors = colors;
+  toColors = Scheme(tracks[cur].seed, phone.dataset.theme === 'dark');
+  mix.Snap(0);
+  mix.To(1);
+  colorsStale = true;
+  likeCorner.To(liked[cur] ? 1 : 0);
+  shownSecond = -1;
+}
+function Skip(dir) {
+  const target = Neighbor(dir);
+  if (target == null) {
+    if (dir < 0) pos = 0;
+    return Kick();
+  }
+  FinalizeView();
+  if (prog.v < .5 ? flags.pager : flags.track) {
+    view.b = target;
+    view.dir = dir;
+    SetTrack(target);
+    tr.To(1, 0, FinalizeView);
+  } else {
+    SetTrack(target);
+    view.a = target;
+  }
+}
+function ApplyPlaying() {
+  const on = playing ? 1 : 0;
+  playShape.To(on);
+  glyph.To(on);
+  wave.To(on);
+  breathe.To(flags.breathe && !playing ? .86 : 1);
+  for (const b of [play, miniPlay]) b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+}
+function Toggle() {
+  playing = !playing;
+  ApplyPlaying();
+}
+function Like() {
+  liked[cur] = !liked[cur];
+  likeCorner.To(liked[cur] ? 1 : 0);
+  likePop.Snap(.72);
+  likePop.To(1);
+  if (liked[cur] && flags.like) {
+    burst.To(0, 57);
+    ring.Snap(0);
+    ring.To(1);
+  }
+}
+function Shuffle() {
+  shuffled = !shuffled;
+  shuffleCorner.To(shuffled ? 1 : 0);
+  shufflePop.Snap(.72);
+  shufflePop.To(1);
+}
+function Repeat() {
+  repeatMode = (repeatMode + 1) % 3;
+  repeatCorner.To(repeatMode ? 1 : 0);
+  repeatSpin.To(repeatSpin.t + 360);
+}
+function Open(open) {
+  prog.To(open ? 1 : 0);
+}
+
+function Layout() {
+  width = phone.clientWidth;
+  slot = { x: 8, y: H - 164, w: width - 16, h: 64 };
+  full.style.display = '';
+  full.style.width = width + 'px';
+  coverSlot.style.width = coverSlot.style.height = '0px';
+  playSlot.style.width = '144px';
+  const column = $('playing');
+  let used = 0;
+  for (const child of column.children) if (child !== coverSlot) used += child.offsetHeight;
+  coverSize = Clamp(Math.min(width - 32, column.clientHeight - 16 - used - 64), 96, 480);
+  coverSlot.style.width = coverSlot.style.height = coverSize + 'px';
+  const base = full.getBoundingClientRect(), c = coverSlot.getBoundingClientRect(), p = playSlot.getBoundingClientRect();
+  coverAt = { x: c.left - base.left, y: c.top - base.top };
+  playAt = { x: p.left - base.left, y: p.top - base.top };
+  seekWidth = slider.clientWidth;
+}
+function Fill(el, index) {
+  if (el.shown === index) return;
+  el.shown = index;
+  const track = tracks[index], art = el.classList.contains('art') ? el : el.querySelector('.art');
+  if (art) art.style.background = track.art;
+  const title = el.querySelector('b');
+  if (title) {
+    title.textContent = track.title;
+    title.nextElementSibling.textContent = track.artist;
+  }
+}
+function Glyph(t) {
+  t = Clamp(t, -.1, 1.1);
+  const M = (a, b) => +(a + (b - a) * t).toFixed(2);
+  return [
+    `M${M(8, 6)} 5L${M(13.5, 10)} ${M(8.5, 5)}L${M(13.5, 10)} ${M(15.5, 19)}L${M(8, 6)} 19Z`,
+    `M${M(13.5, 14)} ${M(8.5, 5)}L${M(19, 18)} ${M(12, 5)}L${M(19, 18)} ${M(12, 19)}L${M(13.5, 14)} ${M(15.5, 19)}Z`,
+  ];
+}
+function LikeShape(power, amount) {
+  let d = '';
+  for (let i = 0; i < 84; i++) {
+    const a = i / 84 * 2 * Math.PI;
+    const r = 24 / (Math.abs(Math.cos(a)) ** power + Math.abs(Math.sin(a)) ** power) ** (1 / power) * (1 + .12 * amount * Math.cos(7 * a)) * (1 + .1 * amount);
+    d += (i ? 'L' : 'M') + (r * Math.cos(a + .5 * amount)).toFixed(2) + ' ' + (r * Math.sin(a + .5 * amount)).toFixed(2);
+  }
+  return d + 'Z';
+}
+function DrawSeek(fraction) {
+  const start = 5, end = seekWidth - 5, mid = 22, x = start + (end - start) * Clamp(fraction, 0, 1), thumb = scrub == null ? 10 : 5;
+  $('seekRest').setAttribute('d', end > x + 8 ? `M${x + 8} ${mid}H${end}` : '');
+  $('seekDot').setAttribute('cx', end);
+  $('seekDot').setAttribute('cy', mid);
+  let d = '';
+  for (let px = start; ; px = Math.min(px + 2, x)) {
+    const taper = Clamp(Math.min((px - start) / 18, (x - px) / 18), 0, 1);
+    d += (d ? 'L' : 'M') + px.toFixed(1) + ' ' + (mid + 3.5 * wave.v * taper * Math.sin(((px - start) / 36 - phase) * 2 * Math.PI)).toFixed(2);
+    if (px >= x) break;
+  }
+  $('seekWave').setAttribute('d', d + 'h.01');
+  const rect = $('seekThumb');
+  rect.setAttribute('x', x - thumb / 2);
+  rect.setAttribute('width', thumb);
+  rect.setAttribute('rx', thumb / 2);
+}
+
+function Render() {
+  const p = Clamp(prog.v, 0, 1), track = tracks[cur];
+  if (colorsStale) {
+    colorsStale = !mix.idle;
+    colors = toColors.map((to, i) => to.map((c, j) => Lerp(fromColors[i][j], c, Clamp(mix.v, 0, 1))));
+    ['--p', '--onp', '--pc', '--onpc'].forEach((name, i) => sheet.style.setProperty(name, Rgb(colors[i])));
+    $('seekRest').style.stroke = `rgb(${colors[3].map(Math.round).join(' ')} / .22)`;
+    for (const id of ['seekWave', 'seekDot', 'seekThumb']) $(id).style[id === 'seekWave' ? 'stroke' : 'fill'] = Rgb(colors[0]);
+  }
+  const s = sheet.style;
+  s.left = Px(Lerp(slot.x, 0, p));
+  s.top = Px(Lerp(slot.y, 0, p));
+  s.width = Px(Lerp(slot.w, width, p));
+  s.height = Px(Lerp(slot.h, H, p));
+  s.borderRadius = Px(Lerp(20, 0, p));
+  s.boxShadow = `0 ${Px(3 * (1 - p))} ${Px(10 * (1 - p))} rgb(0 0 0 / ${(.35 * (1 - p)).toFixed(3)})`;
+
+  const fullAlpha = Clamp((p - .15) / .6, 0, 1), share = flags.shared, k = share ? p : 1, keep = share ? 1 : fullAlpha;
+  full.style.display = p > 0 ? '' : 'none';
+  mini.style.display = p < .25 ? '' : 'none';
+  mini.style.opacity = Clamp(1 - p * 4, 0, 1);
+  mini.classList.toggle('sharing', share && p > 0);
+  for (const el of fades) el.style.opacity = fullAlpha;
+  if (expanded !== p > .5) {
+    const focused = expanded !== null && phone.contains(document.activeElement);
+    expanded = p > .5;
+    full.inert = !expanded;
+    mini.inert = page.inert = expanded;
+    if (focused) (expanded ? $('handle') : $('miniOpen')).focus({ preventScroll: true });
+  }
+
+  const t = tr.v, t01 = Clamp(t, 0, 1), dir = view.dir, hasB = view.b != null;
+  const slide = hasB && flags.pager, distance = slot.w - 160;
+  miniRow.style.transform = flags.pager ? '' : `translateX(${Px(miniX.v)})`;
+  miniRow.style.opacity = flags.pager ? 1 : 1 - Clamp(Math.abs(miniX.v) / slot.w, 0, .6);
+  Fill(miniA, slide ? view.a : cur);
+  miniA.style.transform = `translateX(${Px((slide ? -dir * t * distance : 0) + (flags.pager ? miniX.v : 0))})`;
+  miniA.style.opacity = slide ? 1 - .7 * t01 : 1;
+  miniB.style.display = slide ? '' : 'none';
+  if (slide) {
+    Fill(miniB, view.b);
+    miniB.style.transform = `translateX(${Px(dir * (1 - t) * distance)})`;
+    miniB.style.opacity = .3 + .7 * t01;
+  }
+  $('miniNext').disabled = $('next').disabled = Neighbor(1) == null;
+
+  const paged = hasB && flags.track;
+  cover.style.left = Px(Lerp(8 - coverAt.x, 0, k));
+  cover.style.top = Px(Lerp(8 - coverAt.y, 0, k));
+  cover.style.width = cover.style.height = Px(Lerp(48, coverSize, k));
+  cover.style.opacity = keep;
+  cover.style.setProperty('--r', Px(Lerp(12, 32, k)));
+  cover.style.transform = `scale(${Lerp(1, breathe.v, k).toFixed(4)})`;
+  Fill(coverA, paged ? view.a : cur);
+  Fill(titleA, paged ? view.a : cur);
+  coverA.style.transform = paged ? `translateX(${Px(-dir * t * width)}) scale(${(1 - .12 * t01).toFixed(4)})` : '';
+  coverA.style.opacity = paged ? 1 - t01 : 1;
+  titleA.style.transform = paged ? `translateX(${Px(-dir * t * 48)})` : '';
+  titleA.style.opacity = paged ? Clamp(1 - 2 * t, 0, 1) : 1;
+  coverB.style.display = titleB.style.display = paged ? '' : 'none';
+  if (paged) {
+    Fill(coverB, view.b);
+    Fill(titleB, view.b);
+    coverB.style.transform = `translateX(${Px(dir * (1 - t) * width)}) scale(${(.88 + .12 * t01).toFixed(4)})`;
+    titleB.style.transform = `translateX(${Px(dir * (1 - t) * 48)})`;
+    titleB.style.opacity = Clamp(2 * t - .6, 0, 1);
+  }
+
+  const group = flags.press ? 1 : 0, pv = press.prev.v, pp = press.play.v, pn = press.next.v;
+  const playWidth = 144 + group * (16 * pp - 12 * pv - 12 * pn), miniCorner = Lerp(24, 14, playShape.v);
+  miniPlay.style.borderRadius = Px(miniCorner);
+  playSlot.style.width = Px(playWidth);
+  play.style.left = Px(Lerp(slot.w - 104 - playAt.x, 0, k));
+  play.style.top = Px(Lerp(8 - playAt.y, 0, k));
+  play.style.width = Px(Lerp(48, playWidth, k));
+  play.style.height = Px(Lerp(48, 96, k));
+  play.style.borderRadius = Px(Lerp(miniCorner, Lerp(48, 28, playShape.v) - group * 10 * pp, k));
+  play.style.opacity = keep;
+  play.firstElementChild.style.width = play.firstElementChild.style.height = Px(Lerp(22, 40, k));
+  const paths = Glyph(glyph.v);
+  for (const svg of glyphs) [...svg.children].forEach((path, i) => path.setAttribute('d', paths[i]));
+  for (const [id, own, sign] of [['prev', pv, -1], ['next', pn, 1]]) {
+    const el = $(id);
+    el.style.width = Px(72 + group * (12 * own - 8 * pp));
+    el.style.borderRadius = Px(36 - 16 * own);
+    el.firstElementChild.style.transform = `translateX(${Px(6 * own * sign)})`;
+  }
+
+  const isLiked = liked[cur], like = $('like');
+  like.setAttribute('aria-pressed', isLiked);
+  like.style.color = Rgb(colors[isLiked ? 1 : 0]);
+  $('likeBg').setAttribute('d', LikeShape(2 + 1.18 * Clamp(likeCorner.v, -.2, 1.2), burst.v));
+  $('likeBg').style.fill = isLiked ? Rgb(colors[0]) : `rgb(${colors[0].map(Math.round).join(' ')} / .16)`;
+  $('likeIcon').setAttribute('d', ICONS.heart + (isLiked ? '' : ICONS.heartHole));
+  $('likeIcon').parentNode.style.transform = `scale(${likePop.v.toFixed(4)})`;
+  $('likeRing').setAttribute('r', (22 + 22 * ring.v).toFixed(2));
+  $('likeRing').style.opacity = (1 - ring.v).toFixed(3);
+  $('likeRing').style.strokeWidth = Px(3 * (1 - ring.v));
+
+  for (const [id, on, corner, transform] of [['shuffle', shuffled, shuffleCorner.v, `scale(${shufflePop.v.toFixed(4)})`], ['repeat', repeatMode > 0, repeatCorner.v, `rotate(${repeatSpin.v.toFixed(2)}deg)`]]) {
+    const el = $(id);
+    el.firstElementChild.style.borderRadius = Px(Lerp(20, 12, corner));
+    el.firstElementChild.style.opacity = on ? 1 : 0;
+    el.style.color = on ? Rgb(colors[1]) : '';
+    el.lastElementChild.style.transform = transform;
+  }
+  $('shuffle').setAttribute('aria-pressed', shuffled);
+  $('repeat').setAttribute('aria-label', 'Repeat, ' + ['off', 'all', 'one'][repeatMode]);
+  $('repeatIcon').setAttribute('d', ICONS.repeat + (repeatMode === 2 ? ICONS.one : ''));
+
+  const at = scrub == null ? pos : scrub * track.dur, second = Math.floor(at);
+  if (p > 0) DrawSeek(at / track.dur);
+  if (second !== shownSecond) {
+    shownSecond = second;
+    $('elapsed').textContent = Time(at);
+    $('length').textContent = Time(track.dur);
+    slider.setAttribute('aria-valuemax', track.dur);
+    slider.setAttribute('aria-valuenow', second);
+    slider.setAttribute('aria-valuetext', `${Time(at)} of ${Time(track.dur)}`);
+  }
+}
+
+let drag = null, swallow = false;
+function ReleasePress() {
+  for (const key in press) if (press[key].t) press[key].To(0);
+}
+function Velocity(trail) {
+  const end = trail[trail.length - 1], start = trail.find(sample => end[0] - sample[0] <= 100);
+  const dt = (end[0] - start[0]) / 1000;
+  return dt > .001 ? [(end[1] - start[1]) / dt, (end[2] - start[2]) / dt] : [0, 0];
+}
+function MoveBy(delta) {
+  prog.Snap(Clamp(prog.v - delta / slot.y, 0, 1));
+}
+function Settle(velocity) {
+  prog.To(SheetTarget(prog.v, velocity / slot.y), -velocity / slot.y / speed);
+}
+function SwipeTo(dx) {
+  if (!flags.pager) return miniX.Snap(dx);
+  const dir = dx < 0 ? 1 : -1, target = Neighbor(dir);
+  view.dir = dir;
+  view.b = target;
+  miniX.Snap(target == null ? dx * .25 : 0);
+  tr.Snap(target == null ? 0 : Math.min(Math.abs(dx) / (slot.w - 160), 1));
+}
+function SwipeEnd(dx, vx) {
+  miniX.To(0);
+  if (!flags.pager) {
+    if (dx < -slot.w * .3 && Neighbor(1) != null) Skip(1);
+    else if (dx > slot.w * .3) Skip(-1);
+    return;
+  }
+  if (view.b == null) return;
+  const fling = Math.max(-vx * view.dir, 0);
+  if (tr.v > .3 || fling > 500) {
+    SetTrack(view.b);
+    tr.To(1, fling / (slot.w - 160) / speed, FinalizeView);
+  } else tr.To(0, 0, FinalizeView);
+}
+sheet.addEventListener('pointerdown', e => {
+  if (e.button || e.target.closest('#slider')) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientY, axis: '', mini: prog.v <= 0, trail: [[performance.now(), e.clientX, e.clientY]] };
+  const key = e.target.closest('#prev, #play, #next')?.id;
+  if (key) press[key].To(1);
+});
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.axis) {
+    if (Math.hypot(dx, dy) < 8) return;
+    drag.axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : drag.mini ? 'x' : 'none';
+    sheet.setPointerCapture(e.pointerId);
+    ReleasePress();
+    if (drag.axis === 'x') FinalizeView();
+  }
+  drag.trail.push([performance.now(), e.clientX, e.clientY]);
+  if (drag.trail.length > 8) drag.trail.shift();
+  if (drag.axis === 'y') MoveBy(e.clientY - drag.last);
+  if (drag.axis === 'x') SwipeTo(dx);
+  drag.last = e.clientY;
+});
+function EndDrag(e) {
+  ReleasePress();
+  if (!drag || e.pointerId !== drag.id) return;
+  const ended = drag;
+  drag = null;
+  if (!ended.axis) return;
+  swallow = true;
+  setTimeout(() => swallow = false);
+  const [vx, vy] = Velocity(ended.trail);
+  if (ended.axis === 'y') Settle(vy);
+  if (ended.axis === 'x') SwipeEnd(e.clientX - ended.x, vx);
+}
+addEventListener('pointerup', EndDrag);
+addEventListener('pointercancel', EndDrag);
+phone.addEventListener('click', e => {
+  if (!swallow) return;
+  e.stopPropagation();
+  e.preventDefault();
+}, true);
+phone.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && expanded) Open(false);
+});
+
+const Fraction = e => {
+  const box = slider.getBoundingClientRect();
+  return Clamp((e.clientX - box.left - 5) / (box.width - 10), 0, 1);
+};
+slider.addEventListener('pointerdown', e => {
+  slider.setPointerCapture(e.pointerId);
+  scrub = Fraction(e);
+  Kick();
+});
+slider.addEventListener('pointermove', e => {
+  if (scrub == null) return;
+  scrub = Fraction(e);
+  Kick();
+});
+function EndScrub() {
+  if (scrub == null) return;
+  pos = scrub * tracks[cur].dur;
+  scrub = null;
+  Kick();
+}
+slider.addEventListener('pointerup', EndScrub);
+slider.addEventListener('pointercancel', EndScrub);
+slider.addEventListener('keydown', e => {
+  const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, Home: -1e9, End: 1e9 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  pos = Clamp(pos + step, 0, tracks[cur].dur - 1);
+  Kick();
+});
+
+const clicks = { miniOpen: () => Open(true), handle: () => Open(false), miniPlay: Toggle, play: Toggle, miniPrev: () => Skip(-1), prev: () => Skip(-1), miniNext: () => Skip(1), next: () => Skip(1), like: Like, shuffle: Shuffle, repeat: Repeat };
+for (const id in clicks) $(id).addEventListener('click', () => { clicks[id](); Kick(); });
+
+const switches = [...document.querySelectorAll('[data-flag]')];
+function ApplyFlags() {
+  for (const input of switches) flags[input.dataset.flag] = input.checked;
+  FinalizeView();
+  miniX.Snap(0);
+  ApplyPlaying();
+}
+for (const input of switches) input.addEventListener('change', ApplyFlags);
+for (const [id, on] of [['allOff', false], ['allOn', true]]) $(id).addEventListener('click', () => {
+  for (const input of switches) input.checked = on;
+  ApplyFlags();
+});
+for (const input of document.querySelectorAll('[name="speed"]')) input.addEventListener('change', () => speed = +input.value);
+function SetTheme(theme) {
+  phone.dataset.theme = theme;
+  fromColors = colors;
+  toColors = Scheme(tracks[cur].seed, theme === 'dark');
+  mix.Snap(0);
+  mix.To(1);
+  colorsStale = true;
+}
+for (const input of document.querySelectorAll('[name="theme"]')) input.addEventListener('change', () => SetTheme(input.value));
+
+function SelfTest() {
+  const Check = (ok, name) => { if (!ok) throw new Error('selftest failed: ' + name); };
+  const Rest = () => { for (let i = 0; i < 4000 && springs.some(s => !s.idle); i++) for (const s of springs) s.Step(.004); };
+  const probe = new spring(0, 'defaultSpatial');
+  let peak = 0;
+  probe.To(1);
+  for (let i = 0; i < 2000 && !probe.idle; i++) {
+    probe.Step(.004);
+    peak = Math.max(peak, probe.v);
+  }
+  Check(probe.idle && probe.v === 1 && peak > 1.005 && peak < 1.05, 'spatial spring overshoots a little, then rests');
+  Check(SheetTarget(.2, -.5) === 1 && SheetTarget(.8, .5) === 0 && SheetTarget(.6, 0) === 1 && SheetTarget(.4, 0) === 0, 'sheet target');
+  Check(Tone([194, 65, 12], 90, 24).every(c => c > 180) && Tone([194, 65, 12], 12, 24).every(c => c < 80), 'tones');
+  cur = 1;
+  FinalizeView();
+  Skip(1);
+  Check(cur === 2 && view.a === 1 && view.b === 2, 'skip starts a slide');
+  Rest();
+  Check(view.a === 2 && view.b === null && tr.v === 0, 'slide ends on the new song');
+  SwipeTo(-80);
+  Check(view.b === 3 && cur === 2 && tr.v > 0, 'swipe shows the next song');
+  SwipeEnd(-80, 0);
+  Check(cur === 3, 'long swipe changes the song');
+  Rest();
+  SwipeTo(-20);
+  SwipeEnd(-20, 0);
+  Rest();
+  Check(cur === 3 && view.b === null, 'short swipe returns');
+  Skip(1);
+  Skip(1);
+  Check(cur === 4 && Neighbor(1) === null, 'queue ends');
+  SwipeTo(-100);
+  Check(view.b === null && miniX.v === -25, 'end of queue resists');
+  SwipeEnd(-100, 0);
+  Rest();
+  Open(true);
+  Rest();
+  Check(prog.v === 1, 'sheet opens');
+  Render();
+  Check(expanded && !full.inert && mini.inert && page.inert, 'open player owns focus');
+  document.title = 'selftest ok';
+}
+
+$('rows').innerHTML = tracks.map(t => `<div class="prow"><span class="art" style="background:${t.art}"></span><div><b class="clip">${t.title}</b><span class="clip">${t.artist}</span></div></div>`).join('');
+for (const svg of document.querySelectorAll('[data-icon]')) svg.innerHTML = `<path fill-rule="evenodd" d="${ICONS[svg.dataset.icon]}"/>`;
+Layout();
+ApplyPlaying();
+for (const s of [playShape, glyph, wave, breathe]) s.Snap(s.t);
+if (location.hash.includes('light')) {
+  document.querySelector('[name="theme"][value="light"]').checked = true;
+  SetTheme('light');
+  mix.Snap(1);
+}
+if (location.hash.includes('half')) prog.Snap(.5);
+if (location.hash.includes('open')) prog.Snap(1);
+if (location.hash.includes('today')) $('allOff').click();
+if (location.hash.includes('selftest')) SelfTest();
+Render();
+new ResizeObserver(() => {
+  if (phone.clientWidth === width) return;
+  Layout();
+  Render();
+}).observe(phone);
+})();
+</script>
+</html>
