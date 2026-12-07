@@ -1,5 +1,6 @@
 package app.muzik.ui
 
+import android.content.ActivityNotFoundException
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -102,7 +103,12 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
                     }
                 }
             }
-            SettingRow(1, 2, R.drawable.ic_ios_share, "Source code and licenses", "GPL-3.0 · github.com/kacigaya/muzik") { uri.openUri(SOURCE_URL) }
+            SettingRow(1, 2, R.drawable.ic_ios_share, "Source code and licenses", "GPL-3.0 · github.com/kacigaya/muzik") {
+                try {
+                    uri.openUri(SOURCE_URL)
+                } catch (_: ActivityNotFoundException) {
+                }
+            }
         }
     }
 }

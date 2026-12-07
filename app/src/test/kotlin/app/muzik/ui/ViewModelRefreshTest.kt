@@ -351,6 +351,7 @@ class ViewModelRefreshTest {
         model.checkForUpdate(start + 1_000, force = true)
         await { model.updateCheck.value is Loadable.Failed }
         assertEquals(UpdateState.None, model.update.value)
+        assertEquals(Loadable.Ready(start), MuzikViewModel(app).updateCheck.value)
     }
 }
 

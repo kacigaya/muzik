@@ -854,7 +854,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     @VisibleForTesting internal var downloadUpdate: suspend (AppUpdate, suspend (Float) -> Unit) -> File = app.updates::download
 
     private val _updateCheck = MutableStateFlow<Loadable<Long>>(
-        updatePreferences.getLong("checked", 0).let { if (it > 0) Loadable.Ready(it) else Loadable.Idle },
+        updatePreferences.getLong("succeeded", 0).let { if (it > 0) Loadable.Ready(it) else Loadable.Idle },
     )
     val updateCheck: StateFlow<Loadable<Long>> = _updateCheck.asStateFlow()
 
@@ -866,6 +866,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             when (val result = load { latestUpdate() }) {
                 is Loadable.Ready -> {
+                    updatePreferences.edit { putLong("succeeded", now) }
                     _updateCheck.value = Loadable.Ready(now)
                     val update = result.value
                     if (update != null && _update.value == UpdateState.None) _update.value = UpdateState.Available(update)
