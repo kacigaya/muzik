@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+- Library shows playlists and followed albums in grouped rows. A followed album or playlist with new songs shows how many arrived.
+- An empty Library shows what to do next, with buttons to make, import, or find music.
+- Settings is now one page. Open it from the gear in Library to change suggestions, save or restore a backup, check for updates, or open the source code.
+- Import playlist shows how many songs it has matched while it works. Songs with no match come first, and Save is at the top of the page.
+- On tablets and large screens, each pane is a rounded card, and album and playlist pages show one column of songs.
+
+Requires Android 8.0 or later. Install `muzik-1.2.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.1.0
 
 - Search suggests artists while you type. Tap an artist to open their page.
