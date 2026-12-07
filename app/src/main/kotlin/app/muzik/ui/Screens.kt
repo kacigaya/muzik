@@ -449,7 +449,9 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 Screen("Settings", back) { modifier -> SettingsContent(model, modifier) { backStack.add(SuggestionsKey) } }
                             }
                             entry<SuggestionsKey>(metadata = detail) {
-                                Screen("Suggestions", back) { modifier -> SuggestionSettings(model, modifier) }
+                                val fromSettings = backStack.getOrNull(backStack.lastIndex - 1) == SettingsKey
+                                val up: (() -> Unit)? = back ?: if (fromSettings) ({ backStack.removeAt(backStack.lastIndex); Unit }) else null
+                                Screen("Suggestions", up) { modifier -> SuggestionSettings(model, modifier) }
                             }
                             entry<MixKey>(metadata = detail) { key ->
                                 MixScreen(model, key.seed, actions, back) { addToPlaylist = it }
