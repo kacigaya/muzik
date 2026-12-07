@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Swipe the mini player left or right to play the next or previous song. The new song slides in from the side you swiped.
+- When you open the player, the cover and play button grow from the mini player into place.
+- The cover shrinks a little while playback is paused. Liking a song shows a short burst behind the heart.
+- Notifications, the lock screen, and home screen media widgets show a square cover without black bars.
+
+Requires Android 8.0 or later. Install `muzik-1.3.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.2.0
 
 - Library shows playlists and followed albums in grouped rows. A followed album or playlist with new songs shows how many arrived.
