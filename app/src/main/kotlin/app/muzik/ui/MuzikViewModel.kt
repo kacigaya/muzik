@@ -53,6 +53,7 @@ import app.muzik.data.decodeBackup
 import app.muzik.data.encode
 import app.muzik.data.exportFilename
 import app.muzik.data.matchImport
+import app.muzik.data.ImportProgress
 import app.muzik.data.matches
 import app.muzik.data.parsePlaylistLink
 import app.muzik.data.prepareExport
@@ -712,12 +713,15 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     internal val playlistImport = _playlistImport.asStateFlow()
     private val _importSave = MutableStateFlow<Loadable<Long>>(Loadable.Idle)
     internal val importSave = _importSave.asStateFlow()
+    private val _importProgress = MutableStateFlow<ImportProgress?>(null)
+    internal val importProgress = _importProgress.asStateFlow()
     private var importJob: Job? = null
 
     internal fun resetPlaylistImport() {
         if (_importSave.value == Loadable.Loading) return
         importJob?.cancel()
         _playlistImport.value = Loadable.Idle
+        _importProgress.value = null
         _importSave.value = Loadable.Idle
     }
 
@@ -729,7 +733,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             }
             is PlaylistLink.YouTube -> loadImport("Could not load this YouTube playlist.") { importYouTube(source.id) }
             is PlaylistLink.Spotify -> loadImport("Could not read this public Spotify playlist.") {
-                matchImport(readSpotifyPlaylist(app.http, source.id), YouTube::searchSongs)
+                matchImport(readSpotifyPlaylist(app.http, source.id), ::showImportProgress, YouTube::searchSongs)
             }
         }
     }
@@ -739,11 +743,16 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             require(uri.scheme == ContentResolver.SCHEME_CONTENT)
             checkNotNull(app.contentResolver.openInputStream(uri)).readPlaylistCsv()
         }
-        matchImport(source, YouTube::searchSongs)
+        matchImport(source, ::showImportProgress, YouTube::searchSongs)
+    }
+
+    private fun showImportProgress(progress: ImportProgress) {
+        _importProgress.value = progress
     }
 
     private fun loadImport(error: String, block: suspend () -> ImportReview) {
         importJob?.cancel()
+        _importProgress.value = null
         _playlistImport.value = Loadable.Loading
         importJob = viewModelScope.launch {
             _playlistImport.value = try {
@@ -844,12 +853,26 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     @VisibleForTesting internal var latestUpdate: suspend () -> AppUpdate? = { app.updates.latest(BuildConfig.VERSION_NAME) }
     @VisibleForTesting internal var downloadUpdate: suspend (AppUpdate, suspend (Float) -> Unit) -> File = app.updates::download
 
-    fun checkForUpdate(now: Long = System.currentTimeMillis()) {
-        if (now - updatePreferences.getLong("checked", 0) in 0 until UPDATE_CHECK_INTERVAL_MS) return
+    private val _updateCheck = MutableStateFlow<Loadable<Long>>(
+        updatePreferences.getLong("succeeded", 0).let { if (it > 0) Loadable.Ready(it) else Loadable.Idle },
+    )
+    val updateCheck: StateFlow<Loadable<Long>> = _updateCheck.asStateFlow()
+
+    fun checkForUpdate(now: Long = System.currentTimeMillis(), force: Boolean = false) {
+        if (_updateCheck.value == Loadable.Loading) return
+        if (!force && now - updatePreferences.getLong("checked", 0) in 0 until UPDATE_CHECK_INTERVAL_MS) return
         updatePreferences.edit { putLong("checked", now) }
+        _updateCheck.value = Loadable.Loading
         viewModelScope.launch {
-            val update = (load { latestUpdate() } as? Loadable.Ready)?.value ?: return@launch
-            if (_update.value == UpdateState.None) _update.value = UpdateState.Available(update)
+            when (val result = load { latestUpdate() }) {
+                is Loadable.Ready -> {
+                    updatePreferences.edit { putLong("succeeded", now) }
+                    _updateCheck.value = Loadable.Ready(now)
+                    val update = result.value
+                    if (update != null && _update.value == UpdateState.None) _update.value = UpdateState.Available(update)
+                }
+                else -> _updateCheck.value = Loadable.Failed("Could not check for updates.")
+            }
         }
     }
 
