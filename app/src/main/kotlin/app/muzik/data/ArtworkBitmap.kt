@@ -52,3 +52,6 @@ internal fun centerSquare(input: Bitmap): Bitmap {
     val size = minOf(input.width, input.height)
     return Bitmap.createBitmap(input, (input.width - size) / 2, (input.height - size) / 2, size, size)
 }
+
+internal fun squareArtwork(input: Bitmap, url: String): Bitmap =
+    centerSquare(cropLetterbox(input, artworkCrop(url)).let { if (isVideoFrame(url)) trimBands(it) else it })
