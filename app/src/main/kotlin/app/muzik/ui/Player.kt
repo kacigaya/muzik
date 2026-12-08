@@ -4,6 +4,11 @@ package app.muzik.ui
 
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.SeekableTransitionState
+import app.muzik.data.artworkCandidates
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.animation.Crossfade
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -259,14 +264,15 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
             }
         }
     }
-    val scheme = rememberArtworkScheme(state.current?.thumbnail)
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val scheme = rememberArtworkScheme(state.current?.thumbnail).copy(onPrimaryContainer = if (dark) Color.White else Color(0xFF1D1B20))
     val showMini by remember { derivedStateOf { progress.value < 0.25f } }
     val showFull by remember { derivedStateOf { progress.value > 0f } }
     val expanded by remember { derivedStateOf { progress.value > 0.5f } }
     val moving by remember { derivedStateOf { progress.value > 0f && progress.value < 1f } }
     val morph = remember { SheetMorph { progress.value.coerceIn(0f, 1f) } }
     val rest = animateFloatAsState(if (state.playing || state.buffering) 1f else 0.86f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "cover rest")
-    SystemBarIcons(light = scheme.primaryContainer.luminance() > 0.5f, enabled = expanded)
+    SystemBarIcons(light = !dark, enabled = expanded)
     MaterialTheme(colorScheme = scheme) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val full = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -289,6 +295,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                     .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) })
                     .onPlaced { morph.sheet = it },
             ) {
+                CoverBackdrop(state.current?.thumbnail, if (dark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f), Modifier.matchParentSize())
                 if (showFull) {
                     FullPlayer(
                         model, actions, state, morph, rest, openArtist, open, onClose = { onOpenChange(false) },
@@ -306,6 +313,26 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                 if (moving) SheetMorphOverlay(morph, state)
             }
     }
+    }
+}
+
+@Composable
+private fun CoverBackdrop(url: String?, scrim: Color, modifier: Modifier) {
+    val context = LocalContext.current
+    Box(modifier) {
+        Crossfade(url, Modifier.fillMaxSize(), MaterialTheme.motionScheme.slowEffectsSpec(), label = "backdrop") { cover ->
+            if (cover == null) return@Crossfade
+            val candidates = remember(cover) { artworkCandidates(cover, 64) }
+            var attempt by remember(candidates) { mutableIntStateOf(0) }
+            AsyncImage(
+                remember(candidates, attempt) { artworkRequest(context, candidates[attempt], size = 64, blur = true) },
+                null,
+                Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                onError = { if (attempt < candidates.lastIndex) attempt++ },
+            )
+        }
+        Box(Modifier.fillMaxSize().background(scrim))
     }
 }
 
@@ -559,11 +586,12 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                     )
                 }
             }
-            IconButton(model::previous) {
+            val skip = IconButtonDefaults.iconButtonColors(contentColor = colors.primary)
+            IconButton(model::previous, colors = skip) {
                 Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
             }
             PlayPause(state, model, Modifier.size(48.dp).morphSlot(morph, "play", mini = true), iconSize = 22.dp, playingCorner = 14.dp)
-            IconButton(model::next, enabled = state.hasNext) {
+            IconButton(model::next, enabled = state.hasNext, colors = skip) {
                 Icon(painterResource(R.drawable.ic_skip_next), "Next track")
             }
         }
@@ -891,7 +919,7 @@ private fun Playing(
     var sleeping by rememberSaveable { mutableStateOf(false) }
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     val accent = MaterialTheme.colorScheme.primary
-    val tint = accent.copy(alpha = 0.16f)
+    val tint = onContainer.copy(alpha = 0.16f)
     val scope = rememberCoroutineScope()
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val grow = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -981,7 +1009,7 @@ private fun Playing(
                 shape = RoundedCornerShape(likeCorner),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = if (isLiked) accent else tint,
-                    contentColor = if (isLiked) MaterialTheme.colorScheme.onPrimary else accent,
+                    contentColor = if (isLiked) MaterialTheme.colorScheme.onPrimary else onContainer,
                 ),
             ) {
                 key(track.id) {
@@ -996,7 +1024,7 @@ private fun Playing(
             FilledIconButton(
                 { menu = true },
                 Modifier.size(48.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = accent),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = onContainer),
             ) {
                 Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}")
             }
@@ -1033,7 +1061,7 @@ private fun Playing(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val side = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = accent)
+            val side = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
             val previousTouch = remember { MutableInteractionSource() }
             val playTouch = remember { MutableInteractionSource() }
             val nextTouch = remember { MutableInteractionSource() }
@@ -1413,7 +1441,7 @@ private fun QueueRow(
     moving: Boolean = false,
 ) {
     val content = MaterialTheme.colorScheme.onPrimaryContainer.let { if (played) it.copy(alpha = 0.5f) else it }
-    val row: @Composable () -> Unit = {
+    val row: @Composable (Boolean) -> Unit = { lifted ->
         ListItem(
             headlineContent = {
                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium)
@@ -1423,9 +1451,9 @@ private fun QueueRow(
             trailingContent = { if (!playing && !played) Icon(painterResource(R.drawable.ic_drag_handle), null, Modifier.padding(12.dp)) },
             colors = ListItemDefaults.colors(
                 containerColor = when {
-                    moving -> MaterialTheme.colorScheme.surfaceContainerHighest
-                    playing -> lerp(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, 0.14f)
-                    else -> MaterialTheme.colorScheme.primaryContainer
+                    moving || lifted -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    playing -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+                    else -> Color.Transparent
                 },
                 headlineColor = content,
                 supportingColor = content.copy(alpha = content.alpha * 0.8f),
@@ -1436,7 +1464,7 @@ private fun QueueRow(
     }
     val shaped = modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
     if (playing) {
-        Box(shaped) { row() }
+        Box(shaped) { row(false) }
         return
     }
     val swipe = rememberSwipeToDismissBoxState()
@@ -1452,7 +1480,7 @@ private fun QueueRow(
         modifier = modifier.padding(horizontal = 8.dp).then(if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier),
         enableDismissFromStartToEnd = false,
         onDismiss = { model.removeFromQueue(index) },
-    ) { row() }
+    ) { row(swipe.dismissDirection != SwipeToDismissBoxValue.Settled) }
 }
 
 fun queueTarget(from: Int, offset: Float, itemSize: Int, count: Int): Int =
