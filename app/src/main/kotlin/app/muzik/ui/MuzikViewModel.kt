@@ -133,6 +133,8 @@ data class PlayerState(
     val current: Track? get() = queue.getOrNull(index)
 }
 
+data class PlaybackPosition(val trackId: String = "", val ms: Long = 0)
+
 private suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
     Loadable.Ready(block())
 } catch (cause: CancellationException) {
@@ -183,6 +185,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _player = MutableStateFlow(PlayerState())
     val player: StateFlow<PlayerState> = _player.asStateFlow()
+    private val _position = MutableStateFlow(PlaybackPosition())
+    val position: StateFlow<PlaybackPosition> = _position.asStateFlow()
 
     private val _search = MutableStateFlow<Loadable<SearchResults>>(Loadable.Idle)
     val search: StateFlow<Loadable<SearchResults>> = _search.asStateFlow()
@@ -350,7 +354,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             sync()
             while (isActive) {
                 delay(500)
-                if (connected.isPlaying) _player.value = _player.value.copy(positionMs = connected.currentPosition)
+                if (connected.isPlaying) _position.value = PlaybackPosition(connected.currentMediaItem?.mediaId.orEmpty(), connected.currentPosition)
             }
         }
     }
@@ -384,6 +388,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             shuffled = unshuffled != null,
             step = step,
         )
+        _position.value = PlaybackPosition(queue.getOrNull(index)?.id.orEmpty(), player.currentPosition)
     }
 
     fun search(query: String) {
