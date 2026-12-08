@@ -538,7 +538,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             if (_suggestions.value !is Loadable.Ready) _suggestions.value = Loadable.Loading
             val result = load {
                 val input = recommendationInput()
-                val seeds = recommendationSeeds(latest, input.stats)
+                val seeds = recommendationSeeds(latest, input.stats, input.now)
                 recommendFrom(seeds, input, played).also {
                     ensureActive()
                     lastSeeds = seeds
@@ -600,12 +600,13 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         (_mix.value as? Loadable.Ready)?.value?.let { openMix(it.seed) }
     }
 
-    private class RecommendationInput(val stats: List<TrackStats>, val hidden: List<Hidden>)
+    private class RecommendationInput(val stats: List<TrackStats>, val hidden: List<Hidden>, val now: Long)
 
     private suspend fun recommendationInput(): RecommendationInput {
         val learn = _learnFromSkips.value
-        val stats = dao.trackStats(System.currentTimeMillis(), learn)
-        return RecommendationInput(if (learn) stats else stats.map { it.copy(skipCount = 0) }, dao.hiddenList())
+        val now = System.currentTimeMillis()
+        val stats = dao.trackStats(now, learn)
+        return RecommendationInput(if (learn) stats else stats.map { it.copy(skipCount = 0) }, dao.hiddenList(), now)
     }
 
     private suspend fun recommendFrom(seeds: List<Seed>, input: RecommendationInput, exclude: Set<String>) =

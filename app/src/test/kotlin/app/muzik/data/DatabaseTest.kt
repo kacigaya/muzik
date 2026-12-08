@@ -89,7 +89,7 @@ class DatabaseTest {
         dao.like(c)
         dao.upsertTracks(listOf(Track("aaaaaaaaaa4", "D", "Artist", null, null, 100)))
         assertEquals(
-            listOf(TrackStats(a, 2, 1, 2, false, 0.0), TrackStats(b, 1, 0, 3, false, 1.0), TrackStats(c, 0, 0, 0, true, 0.0)),
+            listOf(TrackStats(a, 2, 1, 2, false, 0.0, 0.0), TrackStats(b, 1, 0, 3, false, 1.0, 0.0), TrackStats(c, 0, 0, 0, true, 0.0, 3.0)),
             dao.trackStats(now = 3, learnFromSkips = true, halfLifeMs = 1e18).sortedBy { it.track.id },
         )
         assertEquals(2.0, dao.trackStats(now = 3, learnFromSkips = false, halfLifeMs = 1e18).first { it.track == a }.score, 0.0)
@@ -141,6 +141,11 @@ class DatabaseTest {
         val stats = dao.trackStats(now, learnFromSkips = true).associateBy { it.track }
         assertEquals(1.0 + 100 / 27.0, stats.getValue(a).score, 1e-9)
         assertEquals(0.5, stats.getValue(b).score, 1e-9)
+        dao.insertLike(Like(a.id, now))
+        dao.insertLike(Like(b.id, now - 90 * day))
+        val liked = dao.trackStats(now, learnFromSkips = true).associateBy { it.track }
+        assertEquals(3.0, liked.getValue(a).likeBonus, 1e-9)
+        assertEquals(1.5, liked.getValue(b).likeBonus, 1e-9)
         db.close()
     }
 
