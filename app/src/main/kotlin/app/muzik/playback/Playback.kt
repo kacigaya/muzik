@@ -25,6 +25,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
@@ -157,6 +158,7 @@ suspend fun runSleepTimer(sleep: MutableStateFlow<Sleep>, now: () -> Long, pause
 }
 
 private const val AUDIO_CACHE_BYTES = 256L * 1024 * 1024
+private const val ITAG_KEY = "muzik-itag"
 
 @OptIn(UnstableApi::class)
 fun openAudioCache(context: Context): Cache =
@@ -175,12 +177,25 @@ class AudioResolver(
 
     fun resolve(spec: DataSpec): DataSpec {
         if (spec.uri.scheme != SCHEME) return spec
-        val id = spec.uri.lastPathSegment?.takeIf { VIDEO_ID.matches(it) } ?: throw IllegalArgumentException("Invalid track.")
+        val id = idOf(spec)
         val file = downloadFile(id)
         if (file.exists()) return spec.withUri(Uri.fromFile(file))
-        val keyed = spec.buildUpon().setKey(id)
-        if (cached(id, spec.position, spec.length)) return keyed.build()
-        return keyed.setUri(source(id).url.toUri()).build()
+        if (!cached(id, spec.position, spec.length)) {
+            val itag = source(id).itag.toLong()
+            if (cachedItag(id) != itag) {
+                cache.removeResource(id)
+                cache.applyContentMetadataMutations(id, ContentMetadataMutations().set(ITAG_KEY, itag))
+            }
+        }
+        return spec.buildUpon().setKey(id).build()
+    }
+
+    fun resolveStream(spec: DataSpec): DataSpec {
+        if (spec.uri.scheme != SCHEME) return spec
+        val id = idOf(spec)
+        val source = source(id)
+        if (cachedItag(id) != source.itag.toLong()) throw IOException("Cached audio has another format.")
+        return spec.withUri(source.url.toUri())
     }
 
     fun prefetch(id: String) {
@@ -213,6 +228,10 @@ class AudioResolver(
         }
     }
 
+    private fun idOf(spec: DataSpec) = spec.uri.lastPathSegment?.takeIf { VIDEO_ID.matches(it) } ?: throw IllegalArgumentException("Invalid track.")
+
+    private fun cachedItag(id: String) = cache.getContentMetadata(id).get(ITAG_KEY, C.INDEX_UNSET.toLong())
+
     private fun cached(id: String, position: Long, length: Long): Boolean {
         val total = ContentMetadata.getContentLength(cache.getContentMetadata(id))
         if (total == C.LENGTH_UNSET.toLong()) return false
@@ -240,7 +259,7 @@ class PlaybackService : MediaLibraryService() {
             .setReadTimeoutMs(30_000)
         val cached = CacheDataSource.Factory()
             .setCache(app.resolver.cache)
-            .setUpstreamDataSourceFactory(http)
+            .setUpstreamDataSourceFactory(ResolvingDataSource.Factory(http, app.resolver::resolveStream))
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         val upstream = DefaultDataSource.Factory(this, cached)
         val player = ExoPlayer.Builder(this)
