@@ -56,24 +56,24 @@ class BackMockups : ScreenshotCase() {
             frame("Release +$stop ms")
         }
         compose.onNodeWithContentDescription("Download all").assertDoesNotExist()
-        write("predictive_back_$theme")
+        writeFilmstrip(frames, "build/outputs/back-mockups/predictive_back_$theme.png")
     }
+}
 
-    private fun write(name: String) {
-        val label = 64
-        val gap = 16
-        val width = frames.first().second.width
-        val height = frames.first().second.height
-        val sheet = Bitmap.createBitmap(frames.size * (width + gap) - gap, height + label, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 34f; typeface = Typeface.DEFAULT_BOLD; color = android.graphics.Color.WHITE }
-        AndroidCanvas(sheet).apply {
-            drawColor(android.graphics.Color.rgb(64, 64, 64))
-            frames.forEachIndexed { column, (text, image) ->
-                val x = column * (width + gap).toFloat()
-                drawText(text, x + 8f, label - 18f, paint)
-                drawBitmap(image, x, label.toFloat(), null)
-            }
+fun writeFilmstrip(frames: List<Pair<String, Bitmap>>, path: String) {
+    val label = 64
+    val gap = 16
+    val width = frames.first().second.width
+    val height = frames.first().second.height
+    val sheet = Bitmap.createBitmap(frames.size * (width + gap) - gap, height + label, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 34f; typeface = Typeface.DEFAULT_BOLD; color = android.graphics.Color.WHITE }
+    AndroidCanvas(sheet).apply {
+        drawColor(android.graphics.Color.rgb(64, 64, 64))
+        frames.forEachIndexed { column, (text, image) ->
+            val x = column * (width + gap).toFloat()
+            drawText(text, x + 8f, label - 18f, paint)
+            drawBitmap(image, x, label.toFloat(), null)
         }
-        File("build/outputs/back-mockups/$name.png").apply { parentFile?.mkdirs() }.outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    File(path).apply { parentFile?.mkdirs() }.outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

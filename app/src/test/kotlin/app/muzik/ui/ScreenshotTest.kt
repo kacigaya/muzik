@@ -113,7 +113,7 @@ private val sampleLyrics = Lyrics("[00:00.00]First light on the water\n[00:30.00
 
 private fun chip(label: String) = hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
 
-private val openPlayer = SemanticsMatcher("opens the player") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open player" }
+internal val openPlayer = SemanticsMatcher("opens the player") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open player" }
 
 @OptIn(ExperimentalMaterial3Api::class)
 abstract class ScreenshotCase {
