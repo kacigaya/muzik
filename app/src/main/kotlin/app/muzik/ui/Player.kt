@@ -1171,6 +1171,16 @@ private fun Playing(
         val shown = slider.value
         val seekInteraction = remember { MutableInteractionSource() }
         DisposableEffect(morph) { onDispose { morph.full.remove("seek") } }
+        val seekHeard = remember { HeardPosition() }
+        val drain = remember(track.id) { Animatable(if (seekHeard.id.isNotEmpty() && seekHeard.id != track.id) seekHeard.fraction else 0f) }
+        LaunchedEffect(drain) { drain.animateTo(0f, grow) }
+        SideEffect {
+            seekHeard.id = track.id
+            seekHeard.fraction = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+        }
+        val seekShown = { maxOf(slider.coercedValueAsFraction, drain.value) }
+        var seekWidth by remember { mutableIntStateOf(0) }
+        val seekRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         Column(Modifier.padding(horizontal = 8.dp)) {
             Slider(
                 state = slider,
@@ -1185,13 +1195,16 @@ private fun Playing(
                         colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
                         enabled = state.durationMs > 0,
                         thumbSize = DpSize(10.dp, 44.dp),
-                        modifier = Modifier.graphicsLayer { alpha = if (morph.hidden("seek")) 0f else 1f },
+                        modifier = Modifier.graphicsLayer {
+                            alpha = if (morph.hidden("seek")) 0f else 1f
+                            translationX = (seekShown() - slider.coercedValueAsFraction) * seekWidth * if (seekRtl) -1f else 1f
+                        },
                     )
                 },
                 track = {
                     WavySeekTrack(
-                        { slider.coercedValueAsFraction }, state.playing, MaterialTheme.colorScheme.primary, onContainer.copy(alpha = 0.22f), morph,
-                        Modifier.morphSlot(morph, "seek", mini = false, active = active),
+                        seekShown, state.playing, MaterialTheme.colorScheme.primary, onContainer.copy(alpha = 0.22f), morph,
+                        Modifier.morphSlot(morph, "seek", mini = false, active = active).onSizeChanged { seekWidth = it.width },
                     )
                 },
                 modifier = Modifier.semantics { stateDescription = "${formatTime(shown.toLong())} of ${formatTime(state.durationMs)}" },

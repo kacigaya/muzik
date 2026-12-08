@@ -169,6 +169,32 @@ class PlayerOpenMockups : ScreenshotCase() {
 
     @Test fun dark() = film("dark")
 
+    @Test fun skip() {
+        val songs = listOf(
+            Track("cccccccccc1", "Morning Light", "The Harbor Lights", "Harbor Nights", coverUrl("dawn"), 215),
+            Track("cccccccccc2", "Slow Tide", "The Harbor Lights", "Harbor Nights", coverUrl("tide"), 187),
+        )
+        model.showPlayer(PlayerState(queue = songs, index = 0, playing = true, positionMs = 150_000, durationMs = 215_000, hasNext = true))
+        show()
+        compose.onNode(openPlayer).performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        fun frame(label: String) {
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            frames += label to Bitmap.createScaledBitmap(image, image.width / 2, image.height / 2, true)
+        }
+        frame("2:30 of 3:35")
+        model.showPlayer(PlayerState(queue = songs, index = 1, playing = true, positionMs = 0, durationMs = 187_000, hasNext = false, step = 1))
+        var time = 0
+        for (stop in listOf(16, 64, 128, 192, 256, 400, 800)) {
+            compose.mainClock.advanceTimeBy((stop - time).toLong())
+            time = stop
+            frame("Next +$stop ms")
+        }
+        writeFilmstrip(frames, "build/outputs/mini-player-mockups/player_skip_light.png")
+    }
+
     private fun film(theme: String) {
         dark = theme == "dark"
         val song = Track("cccccccccc1", "Morning Light", "The Harbor Lights", "Harbor Nights", coverUrl("dawn"), 215)
