@@ -269,11 +269,12 @@ interface MusicDao {
     @Query(
         "SELECT tracks.*, COUNT(plays.id) AS playCount, COALESCE(SUM(plays.skipped), 0) AS skipCount, " +
             "COALESCE(MAX(plays.playedAt), 0) AS lastPlayed, likes.trackId IS NOT NULL AS liked, " +
-            "COALESCE(SUM((1.0 - 2.0 * plays.skipped * :learnFromSkips) / (1.0 + MAX(0, :now - plays.playedAt) / :halfLifeMs)), 0.0) AS score " +
+            "COALESCE(SUM((1.0 - 2.0 * plays.skipped * :learnFromSkips) / (1.0 + MAX(0, :now - plays.playedAt) / :halfLifeMs)), 0.0) AS score, " +
+            "COALESCE(3.0 / (1.0 + MAX(0, :now - likes.likedAt) / :likeHalfLifeMs), 0.0) AS likeBonus " +
             "FROM tracks LEFT JOIN plays ON plays.trackId = tracks.id LEFT JOIN likes ON likes.trackId = tracks.id " +
             "WHERE plays.id IS NOT NULL OR likes.trackId IS NOT NULL GROUP BY tracks.id",
     )
-    suspend fun trackStats(now: Long, learnFromSkips: Boolean, halfLifeMs: Double = HALF_LIFE_MS): List<TrackStats>
+    suspend fun trackStats(now: Long, learnFromSkips: Boolean, halfLifeMs: Double = HALF_LIFE_MS, likeHalfLifeMs: Double = LIKE_HALF_LIFE_MS): List<TrackStats>
 
     @Query(
         "SELECT tracks.* FROM tracks JOIN (SELECT trackId, MAX(playedAt) AS lastPlayed FROM plays GROUP BY trackId) AS p " +

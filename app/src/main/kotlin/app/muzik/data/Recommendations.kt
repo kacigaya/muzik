@@ -4,7 +4,7 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import kotlinx.serialization.Serializable
 
-data class TrackStats(@Embedded val track: Track, val playCount: Int, val skipCount: Int, val lastPlayed: Long, val liked: Boolean, val score: Double)
+data class TrackStats(@Embedded val track: Track, val playCount: Int, val skipCount: Int, val lastPlayed: Long, val liked: Boolean, val score: Double, val likeBonus: Double)
 
 @Serializable
 enum class HiddenKind { TRACK, ARTIST }
@@ -14,7 +14,7 @@ enum class HiddenKind { TRACK, ARTIST }
 data class Hidden(val kind: HiddenKind, val key: String, val title: String, val subtitle: String, val thumbnail: String?, val hiddenAt: Long)
 
 @Serializable
-enum class MixReason(val label: String) { LATEST("Your last song"), LIKED("You liked it"), PLAYED("You play it a lot") }
+enum class MixReason(val label: String) { LATEST("Your last song"), LIKED("You liked it"), PLAYED("You play it a lot"), REDISCOVER("You used to play it") }
 
 @Serializable
 data class Seed(val track: Track, val reason: MixReason)
@@ -31,25 +31,32 @@ const val NEW_ARTISTS = "new_artists"
 const val MIX_TARGET = 4
 
 const val HALF_LIFE_MS = 14 * 86_400_000.0
+const val LIKE_HALF_LIFE_MS = 90 * 86_400_000.0
+private const val REDISCOVER_AFTER_MS = 30 * 86_400_000L
 private const val PER_ARTIST = 2
 private const val LESS_PENALTY = 1.5
 
 val Track.artistKey get() = artist.trim().lowercase()
 
-private val TrackStats.disliked get() = !liked && skipCount > 0 && skipCount * 2 >= playCount
+private val TrackStats.disliked get() = !liked && skipCount * 2 > playCount + 1
 
-private val TrackStats.weight get() = score + if (liked) 3 else 0
+private val TrackStats.weight get() = score + likeBonus
 
 fun Track.toHidden(kind: HiddenKind, now: Long) = when (kind) {
     HiddenKind.TRACK -> Hidden(kind, id, title, artist, thumbnail, now)
     HiddenKind.ARTIST -> Hidden(kind, artistKey, artist, "", thumbnail, now)
 }
 
-fun recommendationSeeds(latest: Track, stats: List<TrackStats>): List<Seed> =
-    (listOf(Seed(latest, MixReason.LATEST)) + stats.map { it to it.weight }.filter { it.second > 0 }.sortedByDescending { it.second }
+fun recommendationSeeds(latest: Track, stats: List<TrackStats>, now: Long): List<Seed> {
+    val seeds = (listOf(Seed(latest, MixReason.LATEST)) + stats.map { it to it.weight }.filter { it.second > 0 }.sortedByDescending { it.second }
         .map { (stat) -> Seed(stat.track, if (stat.liked) MixReason.LIKED else MixReason.PLAYED) })
         .distinctBy { it.track.artistKey }
         .take(MIX_TARGET)
+    val rediscover = stats.filter { !it.disliked && it.playCount - it.skipCount >= 3 && it.lastPlayed < now - REDISCOVER_AFTER_MS }
+        .maxByOrNull { it.playCount - it.skipCount } ?: return seeds
+    val first = seeds.take(MIX_TARGET - 1)
+    return if (first.none { it.track.artistKey == rediscover.track.artistKey }) first + Seed(rediscover.track, MixReason.REDISCOVER) else seeds
+}
 
 fun recommend(
     radios: List<Pair<Seed, List<Track>>>,
@@ -86,8 +93,9 @@ fun recommend(
         .filter { perArtist.merge(it.track.artistKey, 1, Int::plus)!! <= PER_ARTIST }
         .toMutableList()
     val chosen = mutableListOf<Pick>()
+    val window = minOf(5, limit).coerceAtLeast(2)
     while (chosen.size < limit && ranked.isNotEmpty()) {
-        val wantNew = newArtists && chosen.size % 5 == 4 && chosen.takeLast(4).none { it.newArtist }
+        val wantNew = newArtists && chosen.size % window == window - 1 && chosen.takeLast(window - 1).none { it.newArtist }
         val next = ranked.firstOrNull { wantNew && it.newArtist } ?: ranked.first()
         ranked.remove(next)
         chosen += next
