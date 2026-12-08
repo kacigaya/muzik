@@ -257,11 +257,13 @@ class PlaybackService : MediaLibraryService() {
             .setUserAgent(YouTube.mediaUserAgent)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-        val cached = CacheDataSource.Factory()
-            .setCache(app.resolver.cache)
-            .setUpstreamDataSourceFactory(ResolvingDataSource.Factory(http, app.resolver::resolveStream))
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        val upstream = DefaultDataSource.Factory(this, cached)
+        val cached by lazy {
+            CacheDataSource.Factory()
+                .setCache(app.resolver.cache)
+                .setUpstreamDataSourceFactory(ResolvingDataSource.Factory(http, app.resolver::resolveStream))
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        }
+        val upstream = DefaultDataSource.Factory(this) { cached.createDataSource() }
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(ResolvingDataSource.Factory(upstream, app.resolver::resolve)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
