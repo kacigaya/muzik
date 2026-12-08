@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.1
+
+- Songs you have already heard play again from the cache without a new download, and the player uses less power while a song plays.
+- Mix in new artists now adds a new artist to Suggested for you on Home.
+- One skip no longer removes a song from your mixes and suggestions.
+- Old likes count less over time, so Your mixes change as your listening changes. A song you used to play often can start a mix again.
+
+Requires Android 8.0 or later. Install `muzik-1.5.1.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.5.0
 
 - Your phone gives short haptic feedback when you like a song, change tabs, turn a suggestion setting on or off, swipe a song into or out of the queue, or swipe the mini player to another song.
