@@ -1,6 +1,7 @@
 package app.muzik.playback
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -19,7 +20,13 @@ import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.cache.Cache
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CacheBitmapLoader
@@ -149,26 +156,69 @@ suspend fun runSleepTimer(sleep: MutableStateFlow<Sleep>, now: () -> Long, pause
     }
 }
 
-/** Resolves on the device, so YouTube sees the listener's own IP address. */
-class AudioResolver(private val downloadFile: (String) -> File) {
-    private val sources = ConcurrentHashMap<String, AudioSource>()
+private const val AUDIO_CACHE_BYTES = 256L * 1024 * 1024
 
-    @OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class)
+fun openAudioCache(context: Context): Cache =
+    SimpleCache(File(context.cacheDir, "audio"), LeastRecentlyUsedCacheEvictor(AUDIO_CACHE_BYTES), StandaloneDatabaseProvider(context))
+
+/** Resolves on the device, so YouTube sees the listener's own IP address. */
+@OptIn(UnstableApi::class)
+class AudioResolver(
+    private val downloadFile: (String) -> File,
+    openCache: () -> Cache,
+    private val lookup: (String) -> AudioSource = { YouTube.audio(it, m4aOnly = false) },
+) {
+    val cache by lazy(openCache)
+    private val sources = ConcurrentHashMap<String, AudioSource>()
+    private val pending = ConcurrentHashMap<String, Any>()
+
     fun resolve(spec: DataSpec): DataSpec {
         if (spec.uri.scheme != SCHEME) return spec
         val id = spec.uri.lastPathSegment?.takeIf { VIDEO_ID.matches(it) } ?: throw IllegalArgumentException("Invalid track.")
         val file = downloadFile(id)
         if (file.exists()) return spec.withUri(Uri.fromFile(file))
-        val cached = sources[id]?.takeIf { it.expiresAt > System.currentTimeMillis() }
-        val source = cached ?: try {
-            YouTube.audio(id, m4aOnly = false).also { sources[id] = it }
-        } catch (cause: Exception) {
-            throw IOException("Could not resolve audio.", cause)
+        val keyed = spec.buildUpon().setKey(id)
+        if (cached(id, spec.position, spec.length)) return keyed.build()
+        return keyed.setUri(source(id).url.toUri()).build()
+    }
+
+    fun prefetch(id: String) {
+        try {
+            if (VIDEO_ID.matches(id) && !downloadFile(id).exists() && !cached(id, 0, C.LENGTH_UNSET.toLong())) source(id)
+        } catch (_: Exception) {
         }
-        return spec.withUri(source.url.toUri())
     }
 
     fun forget() = sources.clear()
+
+    private fun fresh(id: String) = sources[id]?.takeIf { it.expiresAt > System.currentTimeMillis() }
+
+    private fun source(id: String): AudioSource {
+        fresh(id)?.let { return it }
+        val lock = pending.computeIfAbsent(id) { Any() }
+        try {
+            synchronized(lock) {
+                fresh(id)?.let { return it }
+                val source = try {
+                    lookup(id)
+                } catch (cause: Exception) {
+                    throw IOException("Could not resolve audio.", cause)
+                }
+                sources[id] = source
+                return source
+            }
+        } finally {
+            pending.remove(id, lock)
+        }
+    }
+
+    private fun cached(id: String, position: Long, length: Long): Boolean {
+        val total = ContentMetadata.getContentLength(cache.getContentMetadata(id))
+        if (total == C.LENGTH_UNSET.toLong()) return false
+        val size = if (length == C.LENGTH_UNSET.toLong()) total - position else length
+        return size > 0 && cache.isCached(id, position, size)
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -188,7 +238,11 @@ class PlaybackService : MediaLibraryService() {
             .setUserAgent(YouTube.mediaUserAgent)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-        val upstream = DefaultDataSource.Factory(this, http)
+        val cached = CacheDataSource.Factory()
+            .setCache(app.resolver.cache)
+            .setUpstreamDataSourceFactory(http)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val upstream = DefaultDataSource.Factory(this, cached)
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(ResolvingDataSource.Factory(upstream, app.resolver::resolve)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
@@ -222,6 +276,15 @@ class PlaybackService : MediaLibraryService() {
                 }
                 if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
                     queue.value = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
+                }
+                if (player.isPlaying && events.containsAny(
+                        Player.EVENT_IS_PLAYING_CHANGED,
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_TIMELINE_CHANGED,
+                    )
+                ) {
+                    val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let { player.getMediaItemAt(it).mediaId }
+                    if (next != null) scope.launch(Dispatchers.IO) { app.resolver.prefetch(next) }
                 }
                 if (events.containsAny(
                         Player.EVENT_TIMELINE_CHANGED,
