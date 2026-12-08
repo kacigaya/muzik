@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0
+
+- The mini player shows how far the song has played. When you open the player, the line becomes the seek bar. When the song changes, the line shrinks back with the slide.
+- The player shows the cover, blurred, behind the controls.
+- Tabs slide in from the side of their button. Back from Search or Library goes to Home before it closes the app.
+- Back from Queue or Lyrics returns to the player, and you can see where you will land while you swipe.
+- Edit playlist asks before Back or Cancel drops your changes.
+
+Requires Android 8.0 or later. Install `muzik-1.4.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.3.0
 
 - Swipe the mini player left or right to play the next or previous song. The new song slides in from the side you swiped.
