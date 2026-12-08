@@ -41,7 +41,7 @@ data class SearchResults(
 
 data class ArtistPage(val songs: List<Track>, val albums: List<MusicCollection>)
 
-data class AudioSource(val url: String, val expiresAt: Long)
+data class AudioSource(val url: String, val expiresAt: Long, val itag: Int)
 
 private const val MAX_COLLECTION_TRACKS = 1000
 private const val MAX_CACHED_COVERS = 512
@@ -156,7 +156,7 @@ object YouTube {
         val stream = bestAudio(info.audioStreams, m4aOnly) ?: error("No playable audio.")
         val expire = stream.content.toUri().getQueryParameter("expire")?.toLongOrNull()
         val expiresAt = minOf(System.currentTimeMillis() + 60 * 60_000, (expire ?: Long.MAX_VALUE / 1000) * 1000 - 60_000)
-        return AudioSource(stream.content, expiresAt)
+        return AudioSource(stream.content, expiresAt, stream.itag)
     }
 
     private suspend fun searchItems(query: String, filter: String) = withContext(Dispatchers.IO) {

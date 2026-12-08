@@ -28,6 +28,7 @@ import app.muzik.download.SyncWorker
 import app.muzik.download.partialFile
 import app.muzik.playback.AudioResolver
 import app.muzik.playback.Sleep
+import app.muzik.playback.openAudioCache
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import java.io.File
@@ -61,7 +62,7 @@ class MuzikApp : Application(), Configuration.Provider {
         YouTube.init(http)
         database = Room.databaseBuilder(this, MuzikDatabase::class.java, "muzik.db").build()
         lyrics = LyricsRepository(http, "Muzik/${BuildConfig.VERSION_NAME} ( https://github.com/kacigaya/muzik )", downloadsDir)
-        resolver = AudioResolver(::downloadFile)
+        resolver = AudioResolver(::downloadFile, { openAudioCache(this) })
         updates = Updates(this, http, "Muzik/${BuildConfig.VERSION_NAME}")
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(RELEASES_CHANNEL, "New tracks", NotificationManager.IMPORTANCE_DEFAULT),

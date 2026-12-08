@@ -219,6 +219,12 @@ val MINI_PLAYER_HEIGHT = 64.dp
 private const val VIEW_BACK_PREVIEW = 0.35f
 
 @Composable
+private fun positionOf(model: MuzikViewModel, state: PlayerState): Long {
+    val tick by model.position.collectAsState()
+    return if (tick.trackId.isNotEmpty() && tick.trackId == state.current?.id) tick.ms else state.positionMs
+}
+
+@Composable
 fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: Boolean, openArtist: (Track) -> Unit, onOpenChange: (Boolean) -> Unit) {
     val state by model.player.collectAsState()
     if (state.current == null) return
@@ -324,7 +330,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                     .onPlaced { morph.sheet = it },
             ) {
                 CoverBackdrop(state.current?.thumbnail, if (dark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f), Modifier.matchParentSize())
-                if (moving) SeekMorphLine(morph, state)
+                if (moving) SeekMorphLine(model, morph, state)
                 if (showFull) {
                     FullPlayer(
                         model, actions, state, morph, rest, openArtist, open, onClose = { onOpenChange(false) },
@@ -439,12 +445,13 @@ private fun DrawScope.drawSongLine(
 }
 
 @Composable
-private fun SeekMorphLine(morph: SheetMorph, state: PlayerState) {
+private fun SeekMorphLine(model: MuzikViewModel, morph: SheetMorph, state: PlayerState) {
     val from = morph.mini["seek"] ?: return
     val to = morph.full["seek"] ?: return
+    val positionMs = positionOf(model, state)
     val colors = MaterialTheme.colorScheme
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val fraction = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
+    val fraction = if (state.durationMs > 0) positionMs.toFloat() / state.durationMs else 0f
     val waving = if (state.playing) 1f else 0f
     Spacer(
         Modifier.fillMaxSize().drawBehind {
@@ -612,12 +619,13 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
     var dragged by remember { mutableFloatStateOf(0f) }
     val fling = with(LocalDensity.current) { 500.dp.toPx() }
     val haptics = LocalHapticFeedback.current
-    val fraction = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+    val positionMs = positionOf(model, state)
+    val fraction = if (state.durationMs > 0) (positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
     val rewind = remember { Animatable(0f) }
     val heard = remember { HeardPosition() }
     SideEffect {
         if (shown.track.id != track.id) return@SideEffect
-        if (heard.id == track.id && incoming == null && state.positionMs < heard.position - 500) {
+        if (heard.id == track.id && incoming == null && positionMs < heard.position - 500) {
             val from = maxOf(heard.fraction, rewind.value)
             scope.launch {
                 rewind.snapTo(from)
@@ -625,7 +633,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
             }
         }
         heard.id = track.id
-        heard.position = state.positionMs
+        heard.position = positionMs
         heard.fraction = fraction
     }
     val lineColor = colors.primary
@@ -1172,8 +1180,9 @@ private fun Playing(
             }
         }
         val duration = state.durationMs.coerceAtLeast(1)
-        val slider = remember(duration) { SliderState(state.positionMs.toFloat().coerceIn(0f, duration.toFloat()), 0, 0f..duration.toFloat()) }
-        LaunchedEffect(slider, state.positionMs) { if (!slider.isDragging) slider.value = state.positionMs.toFloat() }
+        val positionMs = positionOf(model, state)
+        val slider = remember(duration) { SliderState(positionMs.toFloat().coerceIn(0f, duration.toFloat()), 0, 0f..duration.toFloat()) }
+        LaunchedEffect(slider, positionMs) { if (!slider.isDragging) slider.value = positionMs.toFloat() }
         val shown = slider.value
         val seekInteraction = remember { MutableInteractionSource() }
         DisposableEffect(morph) { onDispose { morph.full.remove("seek") } }
@@ -1182,7 +1191,7 @@ private fun Playing(
         LaunchedEffect(drain) { drain.animateTo(0f, grow) }
         SideEffect {
             seekHeard.id = track.id
-            seekHeard.fraction = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+            seekHeard.fraction = if (state.durationMs > 0) (positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
         }
         val seekShown = { maxOf(slider.coercedValueAsFraction, drain.value) }
         var seekWidth by remember { mutableIntStateOf(0) }
@@ -1367,7 +1376,7 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
                     return@Box
                 }
                 val romanized = remember(value) { value.lines.map { romanize(it.text) } }
-                val active = currentLine(value.lines, state.positionMs - offset)
+                val active = currentLine(value.lines, positionOf(model, state) - offset)
                 val list = rememberLazyListState()
                 LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
                 LazyColumn(
