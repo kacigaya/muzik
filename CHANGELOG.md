@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- Your phone gives short haptic feedback when you like a song, change tabs, turn a suggestion setting on or off, swipe a song into or out of the queue, or swipe the mini player to another song.
+- When you drag a song in the queue or in Edit playlist, you feel a tick at each new place.
+- The tab bar looks as it did in 1.3.0 again. The selected tab's pill fades in, and the icon no longer bounces.
+
+Requires Android 8.0 or later. Install `muzik-1.5.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.4.0
 
 - The mini player shows how far the song has played. When you open the player, the line becomes the seek bar. When the song changes, the line shrinks back with the slide.
