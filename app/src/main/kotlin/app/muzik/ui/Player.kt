@@ -54,6 +54,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -270,7 +276,27 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
     val showFull by remember { derivedStateOf { progress.value > 0f } }
     val expanded by remember { derivedStateOf { progress.value > 0.5f } }
     val moving by remember { derivedStateOf { progress.value > 0f && progress.value < 1f } }
-    val morph = remember { SheetMorph { progress.value.coerceIn(0f, 1f) } }
+    val lineHeight = animateDpAsState(if (state.playing) 4.dp else 2.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "line height")
+    val lineAlpha = animateFloatAsState(if (state.playing) 1f else 0.55f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "line alpha")
+    val loading = animateFloatAsState(if (state.buffering) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "line loading")
+    val morph = remember { SheetMorph({ progress.value.coerceIn(0f, 1f) }, lineHeight, lineAlpha, loading) }
+    val sweeping by remember { derivedStateOf { loading.value > 0f } }
+    val waving = state.playing && showFull
+    val sweepRuns = sweeping || state.buffering
+    LaunchedEffect(waving, sweepRuns) {
+        if (!waving && !sweepRuns) return@LaunchedEffect
+        var last = -1L
+        while (true) {
+            withInfiniteAnimationFrameMillis { now ->
+                if (last >= 0) {
+                    if (waving) morph.phase.floatValue += (now - last) / 1800f
+                    if (sweepRuns) morph.sweep.floatValue = (morph.sweep.floatValue + (now - last) / 1100f) % 1f
+                }
+                last = now
+            }
+        }
+    }
+    LaunchedEffect(slot) { morph.mini["seek"] = Rect(0f, 0f, slot.width, slot.height) }
     val rest = animateFloatAsState(if (state.playing || state.buffering) 1f else 0.86f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "cover rest")
     SystemBarIcons(light = !dark, enabled = expanded)
     MaterialTheme(colorScheme = scheme) {
@@ -296,6 +322,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                     .onPlaced { morph.sheet = it },
             ) {
                 CoverBackdrop(state.current?.thumbnail, if (dark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f), Modifier.matchParentSize())
+                if (moving) SeekMorphLine(morph, state)
                 if (showFull) {
                     FullPlayer(
                         model, actions, state, morph, rest, openArtist, open, onClose = { onOpenChange(false) },
@@ -336,8 +363,10 @@ private fun CoverBackdrop(url: String?, scrim: Color, modifier: Modifier) {
     }
 }
 
-private class SheetMorph(val progress: () -> Float) {
+private class SheetMorph(val progress: () -> Float, val lineHeight: State<Dp>, val lineAlpha: State<Float>, val loading: State<Float>) {
     var sheet: LayoutCoordinates? = null
+    val phase = mutableFloatStateOf(0f)
+    val sweep = mutableFloatStateOf(0f)
     val mini = mutableStateMapOf<String, Rect>()
     val full = mutableStateMapOf<String, Rect>()
     val scales = HashMap<String, () -> Float>()
@@ -357,6 +386,93 @@ private fun Modifier.morphSlot(morph: SheetMorph, key: String, mini: Boolean, ac
         if (rects[key] != bounds) rects[key] = bounds
         if (!mini) morph.scales[key] = scale
     }.graphicsLayer { alpha = if (morph.hidden(key)) 0f else 1f }
+
+private fun smoothMin(a: Float, b: Float, k: Float): Float = minOf(a, b) - k * ln(1f + exp(-abs(a - b) / k))
+
+private fun DrawScope.drawSongLine(
+    start: Float,
+    end: Float,
+    center: Float,
+    fraction: Float,
+    stroke: Float,
+    gap: Float,
+    wave: Float,
+    phase: Float,
+    dot: Float,
+    color: Color,
+    trackColor: Color,
+    sweep: Float,
+    sweepAlpha: Float,
+) {
+    val x = start + (end - start) * fraction.coerceIn(0f, 1f)
+    if (end > x + gap) drawLine(trackColor, Offset(x + gap, center), Offset(end, center), stroke, StrokeCap.Round)
+    val band = 56.dp.toPx()
+    val room = end - x - gap - band
+    if (sweepAlpha > 0f && room > 0f) {
+        val left = x + gap + sweep * room
+        drawRoundRect(
+            Brush.horizontalGradient(listOf(Color.Transparent, color, Color.Transparent), left, left + band),
+            Offset(left, center - stroke / 2),
+            Size(band, stroke),
+            CornerRadius(stroke / 2),
+            alpha = 0.9f * sweepAlpha,
+        )
+    }
+    if (dot > 0f) drawCircle(color, dot, Offset(end, center))
+    if (x <= start) {
+        drawCircle(color, stroke / 2, Offset(start, center))
+        return
+    }
+    val wavelength = 36.dp.toPx()
+    val path = Path()
+    var px = start
+    while (true) {
+        val taper = minOf(1f, (px - start) / (wavelength / 2), (x - px) / (wavelength / 2))
+        val py = center + wave * taper * sin(((px - start) / wavelength - phase) * 2f * PI.toFloat())
+        if (px == start) path.moveTo(px, py) else path.lineTo(px, py)
+        if (px >= x) break
+        px = minOf(px + 2f, x)
+    }
+    drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+@Composable
+private fun SeekMorphLine(morph: SheetMorph, state: PlayerState) {
+    val from = morph.mini["seek"] ?: return
+    val to = morph.full["seek"] ?: return
+    val colors = MaterialTheme.colorScheme
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val fraction = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
+    val waving = if (state.playing) 1f else 0f
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            val p = morph.progress()
+            val seekStroke = 10.dp.toPx()
+            val stroke = lerp(morph.lineHeight.value.toPx().coerceAtLeast(0f), seekStroke, p)
+            val start = lerp(from.left, to.left + seekStroke / 2, p)
+            val end = lerp(from.right, to.right - seekStroke / 2, p)
+            val center = smoothMin(to.center.y, size.height - stroke / 2, 24.dp.toPx())
+            val x = start + (end - start) * fraction.coerceIn(0f, 1f)
+            val thumbX = lerp(x, to.left + to.width * fraction.coerceIn(0f, 1f), p)
+            val thumbWidth = lerp(0f, 10.dp.toPx(), p)
+            val thumbHeight = lerp(stroke, 44.dp.toPx(), p)
+            scale(if (rtl) -1f else 1f, 1f, Offset((start + end) / 2, center)) {
+                drawSongLine(
+                    start, end, center, fraction, stroke,
+                    gap = lerp(0f, 8.dp.toPx(), p),
+                    wave = lerp(0f, 3.5.dp.toPx() * waving, p),
+                    phase = morph.phase.floatValue,
+                    dot = lerp(0f, 2.dp.toPx(), p),
+                    color = colors.primary.copy(alpha = lerp(morph.lineAlpha.value, 1f, p)),
+                    trackColor = colors.onPrimaryContainer.copy(alpha = lerp(0.16f, 0.22f, p)),
+                    sweep = morph.sweep.floatValue,
+                    sweepAlpha = morph.loading.value,
+                )
+                drawRoundRect(colors.primary, Offset(thumbX - thumbWidth / 2, center - thumbHeight / 2), Size(thumbWidth, thumbHeight), CornerRadius(thumbWidth / 2))
+            }
+        },
+    )
+}
 
 @Composable
 private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState) {
@@ -452,6 +568,12 @@ fun sheetTarget(progress: Float, velocity: Float): Float = when {
     else -> 0f
 }
 
+private class HeardPosition {
+    var id = ""
+    var position = 0L
+    var fraction = 0f
+}
+
 private data class MiniPage(val index: Int, val track: Track, val step: Int = 0)
 
 fun neighborIndex(index: Int, step: Int, size: Int, repeatAll: Boolean): Int? {
@@ -487,6 +609,25 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
     var width by remember { mutableIntStateOf(1) }
     var dragged by remember { mutableFloatStateOf(0f) }
     val fling = with(LocalDensity.current) { 500.dp.toPx() }
+    val fraction = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+    val rewind = remember { Animatable(0f) }
+    val heard = remember { HeardPosition() }
+    SideEffect {
+        if (shown.track.id != track.id) return@SideEffect
+        if (heard.id == track.id && incoming == null && state.positionMs < heard.position - 500) {
+            val from = maxOf(heard.fraction, rewind.value)
+            scope.launch {
+                rewind.snapTo(from)
+                rewind.animateTo(0f, spring)
+            }
+        }
+        heard.id = track.id
+        heard.position = state.positionMs
+        heard.fraction = fraction
+    }
+    val lineColor = colors.primary
+    val lineTrack = colors.onPrimaryContainer.copy(alpha = 0.16f)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     LaunchedEffect(state.index, track.id) {
         val target = MiniPage(state.index, track)
         if (track.id == shown.track.id) {
@@ -560,6 +701,24 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                     },
                 )
                 .clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen)
+                .drawWithContent {
+                    drawContent()
+                    if (morph.hidden("seek")) return@drawWithContent
+                    val stroke = morph.lineHeight.value.toPx().coerceAtLeast(0f)
+                    val center = size.height - stroke / 2
+                    val leaving = incoming != null || shown.track.id != track.id
+                    val shownFraction = if (leaving) heard.fraction * (1f - page.value) else maxOf(fraction, rewind.value)
+                    scale(if (rtl) -1f else 1f, 1f, Offset(size.width / 2, center)) {
+                        drawSongLine(
+                            0f, size.width, center, shownFraction, stroke,
+                            gap = 0f, wave = 0f, phase = 0f, dot = 0f,
+                            color = lineColor.copy(alpha = morph.lineAlpha.value),
+                            trackColor = lineTrack,
+                            sweep = morph.sweep.floatValue,
+                            sweepAlpha = morph.loading.value,
+                        )
+                    }
+                }
                 .padding(start = 8.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -858,45 +1017,22 @@ private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork:
 }
 
 @Composable
-private fun WavySeekTrack(fraction: () -> Float, playing: Boolean, color: Color, trackColor: Color) {
+private fun WavySeekTrack(fraction: () -> Float, playing: Boolean, color: Color, trackColor: Color, morph: SheetMorph, modifier: Modifier) {
     val amplitude = animateFloatAsState(if (playing) 1f else 0f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "wave height")
-    val phase = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(playing) {
-        if (!playing) return@LaunchedEffect
-        var last = -1L
-        while (true) {
-            withInfiniteAnimationFrameMillis { now ->
-                if (last >= 0) phase.floatValue += (now - last) / 1800f
-                last = now
-            }
-        }
-    }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Canvas(Modifier.fillMaxWidth().height(28.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
+    Canvas(modifier.fillMaxWidth().height(28.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
         val stroke = 10.dp.toPx()
-        val start = stroke / 2
-        val end = size.width - stroke / 2
-        val center = size.height / 2
-        val x = start + (end - start) * fraction().coerceIn(0f, 1f)
-        val gap = 8.dp.toPx()
-        if (end > x + gap) drawLine(trackColor, Offset(x + gap, center), Offset(end, center), stroke, StrokeCap.Round)
-        drawCircle(color, 2.dp.toPx(), Offset(end, center))
-        if (x <= start) {
-            drawCircle(color, stroke / 2, Offset(start, center))
-            return@Canvas
-        }
-        val wavelength = 36.dp.toPx()
-        val height = 3.5.dp.toPx() * amplitude.value
-        val path = Path()
-        var px = start
-        while (true) {
-            val taper = minOf(1f, (px - start) / (wavelength / 2), (x - px) / (wavelength / 2))
-            val py = center + height * taper * sin(((px - start) / wavelength - phase.floatValue) * 2f * PI.toFloat())
-            if (px == start) path.moveTo(px, py) else path.lineTo(px, py)
-            if (px >= x) break
-            px = minOf(px + 2f, x)
-        }
-        drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawSongLine(
+            stroke / 2, size.width - stroke / 2, size.height / 2, fraction(), stroke,
+            gap = 8.dp.toPx(),
+            wave = 3.5.dp.toPx() * amplitude.value,
+            phase = morph.phase.floatValue,
+            dot = 2.dp.toPx(),
+            color = color,
+            trackColor = trackColor,
+            sweep = morph.sweep.floatValue,
+            sweepAlpha = morph.loading.value,
+        )
     }
 }
 
@@ -1034,6 +1170,17 @@ private fun Playing(
         LaunchedEffect(slider, state.positionMs) { if (!slider.isDragging) slider.value = state.positionMs.toFloat() }
         val shown = slider.value
         val seekInteraction = remember { MutableInteractionSource() }
+        DisposableEffect(morph) { onDispose { morph.full.remove("seek") } }
+        val seekHeard = remember { HeardPosition() }
+        val drain = remember(track.id) { Animatable(if (seekHeard.id.isNotEmpty() && seekHeard.id != track.id) seekHeard.fraction else 0f) }
+        LaunchedEffect(drain) { drain.animateTo(0f, grow) }
+        SideEffect {
+            seekHeard.id = track.id
+            seekHeard.fraction = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+        }
+        val seekShown = { maxOf(slider.coercedValueAsFraction, drain.value) }
+        var seekWidth by remember { mutableIntStateOf(0) }
+        val seekRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         Column(Modifier.padding(horizontal = 8.dp)) {
             Slider(
                 state = slider,
@@ -1048,10 +1195,17 @@ private fun Playing(
                         colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
                         enabled = state.durationMs > 0,
                         thumbSize = DpSize(10.dp, 44.dp),
+                        modifier = Modifier.graphicsLayer {
+                            alpha = if (morph.hidden("seek")) 0f else 1f
+                            translationX = (seekShown() - slider.coercedValueAsFraction) * seekWidth * if (seekRtl) -1f else 1f
+                        },
                     )
                 },
                 track = {
-                    WavySeekTrack({ slider.coercedValueAsFraction }, state.playing, MaterialTheme.colorScheme.primary, onContainer.copy(alpha = 0.22f))
+                    WavySeekTrack(
+                        seekShown, state.playing, MaterialTheme.colorScheme.primary, onContainer.copy(alpha = 0.22f), morph,
+                        Modifier.morphSlot(morph, "seek", mini = false, active = active).onSizeChanged { seekWidth = it.width },
+                    )
                 },
                 modifier = Modifier.semantics { stateDescription = "${formatTime(shown.toLong())} of ${formatTime(state.durationMs)}" },
             )
