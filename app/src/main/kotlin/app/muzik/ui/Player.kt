@@ -8,6 +8,8 @@ import app.muzik.data.artworkCandidates
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.animation.Crossfade
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.alpha
@@ -609,6 +611,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
     var width by remember { mutableIntStateOf(1) }
     var dragged by remember { mutableFloatStateOf(0f) }
     val fling = with(LocalDensity.current) { 500.dp.toPx() }
+    val haptics = LocalHapticFeedback.current
     val fraction = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
     val rewind = remember { Animatable(0f) }
     val heard = remember { HeardPosition() }
@@ -688,6 +691,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                         launch { pull.animateTo(0f, spring) }
                         val target = incoming
                         if (target != null && (page.value > 0.3f || -velocity * direction > fling)) {
+                            haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
                             if (direction == 1) model.next() else model.previousSong()
                             delay(1_000)
                             if (incoming == target && latest.current?.id != target.track.id) {
@@ -1104,6 +1108,7 @@ private fun Playing(
                 }
             }
             val isLiked = track.id in liked
+            val haptics = LocalHapticFeedback.current
             val likeCorner by animateDpAsState(if (isLiked) 16.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "like shape")
             val burst = remember(track.id) { Animatable(0f) }
             val ring = remember(track.id) { Animatable(1f) }
@@ -1113,6 +1118,7 @@ private fun Playing(
             val cookiePath = remember { Path() }
             FilledIconButton(
                 {
+                    haptics.performHapticFeedback(if (isLiked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                     if (!isLiked) {
                         scope.launch {
                             burst.snapTo(0f)
@@ -1534,20 +1540,30 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
         itemsIndexed(upNext, key = { local, track -> "${first + local}-${track.id}" }) { local, track ->
             val index = first + local
             val moving = dragged == index
+            val haptics = LocalHapticFeedback.current
             QueueRow(
                 model, track, index, playing = false, played = false, moving = moving,
                 modifier = Modifier
                     .pointerInput(index, upNext.size) {
+                        var slot = local
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 dragged = index
                                 offset = 0f
+                                slot = local
                             },
                             onDrag = { change, amount ->
                                 change.consume()
                                 offset += amount.y
+                                val next = queueTarget(local, offset, size.height, upNext.size)
+                                if (next != slot) {
+                                    slot = next
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                }
                             },
                             onDragEnd = {
+                                haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
                                 model.moveInQueue(index, first + queueTarget(local, offset, size.height, upNext.size))
                                 dragged = null
                                 offset = 0f
@@ -1622,6 +1638,7 @@ private fun QueueRow(
         return
     }
     val swipe = rememberSwipeToDismissBoxState()
+    val haptics = LocalHapticFeedback.current
     SwipeToDismissBox(
         swipe,
         backgroundContent = {
@@ -1633,7 +1650,10 @@ private fun QueueRow(
         },
         modifier = modifier.padding(horizontal = 8.dp).then(if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier),
         enableDismissFromStartToEnd = false,
-        onDismiss = { model.removeFromQueue(index) },
+        onDismiss = {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            model.removeFromQueue(index)
+        },
     ) { row(swipe.dismissDirection != SwipeToDismissBoxValue.Settled) }
 }
 
