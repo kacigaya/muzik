@@ -19,6 +19,8 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.runtime.produceState
 import android.text.format.Formatter
@@ -381,7 +383,9 @@ fun MuzikRoot(model: MuzikViewModel) {
         showTab(SearchKey)
         Unit
     }
+    val haptics = LocalHapticFeedback.current
     val selectTab: (NavKey) -> Unit = { key ->
+        if (key != currentTab) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         if (key == SearchKey) {
             openSearch()
         } else {
@@ -2306,6 +2310,7 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
             }
             itemsIndexed(draft, key = { _, track -> track.id }) { index, track ->
                 val moving = dragged == index
+                val haptics = LocalHapticFeedback.current
                 ListItem(
                     headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -2324,16 +2329,25 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
                     modifier = Modifier
                         .padding(start = 16.dp, end = 16.dp, bottom = 2.dp)
                         .pointerInput(index, draft.size) {
+                            var slot = index
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     dragged = index
                                     offset = 0f
+                                    slot = index
                                 },
                                 onDrag = { change, amount ->
                                     change.consume()
                                     offset += amount.y
+                                    val next = queueTarget(index, offset, size.height, draft.size)
+                                    if (next != slot) {
+                                        slot = next
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                    }
                                 },
                                 onDragEnd = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
                                     draft.add(queueTarget(index, offset, size.height, draft.size), draft.removeAt(index))
                                     dragged = null
                                     offset = 0f
