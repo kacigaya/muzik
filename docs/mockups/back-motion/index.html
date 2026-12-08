@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik back motion</title>
+<style>
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 360px; width: 100%; max-width: 360px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+#phone { position: relative; width: 100%; height: 760px; overflow: hidden; border-radius: 32px; border: 1px solid var(--border); background: #1C1917; color: var(--on); user-select: none; -webkit-user-select: none; }
+#phone[data-theme="dark"] { --surface: #141218; --on: #E6E0E9; --onv: #CAC4D0; --sc: #211F26; --sch: #2B2930; --bpc: #4F378B; --bonpc: #EADDFF; --pri: #D0BCFF; --onpri: #381E72; --sec: #4A4458; --onsec: #E8DEF8; --err: #F2B8B5; --pc: #5B2E1C; --onpc: #FFDBCF; --p: #FFB59B; --onp: #55200B; }
+#phone[data-theme="light"] { --surface: #FEF7FF; --on: #1D1B20; --onv: #49454F; --sc: #F3EDF7; --sch: #ECE6F0; --bpc: #EADDFF; --bonpc: #4F378B; --pri: #6750A4; --onpri: #FFFFFF; --sec: #E8DEF8; --onsec: #4A4458; --err: #B3261E; --pc: #FFDBCF; --onpc: #3A0B00; --p: #8F4C33; --onp: #FFFFFF; }
+#phone [hidden] { display: none !important; }
+:where(#phone) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent; }
+#phone :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#phone svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.art { flex: none; background-color: var(--sch); background-image: linear-gradient(to bottom, transparent 70%, rgb(255 255 255 / .22) 70% 72%, transparent 72% 78%, rgb(255 255 255 / .22) 78% 80%, transparent 80% 86%, rgb(255 255 255 / .22) 86% 88%, transparent 88%), radial-gradient(circle at 62% 36%, var(--sun) 0 19%, transparent 20%), linear-gradient(160deg, var(--a1), var(--a2)); }
+.dawn { --sun: #FFE08A; --a1: #F0A04B; --a2: #C8553D; }
+.tide { --sun: #8DE4EC; --a1: #1F6E8C; --a2: #0E2A47; }
+.boats { --sun: #2F4B26; --a1: #E6DCA0; --a2: #B7C27A; }
+.lanterns { --sun: #FF7A59; --a1: #4A1D6B; --a2: #1D0B33; }
+
+#launcher { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 30% 20%, #44403C, #1C1917 70%); color: #F5F5F4; }
+#reopen { display: grid; justify-items: center; gap: 8px; padding: 12px; border-radius: 20px; font-size: 14px; font-weight: 500; }
+#reopen i { width: 64px; height: 64px; border-radius: 20px; background: #F5F5F4; color: #1C1917; display: grid; place-items: center; }
+#app { position: absolute; inset: 0; overflow: hidden; background: var(--surface); }
+#pages { position: absolute; inset: 0; isolation: isolate; }
+.pg { position: absolute; inset: 0; overflow: hidden; background: var(--surface); padding: 44px 16px 0; }
+#scrim, #sScrim, #dim { position: absolute; inset: 0; background: #000; pointer-events: none; }
+#scrim { z-index: 2; }
+
+.pg h3 { margin: 0 0 16px; font-size: 28px; line-height: 36px; font-weight: 700; }
+.pg p { margin: 16px 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--onv); }
+.prow { display: flex; align-items: center; gap: 16px; height: 64px; width: 100%; }
+.prow .art, .prow .dot { width: 48px; height: 48px; border-radius: 12px; }
+.prow .dot { flex: none; background: var(--sch); display: grid; place-items: center; border-radius: 24px; }
+.prow > div { min-width: 0; flex: 1; }
+.prow b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.prow span { font-size: 14px; line-height: 20px; color: var(--onv); }
+.prow .num { width: 24px; text-align: center; font-style: normal; font-size: 14px; color: var(--onv); flex: none; }
+.prow .grip { color: var(--onv); padding: 0 4px; }
+.card { background: var(--sc); border-radius: 20px; overflow: hidden; }
+.card .prow { padding: 0 12px; }
+.card .prow + .prow { border-top: 2px solid var(--surface); }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; }
+.rm { color: var(--err); margin: 0 -8px; }
+.top { display: flex; align-items: center; height: 56px; margin: 0 -12px; }
+.top b { flex: 1; font-size: 22px; line-height: 28px; font-weight: 500; padding-left: 4px; }
+.top .sp { flex: 1; }
+.pill { height: 48px; padding: 0 20px; border-radius: 24px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 700; }
+.fill { background: var(--pri); color: var(--onpri); }
+.tone { background: var(--sec); color: var(--onsec); }
+#phone .pill svg { width: 20px; height: 20px; }
+.head { display: grid; justify-items: center; text-align: center; }
+.head .art { width: 152px; height: 152px; border-radius: 24px; margin-bottom: 16px; }
+.head b { font-size: 24px; line-height: 32px; font-weight: 700; }
+.head span { font-size: 14px; line-height: 20px; color: var(--onv); }
+.acts { display: flex; gap: 8px; margin: 16px 0; }
+.acts .pill { flex: 1; }
+.acts .ib { background: var(--sec); color: var(--onsec); }
+.name { display: flex; align-items: center; gap: 12px; margin: 16px 0 4px; font-size: 24px; line-height: 32px; font-weight: 700; }
+.name svg { color: var(--onv); }
+
+#sTitle { overflow: hidden; }
+#sTitle h3 { margin: 24px 0 8px; }
+.field { height: 56px; margin: 8px 0; padding: 0 4px 0 16px; border-radius: 28px; background: var(--sch); display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.field span { flex: 1; }
+.field .ph { color: var(--onv); }
+#sBody { position: absolute; left: 0; right: 0; bottom: 0; background: var(--sc); overflow: hidden; }
+#sBrowse, #sResults { position: absolute; inset: 0; padding: 0 16px; background: var(--surface); overflow: hidden; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tiles span { height: 56px; border-radius: 16px; background: var(--sch); display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 700; }
+.chips { display: flex; gap: 8px; margin: 8px 0; }
+.chips span { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--sch); display: flex; align-items: center; font-size: 14px; font-weight: 500; color: var(--onv); }
+.chips .on { background: var(--sec); color: var(--onsec); border-color: transparent; }
+
+#nav { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); height: 64px; padding: 8px; border-radius: 32px; background: var(--sch); display: flex; box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
+#nav button { height: 48px; border-radius: 24px; padding: 0 12px; display: flex; align-items: center; gap: 8px; color: var(--onv); font-size: 14px; font-weight: 700; }
+#nav span { display: none; }
+#nav .on { background: var(--bpc); color: var(--bonpc); padding: 0 20px; }
+#nav .on span { display: inline; }
+
+#sheet { position: absolute; overflow: hidden; background: var(--pc); color: var(--onpc); }
+#mini { position: absolute; left: 0; top: 0; width: 100%; height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 8px; }
+#mini .art { width: 48px; height: 48px; border-radius: 12px; }
+#mini .tx { min-width: 0; flex: 1; font-size: 14px; line-height: 20px; }
+#mini b { font-weight: 700; }
+#mini .tx span { opacity: .75; }
+.pp { background: var(--p); color: var(--onp); display: grid; place-items: center; flex: none; }
+#mini .pp { width: 48px; height: 48px; border-radius: 16px; }
+#full { position: absolute; left: 0; top: 0; height: 760px; padding: 28px 0 20px; display: flex; flex-direction: column; align-items: center; }
+#handle { width: 64px; height: 48px; margin: 4px 0; border-radius: 24px; display: grid; place-items: center; flex: none; }
+#handle i { width: 32px; height: 4px; border-radius: 2px; background: currentColor; opacity: .4; }
+#views { position: relative; flex: 1; width: 100%; min-height: 0; }
+#coverView, #queueView { position: absolute; inset: 0; padding: 8px 24px; }
+#morph { position: absolute; inset: 0; pointer-events: none; }
+#morph > * { position: absolute; left: 0; top: 0; }
+#coverView { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+#coverView .art { width: 264px; height: 264px; border-radius: 28px; }
+.meta { width: 100%; }
+.meta b { font-size: 28px; line-height: 36px; font-weight: 700; }
+.meta span { font-size: 16px; line-height: 24px; opacity: .8; }
+.line { width: 100%; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--p) 24%, transparent); }
+.line i { display: block; width: 30%; height: 4px; border-radius: 2px; background: var(--p); }
+.controls { display: flex; align-items: center; gap: 8px; height: 96px; color: var(--p); }
+.controls span { width: 72px; height: 96px; border-radius: 36px; background: color-mix(in srgb, var(--p) 16%, transparent); display: grid; place-items: center; }
+.controls .pp { width: 112px; height: 96px; border-radius: 32px; }
+#phone .controls svg { width: 32px; height: 32px; }
+#queueView p { margin: 20px 0 4px; font-size: 14px; font-weight: 700; color: inherit; }
+#queueView .prow span { color: inherit; opacity: .8; }
+#queueView .past { opacity: .45; }
+#queueView .now { background: color-mix(in srgb, var(--p) 16%, transparent); border-radius: 20px; margin: 0 -12px; padding: 0 12px; width: auto; height: 72px; }
+#queueView .pp { width: 48px; height: 48px; border-radius: 16px; }
+#lyricsBody { padding-top: 24px; }
+#lyricsBody b { display: block; margin-bottom: 20px; font-size: 24px; line-height: 32px; font-weight: 700; opacity: .5; }
+#lyricsBody .on { opacity: 1; }
+.bottom { width: 100%; padding: 8px 20px; display: flex; justify-content: space-between; align-items: center; flex: none; }
+.tabs { display: flex; gap: 4px; }
+.tabs span, .tabs button { height: 48px; padding: 0 16px; border-radius: 24px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.tabs span { opacity: .72; }
+.tabs button { background: color-mix(in srgb, var(--p) calc(var(--sel, 0) * 16%), transparent); }
+.tabs button[aria-pressed="true"] { color: var(--p); font-weight: 700; }
+#phone .tabs svg { width: 20px; height: 20px; }
+
+#dialog { position: absolute; left: 32px; right: 32px; top: 270px; padding: 24px; border-radius: 28px; background: var(--sch); color: var(--on); }
+#dialog h4 { margin: 0 0 16px; font-size: 24px; line-height: 32px; font-weight: 500; }
+#dialog p { margin: 0 0 24px; font-size: 14px; line-height: 20px; color: var(--onv); }
+#dialog div { display: flex; justify-content: flex-end; gap: 8px; }
+#dialog button { height: 40px; padding: 0 12px; border-radius: 20px; font-size: 14px; font-weight: 700; color: var(--pri); }
+
+.zone { position: absolute; top: 0; bottom: 0; width: 20px; touch-action: none; cursor: ew-resize; }
+.zone.l { left: 0; }
+.zone.r { right: 0; }
+.zone i { position: absolute; top: 50%; left: 8px; width: 4px; height: 72px; margin-top: -36px; border-radius: 2px; background: #888; opacity: .5; }
+.zone.r i { left: auto; right: 8px; }
+.through .zone { pointer-events: none; }
+#blob { position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 18px; background: var(--sch); border: 1px solid var(--onv); pointer-events: none; }
+#blob.go { background: var(--pri); border-color: var(--pri); }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground); }
+.status { margin: 0 0 12px; font-weight: 600; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground); }
+.btn, .seg span { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; font: inherit; color: var(--foreground); background: transparent; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn:focus-visible, .seg input:focus-visible + span, .opt input:focus-visible, #hold:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+#hold { width: 120px; accent-color: var(--primary); }
+.seg { display: inline-flex; gap: 4px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary); color: var(--secondary-foreground); border-color: var(--foreground); }
+.group { margin: 16px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.opt { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; align-items: flex-start; }
+.opt input { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; border-radius: 10px; background: var(--muted); border: 1px solid var(--border); position: relative; flex: none; margin: 2px 0 0; cursor: pointer; }
+.opt input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 7px; background: var(--muted-foreground); transition: transform .15s; }
+.opt input:checked { background: var(--primary); border-color: var(--primary); }
+.opt input:checked::after { transform: translateX(16px); background: var(--primary-foreground); }
+.opt b { display: block; font-weight: 600; }
+.opt span span { display: block; color: var(--muted-foreground); }
+.opt code { display: block; margin-top: 2px; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .opt input::after { transition: none; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <div id="phone" data-theme="dark">
+      <div id="launcher"><button id="reopen" data-do="reopen"><i><svg data-icon="note"></svg></i>Muzik</button></div>
+      <div id="app">
+        <div id="pages">
+          <section class="pg" id="pgHome" aria-label="Home">
+            <h3>Home</h3>
+            <p>Jump back in</p>
+            <button class="prow" data-do="push" data-arg="album"><span class="art dawn"></span><div><b class="clip">Harbor Nights</b><span class="clip">Album · The Harbor Lights</span></div></button>
+            <p>Suggested for you</p>
+            <div data-rows="tide,boats,lanterns"></div>
+          </section>
+          <section class="pg" id="pgSearch" aria-label="Search">
+            <div id="sTitle"><h3>Search</h3></div>
+            <div class="field"><svg data-icon="search"></svg><span id="sText"></span><button class="ib" id="sClear" data-do="clear" aria-label="Clear search"><svg data-icon="close"></svg></button></div>
+            <div id="sBody">
+              <div id="sBrowse">
+                <p>Recent searches</p>
+                <button class="prow" data-do="search"><span class="dot"><svg data-icon="history"></svg></span><div><b class="clip">harbor</b></div></button>
+                <p>Moods and genres</p>
+                <div class="tiles"><span>Chill</span><span>Focus</span><span>Workout</span><span>Party</span></div>
+              </div>
+              <div id="sScrim"></div>
+              <div id="sResults">
+                <div class="chips"><span class="on">All</span><span>Songs</span><span>Albums</span><span>Artists</span></div>
+                <button class="prow" data-do="push" data-arg="album"><span class="art dawn"></span><div><b class="clip">Harbor Nights</b><span class="clip">Album · The Harbor Lights</span></div></button>
+                <div data-rows="dawn,tide"></div>
+              </div>
+            </div>
+          </section>
+          <section class="pg" id="pgLibrary" aria-label="Library">
+            <h3>Library</h3>
+            <p>Playlists</p>
+            <div class="card"><button class="prow" data-do="push" data-arg="playlist"><span class="art boats"></span><div><b class="clip">Road trip</b><span class="clip" data-count="playlist"></span></div></button></div>
+            <p>Following</p>
+            <div class="card"><button class="prow" data-do="push" data-arg="album"><span class="art dawn"></span><div><b class="clip">Harbor Nights</b><span class="clip">Up to date</span></div></button></div>
+          </section>
+          <section class="pg" id="pgAlbum" aria-label="Harbor Nights">
+            <div class="top"><button class="ib" data-do="back" aria-label="Back"><svg data-icon="back"></svg></button></div>
+            <div class="head"><span class="art dawn"></span><b>Harbor Nights</b><span>The Harbor Lights · 2 songs · 7 min</span></div>
+            <div class="acts" aria-hidden="true"><span class="pill fill"><svg data-icon="play"></svg>Play</span><span class="pill tone"><svg data-icon="shuffle"></svg>Shuffle</span><span class="ib"><svg data-icon="download"></svg></span></div>
+            <div class="card">
+              <div class="prow"><i class="num">1</i><div><b class="clip">Morning Light</b><span class="clip">3:35</span></div></div>
+              <div class="prow"><i class="num">2</i><div><b class="clip">Slow Tide</b><span class="clip">3:07</span></div></div>
+            </div>
+          </section>
+          <section class="pg" id="pgPlaylist" aria-label="Road trip">
+            <div id="plView">
+              <div class="top"><button class="ib" data-do="back" aria-label="Back"><svg data-icon="back"></svg></button><span class="sp"></span><button class="ib" data-do="edit" aria-label="Edit playlist"><svg data-icon="edit"></svg></button></div>
+              <div class="head"><span class="art boats"></span><b>Road trip</b><span data-count="playlist"></span></div>
+              <div class="acts" aria-hidden="true"><span class="pill fill"><svg data-icon="play"></svg>Play</span><span class="pill tone"><svg data-icon="shuffle"></svg>Shuffle</span></div>
+              <div class="card" id="plRows"></div>
+            </div>
+            <div id="plEdit">
+              <div class="top"><button class="ib" data-do="cancel" aria-label="Cancel"><svg data-icon="close"></svg></button><b>Edit playlist</b><button class="pill fill" data-do="done">Done</button></div>
+              <div class="name">Road trip<svg data-icon="edit"></svg></div>
+              <p data-count="draft"></p>
+              <div class="card" id="edRows"></div>
+            </div>
+          </section>
+          <div id="scrim"></div>
+        </div>
+        <div id="nav">
+          <button data-do="tab" data-arg="home" aria-label="Home"><svg data-icon="home"></svg><span>Home</span></button>
+          <button data-do="tab" data-arg="search" aria-label="Search"><svg data-icon="search"></svg><span>Search</span></button>
+          <button data-do="tab" data-arg="library" aria-label="Library"><svg data-icon="library"></svg><span>Library</span></button>
+        </div>
+        <div id="sheet">
+          <div id="full">
+            <button id="handle" data-do="close" aria-label="Close player"><i></i></button>
+            <div id="views">
+              <div id="coverView">
+                <span class="art dawn"></span>
+                <div class="meta"><b class="clip">Morning Light</b><span class="clip">The Harbor Lights</span></div>
+                <div class="line"><i></i></div>
+                <div class="controls" aria-hidden="true"><span><svg data-icon="prev"></svg></span><span class="pp"><svg data-icon="pause"></svg></span><span><svg data-icon="next"></svg></span></div>
+              </div>
+              <div id="queueView">
+                <div class="prow"><span class="art dawn"></span><div><b class="clip">Morning Light</b><span class="clip">The Harbor Lights</span></div><span class="pp"><svg data-icon="pause"></svg></span></div>
+                <div id="queueBody">
+                  <p>Now playing</p>
+                  <div class="now" data-rows="dawn"></div>
+                  <p>Up next · 3 songs</p>
+                  <div data-rows="tide,boats,lanterns"></div>
+                </div>
+                <div id="lyricsBody">
+                  <b>Salt on the window, light on the sea</b>
+                  <b class="on">Morning comes slowly back home to me</b>
+                  <b>Ropes on the harbor still holding the night</b>
+                  <b>I wait for the turn of the light</b>
+                </div>
+              </div>
+              <div id="morph" aria-hidden="true"><span class="art dawn" id="mCover"></span><span class="pp" id="mPlay"><svg data-icon="pause"></svg></span></div>
+            </div>
+            <div class="bottom">
+              <svg data-icon="shuffle"></svg>
+              <div class="tabs"><button data-do="side" data-arg="lyrics" aria-pressed="false"><svg data-icon="lyrics"></svg>Lyrics</button><button data-do="side" data-arg="queue" aria-pressed="false"><svg data-icon="queue"></svg>Queue</button></div>
+              <svg data-icon="repeat"></svg>
+            </div>
+          </div>
+          <button id="mini" data-do="open" aria-label="Open player. Morning Light, The Harbor Lights"><span class="art dawn"></span><span class="tx"><b class="clip">Morning Light</b><span class="clip">The Harbor Lights</span></span><span class="pp"><svg data-icon="pause"></svg></span></button>
+        </div>
+        <div id="dim"></div>
+        <div id="dialog" role="alertdialog" aria-labelledby="dialogTitle" aria-describedby="dialogText">
+          <h4 id="dialogTitle">Discard changes?</h4>
+          <p id="dialogText">Your changes to Road trip are not saved.</p>
+          <div><button data-do="keep">Keep editing</button><button data-do="discard">Discard</button></div>
+        </div>
+      </div>
+      <div class="zone l" aria-hidden="true"><i></i></div>
+      <div class="zone r" aria-hidden="true"><i></i></div>
+      <div id="blob" hidden></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="hint">Swipe in from the left or right edge of the phone to go back. You can also use the Back button, or hold a swipe with the slider. Each switch adds one change. With a switch off, you see the app as it is today.</p>
+    <p class="status" id="next" aria-live="polite"></p>
+    <div class="bar">
+      <button class="btn" id="back">Back</button>
+      <label class="pair" for="hold">Hold a swipe<input type="range" id="hold" min="0" max="100" value="0"></label>
+    </div>
+    <div class="bar">
+      <button class="btn" id="release" disabled>Release</button><button class="btn" id="cancel" disabled>Cancel</button>
+    </div>
+    <div class="bar">
+      <div class="pair"><span>Go to</span>
+      <button class="btn" data-scene="album">Album</button><button class="btn" data-scene="results">Search results</button><button class="btn" data-scene="library">Library</button><button class="btn" data-scene="queue">Queue</button><button class="btn" data-scene="lyrics">Lyrics</button><button class="btn" data-scene="edit">Edit playlist</button></div>
+    </div>
+    <div class="bar">
+      <button class="btn" id="allOff">Today</button>
+      <button class="btn" id="allOn">All proposed</button>
+      <div class="pair"><span id="speedLabel">Speed</span>
+      <div class="seg" role="radiogroup" aria-labelledby="speedLabel">
+        <label><input type="radio" name="speed" value="1" checked><span>1×</span></label>
+        <label><input type="radio" name="speed" value="0.5"><span>½×</span></label>
+        <label><input type="radio" name="speed" value="0.25"><span>¼×</span></label>
+      </div></div>
+      <div class="pair"><span id="themeLabel">Phone</span>
+      <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+        <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </div></div>
+    </div>
+
+
+    <div class="group">Pages</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="fast" checked><span><b>Shorter release</b><span>The release takes 450 ms at most. Today it takes up to 600 ms.</span><code>SETTLE_MILLIS = 450</code></span></label>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="finger" checked><span><b>Card follows your finger</b><span>The card moves in the swipe direction, and up or down with your finger. Today it stays in the center.</span><code>NavigationEvent.swipeEdge · touchY</code></span></label>
+
+    <div class="group">Tabs</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="home" checked><span><b>Back from Search or Library goes to Home</b><span>Home shows behind the card. A second Back leaves the app. Today the first Back leaves the app.</span><code>backStack = [HomeKey, key]</code></span></label>
+
+    <div class="group">Player</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="steps" checked><span><b>Back from Queue or Lyrics returns to the player</b><span>The swipe plays the same switch as the Queue and Lyrics buttons, so you can see it start: the small cover and play button grow toward their places in the player, and the list fades and drops. Release finishes it on the player spring. A second Back closes the player. Today Back closes the player from the queue.</span><code>SeekableTransitionState.seekTo · animateTo · sharedElement</code></span></label>
+
+    <div class="group">Edit playlist</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="confirm" checked><span><b>Ask before dropping edits</b><span>After you remove a song, Back asks before it drops the draft. Today Back drops it at once.</span><code>AlertDialog when draft != saved</code></span></label>
+  </div>
+</div>
+
+<script>
+(() => {
+const SPECS = { defaultSpatial: [.8, 380], defaultEffects: [1, 1600], visibility: [1, 400] };
+const ICONS = {
+  note: 'M4.5 17c0-2.21 1.79-4 4-4 0.73 0 1.41 0.19 2 0.54v-9.54c0-0.42 0.22-0.8 0.57-1.02 0.36-0.22 0.8-0.24 1.17-0.05l6.3 3.2c0.59 0.3 0.83 1.02 0.53 1.61-0.3 0.59-1.02 0.83-1.61 0.53l-4.56-2.31v11.04c0 0.41-0.21 0.78-0.52 0.99-0.44 1.73-2.01 3.01-3.88 3.01-2.21 0-4-1.79-4-4z',
+  search: 'M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z',
+  close: 'M5.65 5.65c0.47-0.47 1.23-0.47 1.7 0l4.65 4.65 4.65-4.65c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.65 4.65 4.65 4.65c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-4.65-4.65-4.65 4.65c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4.65-4.65-4.65-4.65c-0.47-0.47-0.47-1.23 0-1.7z',
+  history: 'M4.4 12.02c0.65-0.11 1.27 0.33 1.38 0.98 0.22 1.52 0.9 2.66 1.98 3.65 1.07 0.99 2.27 1.54 3.8 1.67 1.53 0.13 2.8-0.21 4.02-1.01 1.22-0.8 2.06-1.82 2.56-3.27 0.5-1.45 0.49-2.76 0.02-4.15-0.47-1.38-1.25-2.44-2.53-3.28-1.28-0.85-2.56-1.16-4.01-1.05-0.72 0.05-1.34 0.2-2.02 0.49-0.34 0.14-0.62 0.29-0.94 0.49-0.31 0.2-1.02 0.78-1.02 0.77-0.38 0.2-0.84 0.18-1.19-0.04-0.36-0.23-0.57-0.63-0.56-1.06 0.02-0.43 0.26-0.81 0.64-1.01 0 0 0 0 0-0.01 0 0 1.28-1 2.13-1.36 0.86-0.36 1.86-0.6 2.78-0.67 1.82-0.14 3.9 0.37 5.52 1.44 1.62 1.07 2.89 2.79 3.47 4.53 0.58 1.73 0.61 3.87-0.02 5.7-0.64 1.83-1.98 3.49-3.52 4.49-1.53 1-3.6 1.55-5.53 1.39-1.93-0.16-3.88-1.06-5.23-2.3-1.35-1.24-2.36-3.11-2.71-5.01-0.11-0.65 0.33-1.27 0.98-1.38zM4.4 3.4c0.66 0 1.2 0.54 1.2 1.2v3.2h3.2c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-4.4c-0.66 0-1.2-0.54-1.2-1.2v-4.4c0-0.66 0.54-1.2 1.2-1.2zM12.2 7c0.66 0 1.2 0.54 1.2 1.2v3.54l2.25 1.45c0.56 0.36 0.72 1.1 0.36 1.66-0.36 0.56-1.1 0.72-1.66 0.36l-2.8-1.8c-0.34-0.22-0.55-0.6-0.55-1.01v-4.2c0-0.66 0.54-1.2 1.2-1.2z',
+  back: 'M20.7 12c0 0.66-0.54 1.2-1.2 1.2h-12.1l4.45 4.45c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-6.5-6.5c-0.47-0.47-0.47-1.23 0-1.7l6.5-6.5c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.45 4.45h12.1c0.66 0 1.2 0.54 1.2 1.2z',
+  play: 'M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z',
+  shuffle: 'M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z',
+  download: 'M12 2.3c0.66 0 1.2 0.54 1.2 1.2v7.6l2.45-2.45c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.5 4.5c-0.47 0.47-1.23 0.47-1.7 0l-4.5-4.5c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.45 2.45v-7.6c0-0.66 0.54-1.2 1.2-1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  edit: 'M10.53 18.31c-0.3 0.3-0.68 0.48-1.07 0.53-0.08 0.14-0.21 0.26-0.37 0.32l-5.28 2.18c-0.27 0.11-0.59 0.05-0.8-0.15-0.21-0.21-0.27-0.52-0.15-0.8l2.18-5.28c0.06-0.16 0.18-0.28 0.32-0.37 0.05-0.39 0.22-0.78 0.53-1.07l6.88-6.89 4.65 4.65zM14.32 5.23l1.9-1.9c0.71-0.71 1.87-0.71 2.58 0l2.07 2.07c0.71 0.71 0.71 1.87 0 2.58l-1.9 1.9z',
+  home: 'M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z',
+  library: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z',
+  prev: 'M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+  next: 'M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  lyrics: 'M5 17.86c-1.45-0.43-2.5-1.77-2.5-3.36v-8.5c0-1.93 1.57-3.5 3.5-3.5h12c1.93 0 3.5 1.57 3.5 3.5v8.5c0 1.93-1.57 3.5-3.5 3.5h-9.18l-2.48 2.27c-0.23 0.21-0.57 0.27-0.86 0.14-0.29-0.13-0.48-0.42-0.48-0.73zM10.6 11.13c-1.36 0-2.46 1.1-2.46 2.47 0 1.36 1.1 2.46 2.46 2.46 1.05 0 1.95-0.66 2.3-1.58 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.13z',
+  queue: 'M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  repeat: 'M4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+  remove: 'M3.8 12c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2z',
+  drag: 'M3.8 9.5c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM3.8 14.5c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2z',
+};
+const SONGS = { dawn: ['Morning Light', 'The Harbor Lights'], tide: ['Slow Tide', 'The Harbor Lights'], boats: ['Paper Boats', 'Mira Vale'], lanterns: ['Lanterns', 'Mira Vale'] };
+const NAMES = { home: 'Home', search: 'Search', library: 'Library', album: 'Harbor Nights', playlist: 'Road trip' };
+const H = 760, CARD_SCALE = .87, LEAVE_SCALE = .95, PEEK_SHIFT = .2, SCRIM_ALPHA = .32, CARD_CORNER = 16;
+const $ = id => document.getElementById(id);
+const Clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const Lerp = (a, b, t) => a + (b - a) * t;
+const Px = v => v.toFixed(2) + 'px';
+const Icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICONS[name]}"/></svg>`;
+const Count = list => list.length + (list.length === 1 ? ' song' : ' songs');
+function Bezier(x1, y1, x2, y2) {
+  const At = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  return x => {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (At(x1, x2, mid) < x) lo = mid; else hi = mid;
+    }
+    return At(y1, y2, (lo + hi) / 2);
+  };
+}
+const PullEasing = Bezier(.1, .1, 0, 1), SettleEasing = Bezier(.2, 0, 0, 1);
+
+const movers = [];
+let raf = 0, last = 0, speed = 1;
+class spring {
+  constructor(value, spec, eps = .001) {
+    Object.assign(this, { v: value, t: value, vel: 0, spec: SPECS[spec], eps, idle: true, rest: null });
+    movers.push(this);
+  }
+  To(target, rest) {
+    this.t = target;
+    this.rest = rest || null;
+    this.idle = false;
+    Kick();
+  }
+  Snap(value) {
+    this.v = this.t = value;
+    this.vel = 0;
+    this.idle = true;
+    this.rest = null;
+    Kick();
+  }
+  Step(dt) {
+    if (this.idle) return;
+    const [zeta, k] = this.spec, c = 2 * zeta * Math.sqrt(k);
+    for (let left = dt; left > 0; left -= .001) {
+      const h = Math.min(left, .001);
+      this.vel += (-k * (this.v - this.t) - c * this.vel) * h;
+      this.v += this.vel * h;
+    }
+    if (Math.abs(this.v - this.t) < this.eps && Math.abs(this.vel) < this.eps * 20) {
+      this.v = this.t;
+      this.vel = 0;
+      this.idle = true;
+      const rest = this.rest;
+      this.rest = null;
+      if (rest) rest();
+    }
+  }
+}
+class tween {
+  constructor(value) {
+    Object.assign(this, { v: value, from: value, t: value, ms: 0, at: 0, idle: true, rest: null });
+    movers.push(this);
+  }
+  To(target, ms, rest) {
+    Object.assign(this, { from: this.v, t: target, ms, at: 0, idle: false, rest: rest || null });
+    Kick();
+  }
+  Snap(value) {
+    Object.assign(this, { v: value, t: value, idle: true, rest: null });
+    Kick();
+  }
+  Step(dt) {
+    if (this.idle) return;
+    this.at += dt * 1000;
+    const f = this.ms > 0 ? Clamp(this.at / this.ms) : 1;
+    this.v = Lerp(this.from, this.t, f);
+    if (f < 1) return;
+    this.idle = true;
+    const rest = this.rest;
+    this.rest = null;
+    if (rest) rest();
+  }
+}
+class backCard {
+  constructor() {
+    Object.assign(this, { progress: new tween(0), released: -1, dragging: false, dir: 1, y: 0 });
+  }
+  get linear() { return this.released < 0 ? this.progress.v : this.released; }
+  get pull() { return PullEasing(this.linear); }
+  get settle() {
+    if (this.released < 0) return 0;
+    return this.released >= 1 ? 1 : SettleEasing(Clamp((this.progress.v - this.released) / (1 - this.released)));
+  }
+  get live() { return this.dragging || this.released >= 0 || !this.progress.idle; }
+  get busy() { return !this.dragging && this.live; }
+  Drag(value) {
+    this.released = -1;
+    this.dragging = true;
+    this.progress.Snap(value);
+  }
+  Commit(done) {
+    const from = this.progress.v;
+    this.dragging = false;
+    this.released = from;
+    this.progress.To(1, (1 - from) * Settle(), () => {
+      this.Reset();
+      if (done) done();
+    });
+  }
+  Cancel() {
+    this.dragging = false;
+    this.progress.To(0, this.progress.v * Settle(), () => this.Reset());
+  }
+  Reset() {
+    this.released = -1;
+    this.dragging = false;
+    this.progress.Snap(0);
+  }
+}
+
+const phone = $('phone'), app = $('app'), nav = $('nav'), sheet = $('sheet'), full = $('full'), mini = $('mini'), dialog = $('dialog'), blob = $('blob'), hold = $('hold');
+const coverView = $('coverView'), queueView = $('queueView'), mCover = $('mCover'), mPlay = $('mPlay');
+const shared = [['.art', '.prow .art'], ['.controls .pp', '.prow .pp']].map(([big, small]) => [coverView.querySelector(big), queueView.querySelector(small)]);
+const pages = { home: $('pgHome'), search: $('pgSearch'), library: $('pgLibrary'), album: $('pgAlbum'), playlist: $('pgPlaylist') };
+const flags = { fast: true, finger: true, home: true, steps: true, confirm: true };
+const Settle = () => flags.fast ? 450 : 600;
+
+let stack = ['home'], results = false, editing = false, asking = false, open = false, side = null, shownSide = 'queue', closed = false;
+let playlist = Object.keys(SONGS), draft = playlist;
+let navFrom = null, navDir = 1, swipe = null, pointer = null, width = 360, said = '';
+const pageCard = new backCard(), searchCard = new backCard();
+const navX = new spring(1, 'defaultSpatial'), navA = new spring(1, 'defaultEffects'), title = new spring(1, 'visibility');
+const prog = new spring(0, 'defaultSpatial'), qv = new spring(0, 'defaultSpatial'), swap = new spring(1, 'defaultEffects'), away = new spring(0, 'defaultSpatial'), dlg = new spring(0, 'defaultEffects');
+
+const Top = () => stack[stack.length - 1];
+const Under = () => stack.length > 1 ? stack[stack.length - 2] : flags.home && stack[0] !== 'home' ? 'home' : null;
+const Popped = () => stack.length > 1 ? stack.slice(0, -1) : ['home'];
+const Changed = () => draft.length !== playlist.length;
+const Busy = () => pageCard.busy || searchCard.busy || navFrom != null || !away.idle;
+function Handler() {
+  if (closed) return null;
+  if (asking) return 'dialog';
+  if (open) return flags.steps && side ? 'side' : 'player';
+  if (editing) return 'edit';
+  if (Top() === 'search' && results) return 'search';
+  return Under() ? 'page' : 'exit';
+}
+function Describe() {
+  const edit = Changed() ? flags.confirm ? 'asks before it drops your edits' : 'drops your edits at once' : 'closes the editor';
+  const text = { dialog: 'closes the dialog', side: `returns from ${side === 'lyrics' ? 'the lyrics' : 'the queue'} to the player`, player: 'closes the player', edit, search: 'clears the search results', page: 'returns to ' + NAMES[Under()], exit: 'leaves the app' }[Handler()];
+  return text ? `Back ${text}.` : 'The app is closed. Select Muzik to open it.';
+}
+
+function Go(next, dir) {
+  navFrom = Top();
+  navDir = dir;
+  stack = next;
+  const End = () => { if (navX.idle && navA.idle) navFrom = null; };
+  navX.Snap(0);
+  navA.Snap(0);
+  navX.To(1, End);
+  navA.To(1, End);
+}
+function SelectTab(key) {
+  if (stack.length === 1 && stack[0] === key) return;
+  editing = false;
+  Go([key], 1);
+}
+function ShowResults(value) {
+  results = value;
+  title.To(value ? 0 : 1);
+}
+function Open(value) {
+  open = value;
+  prog.To(value ? 1 : 0);
+}
+function SetSide(value) {
+  if (value && side && value !== side) {
+    swap.Snap(0);
+    swap.To(1);
+  }
+  if (value) shownSide = value;
+  side = value;
+  qv.To(value ? 1 : 0);
+}
+function Ask(value) {
+  asking = value;
+  dlg.To(value ? 1 : 0);
+}
+function Leave(list) {
+  playlist = list;
+  editing = false;
+  Ask(false);
+  FillPlaylist();
+}
+function CloseEditor() {
+  if (flags.confirm && Changed()) Ask(true); else Leave(playlist);
+}
+function FillPlaylist() {
+  const Row = (id, lead = '', trail = '') => `<div class="prow">${lead}<span class="art ${id}"></span><div><b class="clip">${SONGS[id][0]}</b><span class="clip">${SONGS[id][1]}</span></div>${trail}</div>`;
+  for (const el of document.querySelectorAll('[data-rows]')) el.innerHTML = el.dataset.rows.split(',').map(id => Row(id)).join('');
+  $('plRows').innerHTML = playlist.map(id => Row(id)).join('');
+  $('edRows').innerHTML = draft.map(id => Row(id, `<button class="ib rm" data-do="remove" data-arg="${id}" aria-label="Remove ${SONGS[id][0]}">${Icon('remove')}</button>`, `<span class="grip">${Icon('drag')}</span>`)).join('');
+  for (const el of document.querySelectorAll('[data-count]')) el.textContent = Count(el.dataset.count === 'draft' ? draft : playlist);
+}
+
+function Begin(dir) {
+  if (swipe || Busy()) return false;
+  const kind = Handler();
+  if (!kind) return false;
+  swipe = { kind, p: 0 };
+  pageCard.dir = dir;
+  pageCard.y = 0;
+  return true;
+}
+function Drag(p, y = 0) {
+  if (!swipe) return;
+  swipe.p = p;
+  pageCard.y = y;
+  const moves = { page: () => pageCard.Drag(p), search: () => searchCard.Drag(p), player: () => prog.Snap(1 - p * .15), side: () => qv.Snap(1 - PullEasing(p) * .35), exit: () => away.Snap(p * .18) };
+  if (moves[swipe.kind]) moves[swipe.kind]();
+  Kick();
+}
+function End(commit) {
+  if (!swipe) return;
+  const { kind, p } = swipe;
+  swipe = pointer = null;
+  const commits = {
+    dialog: () => Ask(false),
+    player: () => Open(false),
+    side: () => SetSide(null),
+    edit: CloseEditor,
+    search: () => {
+      ShowResults(false);
+      searchCard.Reset();
+    },
+    page: () => p > 0 ? pageCard.Commit(() => stack = Popped()) : Go(Popped(), -1),
+    exit: () => away.To(1, () => closed = true),
+  };
+  const cancels = {
+    page: () => pageCard.Cancel(),
+    search: () => searchCard.Reset(),
+    player: () => prog.To(1),
+    side: () => qv.To(1),
+    exit: () => away.To(0),
+  };
+  const act = (commit ? commits : cancels)[kind];
+  if (act) act();
+  Kick();
+}
+function Abort() {
+  swipe = pointer = null;
+  pageCard.Reset();
+  searchCard.Reset();
+  prog.Snap(open ? 1 : 0);
+  qv.Snap(side ? 1 : 0);
+  away.Snap(0);
+}
+function Back() {
+  if (Begin(1)) End(true);
+}
+function Scene(name) {
+  stack = { album: ['search', 'album'], results: ['search'], library: ['library'], edit: ['library', 'playlist'] }[name] || ['home'];
+  results = name === 'album' || name === 'results';
+  playlist = Object.keys(SONGS);
+  editing = name === 'edit';
+  draft = editing ? playlist.slice(0, 3) : playlist;
+  open = name === 'queue' || name === 'lyrics';
+  side = open ? name : null;
+  if (side) shownSide = side;
+  asking = closed = false;
+  navFrom = null;
+  Abort();
+  for (const [mover, value] of [[navX, 1], [navA, 1], [title, results ? 0 : 1], [dlg, 0]]) mover.Snap(value);
+  FillPlaylist();
+  Kick();
+}
+
+function Kick() {
+  if (!raf) {
+    last = 0;
+    raf = requestAnimationFrame(Frame);
+  }
+}
+function Frame(now) {
+  raf = 0;
+  const real = last ? Math.min(now - last, 48) / 1000 : 0;
+  last = now;
+  for (const mover of movers) mover.Step(real * speed);
+  Render();
+  if (movers.some(mover => !mover.idle)) raf = requestAnimationFrame(Frame);
+}
+function Place(el, { x = 0, y = 0, scale = 1, alpha = 1, corner = 0, z = 'auto' }) {
+  el.style.transform = `translate(${Px(x)}, ${Px(y)}) scale(${scale.toFixed(4)})`;
+  el.style.opacity = Clamp(alpha).toFixed(3);
+  el.style.borderRadius = Px(corner);
+  el.style.zIndex = z;
+}
+function Render() {
+  const top = Top(), under = Under(), carding = pageCard.live, lock = asking || open || closed;
+  const pull = carding ? pageCard.pull : 0, settle = pageCard.settle, amount = pull * (1 - settle);
+  for (const key in pages) {
+    const el = pages[key], isTop = key === top, isUnder = carding && key === under, isFrom = key === navFrom && !isTop;
+    el.hidden = !(isTop || isUnder || isFrom);
+    el.inert = !isTop || lock || !!swipe || Busy();
+    if (isTop && carding) {
+      const follow = flags.finger ? pull : 0;
+      Place(el, { x: pageCard.dir * 15 * follow, y: pageCard.y * 24 * follow, scale: Lerp(1, CARD_SCALE, pull) * Lerp(1, LEAVE_SCALE, settle), alpha: 1 - settle, corner: CARD_CORNER * pull, z: 3 });
+    } else if (isUnder) {
+      Place(el, { x: -PEEK_SHIFT * width * amount, scale: Lerp(1, CARD_SCALE, amount), corner: CARD_CORNER * amount, z: 1 });
+    } else if (isTop && navFrom) {
+      Place(el, { x: navDir * (1 - navX.v) * width / 6, alpha: navA.v, z: 3 });
+    } else if (isFrom) {
+      Place(el, { x: -navDir * navX.v * width / 6, alpha: 1 - navA.v, z: 1 });
+    } else {
+      Place(el, {});
+    }
+  }
+  $('scrim').style.opacity = (SCRIM_ALPHA * amount).toFixed(3);
+
+  const live = searchCard.live, sPull = live ? searchCard.linear : 0, shown = Clamp(title.v);
+  $('sTitle').style.height = Px(68 * shown);
+  $('sTitle').style.opacity = shown.toFixed(3);
+  $('sBody').style.top = Px(116 + 68 * shown);
+  $('sText').textContent = results ? 'harbor' : 'Songs, artists, albums';
+  $('sText').className = results ? '' : 'ph';
+  $('sClear').hidden = !results;
+  $('sBrowse').hidden = results && !live;
+  $('sScrim').hidden = !live;
+  $('sScrim').style.opacity = (SCRIM_ALPHA * (1 - sPull)).toFixed(3);
+  $('sResults').hidden = !results;
+  Place($('sResults'), { scale: Lerp(1, .9, sPull), corner: 32 * sPull });
+
+  $('plView').hidden = editing;
+  $('plEdit').hidden = !editing;
+  for (const tab of nav.children) {
+    const on = tab.dataset.arg === stack[0];
+    tab.classList.toggle('on', on);
+    tab.setAttribute('aria-current', on ? 'page' : 'false');
+  }
+  nav.inert = lock;
+
+  const p = Clamp(prog.v), q = Clamp(qv.v);
+  Object.assign(sheet.style, { left: Px(Lerp(8, 0, p)), top: Px(Lerp(H - 164, 0, p)), width: Px(Lerp(width - 16, width, p)), height: Px(Lerp(64, H, p)), borderRadius: Px(Lerp(20, 0, p)) });
+  full.style.width = Px(width);
+  full.style.opacity = Clamp((p - .15) / .35).toFixed(3);
+  full.hidden = p === 0;
+  full.inert = !open || asking;
+  mini.style.opacity = Clamp(1 - p * 4).toFixed(3);
+  mini.hidden = p === 1;
+  mini.inert = lock;
+  const morphing = q > 0 && q < 1;
+  Place(coverView, { scale: Lerp(1, .92, q), alpha: Clamp((.6 - q) / .6) });
+  Place(queueView, { y: 48 * (1 - q), scale: Lerp(.92, 1, q), alpha: Clamp((q - .5) / .5) });
+  coverView.style.visibility = q === 1 ? 'hidden' : '';
+  queueView.style.visibility = q === 0 ? 'hidden' : '';
+  for (const [big, small] of shared) big.style.visibility = small.style.visibility = morphing ? 'hidden' : '';
+  $('morph').hidden = !morphing;
+  if (morphing) shared.forEach(([big, small], i) => {
+    const el = [mCover, mPlay][i];
+    Object.assign(el.style, { width: Px(Lerp(big.offsetWidth, small.offsetWidth, q)), height: Px(Lerp(big.offsetHeight, small.offsetHeight, q)), borderRadius: Px(Lerp(i ? 32 : 28, i ? 16 : 12, q)), transform: `translate(${Px(Lerp(big.offsetLeft, small.offsetLeft, q))}, ${Px(Lerp(big.offsetTop, small.offsetTop, q))})` });
+  });
+  mPlay.firstElementChild.style.width = mPlay.firstElementChild.style.height = Px(Lerp(32, 24, q));
+  $('queueBody').hidden = shownSide !== 'queue';
+  $('lyricsBody').hidden = shownSide !== 'lyrics';
+  for (const body of [$('queueBody'), $('lyricsBody')]) body.style.opacity = Clamp(swap.v).toFixed(3);
+  for (const tab of document.querySelectorAll('[data-do="side"]')) {
+    const on = tab.dataset.arg === shownSide;
+    tab.style.setProperty('--sel', (on ? q : 0).toFixed(3));
+    tab.setAttribute('aria-pressed', on && side === shownSide);
+  }
+
+  const d = Clamp(dlg.v);
+  $('dim').style.opacity = (SCRIM_ALPHA * d).toFixed(3);
+  Place(dialog, { scale: Lerp(.9, 1, d), alpha: d, corner: 28 });
+  dialog.hidden = d === 0;
+  dialog.inert = !asking;
+
+  const gone = Clamp(away.v);
+  Place(app, { scale: 1 - .55 * gone, alpha: 1 - (gone - .18) / .5, corner: Lerp(0, 32, Clamp(gone * 6)) });
+  app.hidden = closed;
+  app.inert = closed;
+  $('launcher').inert = !closed;
+
+  blob.hidden = !pointer;
+  if (pointer) {
+    const reach = Lerp(-36, 8, Clamp(pointer.dx / 48));
+    blob.style.transform = `translate(${Px(pageCard.dir > 0 ? reach : width - 36 - reach)}, ${Px(pointer.at - 18)})`;
+    blob.classList.toggle('go', pointer.dx >= 48);
+  }
+  hold.value = swipe ? Math.round(swipe.p * 100) : 0;
+  $('release').disabled = $('cancel').disabled = !swipe;
+  const text = Describe();
+  if (text !== said) $('next').textContent = said = text;
+}
+
+const actions = {
+  tab: SelectTab,
+  push: key => Go([...stack, key], 1),
+  back: Back,
+  search: () => ShowResults(true),
+  clear: () => ShowResults(false),
+  edit: () => {
+    draft = playlist;
+    editing = true;
+    FillPlaylist();
+  },
+  done: () => Leave(draft),
+  cancel: CloseEditor,
+  remove: id => {
+    draft = draft.filter(song => song !== id);
+    FillPlaylist();
+  },
+  open: () => Open(true),
+  close: () => Open(false),
+  side: value => SetSide(side === value ? null : value),
+  keep: () => Ask(false),
+  discard: () => Leave(playlist),
+  reopen: () => {
+    Scene('home');
+    away.Snap(1);
+    away.To(0);
+  },
+};
+phone.addEventListener('click', e => {
+  const button = e.target.closest('[data-do]');
+  if (!button || swipe || Busy()) return;
+  actions[button.dataset.do](button.dataset.arg);
+  Kick();
+});
+phone.addEventListener('keydown', e => {
+  if (e.key === 'Escape') Back();
+});
+for (const zone of document.querySelectorAll('.zone')) {
+  const dir = zone.classList.contains('l') ? 1 : -1;
+  zone.addEventListener('pointerdown', e => {
+    if (!Begin(dir)) return;
+    zone.setPointerCapture(e.pointerId);
+    const box = phone.getBoundingClientRect();
+    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, top: box.top, at: e.clientY - box.top, dx: 0 };
+    Kick();
+  });
+  zone.addEventListener('pointermove', e => {
+    if (!pointer || e.pointerId !== pointer.id) return;
+    pointer.dx = Math.max(0, (e.clientX - pointer.x) * dir);
+    pointer.at = e.clientY - pointer.top;
+    Drag(Clamp(pointer.dx / 240), Clamp((e.clientY - pointer.y) / 200, -1, 1));
+  });
+  const Up = e => {
+    if (!pointer || e.pointerId !== pointer.id) return;
+    const { dx } = pointer, lifted = e.type === 'pointerup';
+    if (lifted && dx < 6) {
+      Abort();
+      phone.classList.add('through');
+      const target = document.elementFromPoint(e.clientX, e.clientY);
+      phone.classList.remove('through');
+      const button = target && target.closest('button');
+      if (button) button.click();
+      Kick();
+    } else {
+      End(lifted && dx >= 48);
+    }
+  };
+  zone.addEventListener('pointerup', Up);
+  zone.addEventListener('pointercancel', Up);
+}
+
+hold.addEventListener('input', () => {
+  if (swipe || Begin(1)) Drag(hold.value / 100); else Kick();
+});
+$('release').addEventListener('click', () => End(true));
+$('cancel').addEventListener('click', () => End(false));
+$('back').addEventListener('click', Back);
+for (const button of document.querySelectorAll('[data-scene]')) button.addEventListener('click', () => Scene(button.dataset.scene));
+const switches = [...document.querySelectorAll('[data-flag]')];
+function ApplyFlags() {
+  for (const input of switches) flags[input.dataset.flag] = input.checked;
+  Kick();
+}
+for (const input of switches) input.addEventListener('change', ApplyFlags);
+for (const [id, on] of [['allOff', false], ['allOn', true]]) $(id).addEventListener('click', () => {
+  for (const input of switches) input.checked = on;
+  ApplyFlags();
+});
+for (const input of document.querySelectorAll('[name="speed"]')) input.addEventListener('change', () => speed = +input.value);
+function SetTheme(theme) {
+  phone.dataset.theme = theme;
+  document.querySelector(`[name="theme"][value="${theme}"]`).checked = true;
+}
+for (const input of document.querySelectorAll('[name="theme"]')) input.addEventListener('change', () => SetTheme(input.value));
+
+function SelfTest() {
+  const Check = (ok, name) => { if (!ok) throw new Error('selftest failed: ' + name); };
+  const Rest = () => { for (let i = 0; i < 4000 && movers.some(mover => !mover.idle); i++) for (const mover of movers) mover.Step(.004); };
+  const Flags = values => Object.assign(flags, { fast: false, finger: false, home: false, steps: false, confirm: false }, values);
+  const Swipe = (p, commit) => {
+    Check(Begin(1), 'gesture starts');
+    Drag(p);
+    End(commit);
+  };
+  Check(Math.abs(PullEasing(0)) < 1e-6 && Math.abs(PullEasing(1) - 1) < 1e-6 && PullEasing(.4) > .4, 'pull easing starts fast');
+  Flags({});
+  Check(Settle() === 600, 'release time today');
+  Scene('album');
+  Check(Handler() === 'page' && Under() === 'search', 'album returns to search');
+  Begin(1);
+  Drag(.4);
+  Check(pageCard.pull === PullEasing(.4) && pageCard.settle === 0, 'card follows the swipe');
+  End(false);
+  Check(Busy(), 'cancel animates');
+  Rest();
+  Check(Top() === 'album' && !pageCard.live, 'cancel keeps the page');
+  Swipe(.4, true);
+  Check(Top() === 'album' && pageCard.released === .4, 'old page stays after release');
+  Rest();
+  Check(Top() === 'search' && !pageCard.live, 'commit pops the page');
+  Check(Handler() === 'search', 'search handles back before the tab');
+  Swipe(.5, false);
+  Check(!searchCard.live && results, 'search cancel jumps today');
+  Swipe(.5, true);
+  Check(!searchCard.live && !results, 'search commit jumps today');
+  Check(Handler() === 'exit', 'search tab leaves the app today');
+  Flags({ home: true, fast: true });
+  Check(Settle() === 450 && Handler() === 'page' && Under() === 'home', 'search tab returns to home');
+  Scene('results');
+  Swipe(.5, true);
+  Check(!searchCard.live && !results, 'results jump with the switches on');
+  Swipe(.5, true);
+  Rest();
+  Check(Top() === 'home' && Handler() === 'exit', 'home is the last page');
+  Swipe(.5, true);
+  Rest();
+  Check(closed && Handler() === null, 'last back closes the app');
+  Flags({});
+  Scene('queue');
+  Check(Handler() === 'player', 'queue closes the player today');
+  Flags({ steps: true });
+  Begin(1);
+  Drag(1);
+  Check(open && side === 'queue' && Math.abs(qv.v - .65) < 1e-6, 'swipe seeks the queue switch');
+  End(false);
+  Rest();
+  Check(side === 'queue' && qv.v === 1, 'cancel returns to the queue');
+  Swipe(.5, true);
+  Rest();
+  Check(open && !side && qv.v === 0 && Handler() === 'player', 'queue returns to the player');
+  actions.side('lyrics');
+  Rest();
+  Check(side === 'lyrics' && Handler() === 'side' && Describe().includes('lyrics'), 'lyrics handles back first');
+  actions.side('queue');
+  Check(side === 'queue' && qv.v === 1 && swap.v === 0, 'lyrics to queue swaps the list');
+  Rest();
+  actions.side('lyrics');
+  Rest();
+  Swipe(.5, true);
+  Rest();
+  Check(open && !side && qv.v === 0, 'lyrics returns to the player');
+  Flags({});
+  Scene('edit');
+  Check(Changed(), 'draft differs');
+  Back();
+  Check(!editing && playlist.length === 4, 'edits drop today');
+  Flags({ confirm: true });
+  Scene('edit');
+  Back();
+  Check(editing && asking && Handler() === 'dialog', 'back asks first');
+  Back();
+  Check(editing && !asking, 'back closes the dialog');
+  actions.done();
+  Check(!editing && playlist.length === 3, 'done saves');
+  Flags({ fast: true, finger: true, home: true, steps: true, confirm: true });
+  Scene('home');
+  document.title = 'selftest ok';
+}
+
+for (const svg of document.querySelectorAll('[data-icon]')) {
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<path fill-rule="evenodd" d="${ICONS[svg.dataset.icon]}"/>`;
+}
+FillPlaylist();
+const hash = location.hash;
+if (hash.includes('selftest')) SelfTest();
+if (hash.includes('light')) SetTheme('light');
+if (hash.includes('today')) $('allOff').click();
+const scene = ['album', 'results', 'library', 'queue', 'lyrics', 'edit'].find(name => hash.includes(name));
+if (scene) Scene(scene);
+const held = /swipe=(\d+)/.exec(hash);
+if (held && Begin(1)) Drag(held[1] / 100);
+Render();
+new ResizeObserver(() => {
+  if (phone.clientWidth === width) return;
+  width = phone.clientWidth;
+  Render();
+}).observe(phone);
+})();
+</script>
+</html>

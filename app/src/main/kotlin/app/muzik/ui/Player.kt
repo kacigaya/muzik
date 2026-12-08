@@ -2,6 +2,8 @@
 
 package app.muzik.ui
 
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -201,6 +203,7 @@ import app.muzik.playback.Sleep
 import kotlinx.coroutines.delay
 
 val MINI_PLAYER_HEIGHT = 64.dp
+private const val VIEW_BACK_PREVIEW = 0.35f
 
 @Composable
 fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: Boolean, openArtist: (Track) -> Unit, onOpenChange: (Boolean) -> Unit) {
@@ -288,7 +291,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
             ) {
                 if (showFull) {
                     FullPlayer(
-                        model, actions, state, morph, rest, openArtist, onClose = { onOpenChange(false) },
+                        model, actions, state, morph, rest, openArtist, open, onClose = { onOpenChange(false) },
                         Modifier
                             .layout { measurable, constraints ->
                                 val placeable = measurable.measure(Constraints.fixed(full.width.roundToInt(), full.height.roundToInt()))
@@ -647,14 +650,14 @@ private fun PlayPauseGlyph(playing: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun popScale(key: Any?): State<Float> {
+internal fun popScale(key: Any?, play: Boolean = true): State<Float> {
     val scale = remember { Animatable(1f) }
     var first by remember { mutableStateOf(true) }
     val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     LaunchedEffect(key) {
         if (first) {
             first = false
-        } else {
+        } else if (play) {
             scale.snapTo(0.72f)
             scale.animateTo(1f, spring)
         }
@@ -699,11 +702,26 @@ private fun FullPlayer(
     morph: SheetMorph,
     rest: State<Float>,
     openArtist: (Track) -> Unit,
+    open: Boolean,
     onClose: () -> Unit,
     modifier: Modifier,
 ) {
     val track = state.current ?: return
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val views = remember { SeekableTransitionState(tab) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(tab) { views.animateTo(tab) }
+    val back = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        back,
+        isBackEnabled = open && tab != 0,
+        onBackCancelled = { scope.launch { views.animateTo(tab) } },
+        onBackCompleted = { tab = 0 },
+    )
+    LaunchedEffect(back) {
+        snapshotFlow { (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress }
+            .collect { swipe -> if (swipe != null && tab != 0) views.seekTo(PullEasing.transform(swipe) * VIEW_BACK_PREVIEW, 0) }
+    }
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     val closeFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { closeFocus.requestFocus() }
@@ -725,14 +743,12 @@ private fun FullPlayer(
                 val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                 val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
                 SharedTransitionLayout(Modifier.fillMaxWidth().weight(1f)) {
-                    AnimatedContent(
-                        tab,
+                    rememberTransition(views, label = "player view").AnimatedContent(
                         transitionSpec = {
                             val down = targetState == 0
                             fadeIn(effects) + slideInVertically(slide) { if (down) -it / 12 else it / 12 } togetherWith
                                 fadeOut(effects) + slideOutVertically(slide) { if (down) it / 12 else -it / 12 }
                         },
-                        label = "player view",
                     ) { shown ->
                         val active = shown == tab
                         val artwork: @Composable (Track) -> Modifier = { song ->
