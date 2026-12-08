@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik tab motion</title>
+<style>
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 360px; width: 100%; max-width: 360px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+#phone { position: relative; width: 100%; height: 760px; overflow: hidden; border-radius: 32px; border: 1px solid var(--border); background: var(--surface); color: var(--on); user-select: none; -webkit-user-select: none; }
+#phone[data-theme="dark"] { --surface: #141218; --on: #E6E0E9; --onv: #CAC4D0; --sc: #211F26; --sch: #2B2930; --bpc: #4F378B; --bonpc: #EADDFF; --sec: #4A4458; --onsec: #E8DEF8; --pc: #5B2E1C; --onpc: #FFDBCF; --p: #FFB59B; --onp: #55200B; }
+#phone[data-theme="light"] { --surface: #FEF7FF; --on: #1D1B20; --onv: #49454F; --sc: #F3EDF7; --sch: #ECE6F0; --bpc: #EADDFF; --bonpc: #4F378B; --sec: #E8DEF8; --onsec: #4A4458; --pc: #FFDBCF; --onpc: #3A0B00; --p: #8F4C33; --onp: #FFFFFF; }
+:where(#phone) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#phone :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#phone svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.art { flex: none; background-color: var(--sch); background-image: linear-gradient(to bottom, transparent 70%, rgb(255 255 255 / .22) 70% 72%, transparent 72% 78%, rgb(255 255 255 / .22) 78% 80%, transparent 80% 86%, rgb(255 255 255 / .22) 86% 88%, transparent 88%), radial-gradient(circle at 62% 36%, var(--sun) 0 19%, transparent 20%), linear-gradient(160deg, var(--a1), var(--a2)); }
+.dawn { --sun: #FFE08A; --a1: #F0A04B; --a2: #C8553D; }
+.tide { --sun: #8DE4EC; --a1: #1F6E8C; --a2: #0E2A47; }
+.boats { --sun: #2F4B26; --a1: #E6DCA0; --a2: #B7C27A; }
+.lanterns { --sun: #FF7A59; --a1: #4A1D6B; --a2: #1D0B33; }
+
+#pages { position: absolute; inset: 0; isolation: isolate; }
+.pg { position: absolute; inset: 0; overflow: hidden; background: var(--surface); padding: 44px 16px 0; transform-origin: 50% 40%; }
+.pg h3 { margin: 0 0 16px; font-size: 28px; line-height: 36px; font-weight: 700; }
+.pg p { margin: 16px 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--onv); }
+.prow { display: flex; align-items: center; gap: 16px; height: 64px; }
+.prow .art, .prow .dot { width: 48px; height: 48px; border-radius: 12px; }
+.prow .dot { flex: none; background: var(--sch); display: grid; place-items: center; border-radius: 24px; }
+.prow > div { min-width: 0; flex: 1; }
+.prow b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.prow span { font-size: 14px; line-height: 20px; color: var(--onv); }
+.card { background: var(--sc); border-radius: 20px; overflow: hidden; }
+.card .prow { padding: 0 12px; }
+.card .prow + .prow { border-top: 2px solid var(--surface); }
+.mixes { display: flex; gap: 12px; }
+.mixes div { flex: 1; min-width: 0; }
+.mixes .art { display: block; width: 100%; aspect-ratio: 1; border-radius: 20px; margin-bottom: 8px; }
+.mixes b { font-size: 14px; font-weight: 500; }
+.field { height: 56px; margin: 8px 0; padding: 0 16px; border-radius: 28px; background: var(--sch); display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--onv); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tiles span { height: 56px; border-radius: 16px; background: var(--sch); display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 700; }
+
+#mini { position: absolute; left: 8px; right: 8px; bottom: 100px; height: 64px; border-radius: 20px; background: var(--pc); color: var(--onpc); display: flex; align-items: center; gap: 12px; padding: 0 8px; z-index: 2; }
+#mini .art { width: 48px; height: 48px; border-radius: 12px; }
+#mini div { min-width: 0; flex: 1; font-size: 14px; line-height: 20px; }
+#mini b { font-weight: 700; }
+#mini div span { opacity: .75; }
+#mini i { width: 48px; height: 48px; border-radius: 16px; background: var(--p); color: var(--onp); display: grid; place-items: center; }
+
+#nav { position: absolute; bottom: 28px; height: 64px; border-radius: 32px; background: var(--sch); box-shadow: 0 1px 3px rgb(0 0 0 / .3); z-index: 2; }
+#ind { position: absolute; top: 8px; height: 48px; border-radius: 24px; background: var(--bpc); }
+.tab { position: absolute; top: 8px; height: 48px; border-radius: 24px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-size: 14px; font-weight: 700; }
+.tab .bg { position: absolute; inset: 0; border-radius: 24px; background: var(--bpc); }
+.tab svg, .tab .lb { position: relative; }
+.tab .lb { overflow: hidden; }
+.tab .lb span { display: inline-block; padding-left: 8px; }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground); }
+.btn, .seg span { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; font: inherit; color: var(--foreground); background: transparent; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.btn:focus-visible, .seg input:focus-visible + span, .opt input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary); color: var(--secondary-foreground); border-color: var(--foreground); }
+.group { margin: 16px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.opt { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; align-items: flex-start; }
+.opt input { flex: none; margin: 2px 0 0; cursor: pointer; }
+.opt input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; border-radius: 10px; background: var(--muted); border: 1px solid var(--border); position: relative; }
+.opt input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 7px; background: var(--muted-foreground); transition: transform .15s; }
+.opt input[type="checkbox"]:checked { background: var(--primary); border-color: var(--primary); }
+.opt input[type="checkbox"]:checked::after { transform: translateX(16px); background: var(--primary-foreground); }
+.opt input[type="radio"] { width: 18px; height: 18px; accent-color: var(--primary); }
+.opt b { display: block; font-weight: 600; }
+.opt span span { display: block; color: var(--muted-foreground); }
+.opt code { display: block; margin-top: 2px; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .opt input::after { transition: none; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <div id="phone" data-theme="dark">
+      <div id="pages">
+        <section class="pg" id="pgHome" aria-label="Home">
+          <h3>Home</h3>
+          <p>Your mixes</p>
+          <div class="mixes"><div><span class="art dawn"></span><b class="clip">Harbor mix</b></div><div><span class="art tide"></span><b class="clip">Tide mix</b></div><div><span class="art lanterns"></span><b class="clip">Lantern mix</b></div></div>
+          <p>Suggested for you</p>
+          <div data-rows="tide,boats,lanterns"></div>
+        </section>
+        <section class="pg" id="pgSearch" aria-label="Search">
+          <h3>Search</h3>
+          <div class="field"><svg data-icon="search"></svg>Songs, artists, albums</div>
+          <p>Recent searches</p>
+          <div class="prow"><span class="dot"><svg data-icon="history"></svg></span><div><b class="clip">harbor</b></div></div>
+          <p>Moods and genres</p>
+          <div class="tiles"><span>Chill</span><span>Focus</span><span>Workout</span><span>Party</span><span>Sleep</span><span>Romance</span></div>
+        </section>
+        <section class="pg" id="pgLibrary" aria-label="Library">
+          <h3>Library</h3>
+          <p>Playlists</p>
+          <div class="card"><div class="prow"><span class="art boats"></span><div><b class="clip">Road trip</b><span class="clip">4 songs</span></div></div><div class="prow"><span class="art lanterns"></span><div><b class="clip">Late night</b><span class="clip">12 songs</span></div></div></div>
+          <p>Following</p>
+          <div class="card"><div class="prow"><span class="art dawn"></span><div><b class="clip">Harbor Nights</b><span class="clip">Up to date</span></div></div></div>
+        </section>
+      </div>
+      <div id="mini" aria-hidden="true"><span class="art dawn"></span><div><b class="clip">Morning Light</b><span class="clip">The Harbor Lights</span></div><i><svg data-icon="pause"></svg></i></div>
+      <div id="nav" role="tablist" aria-label="Pages"><span id="ind"></span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="hint">Tap Home, Search, and Library in the phone. The switches change only the motion. With "Today" you see the app as it is now.</p>
+    <div class="bar">
+      <button class="btn" id="allOff">Today</button>
+      <button class="btn" id="allOn">All proposed</button>
+      <button class="btn" id="tour">Play a tour</button>
+    </div>
+    <div class="bar">
+      <div class="pair"><span id="speedLabel">Speed</span>
+      <div class="seg" role="radiogroup" aria-labelledby="speedLabel">
+        <label><input type="radio" name="speed" value="1" checked><span>1×</span></label>
+        <label><input type="radio" name="speed" value="0.5"><span>½×</span></label>
+        <label><input type="radio" name="speed" value="0.25"><span>¼×</span></label>
+      </div></div>
+      <div class="pair"><span id="themeLabel">Phone</span>
+      <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+        <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </div></div>
+    </div>
+
+    <div class="group" id="pageLabel">Page switch</div>
+    <div role="radiogroup" aria-labelledby="pageLabel">
+      <label class="opt"><input type="radio" name="page" value="cross"><span><b>Today: crossfade</b><span>Each tab page carries its own fade, so a tab switch only fades. Nothing shows where the new tab sits in the bar.</span><code>metadata = NavDisplay.transitionSpec { fadeIn togetherWith fadeOut }</code></span></label>
+      <label class="opt"><input type="radio" name="page" value="fade"><span><b>Fade through</b><span>The old tab fades out fast. The new tab fades in and grows from 92%. Tabs are peers, so nothing moves sideways, and the side slide stays for opening a page.</span><code>fadeOut(fastEffects) togetherWith fadeIn(delay) + scaleIn(0.92f)</code></span></label>
+      <label class="opt"><input type="radio" name="page" value="order" checked><span><b>Follow the tab order</b><span>The new tab enters from the side where its button is. Library comes from the right, and Home comes back from the left.</span><code>slideInHorizontally(it / 6 * sign(new - old)) + fadeIn</code></span></label>
+    </div>
+
+    <div class="group">Tab bar</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="travel" checked><span><b>Indicator moves to the new tab</b><span>One pill stretches from the old tab to the new one. Its front edge leaves first, and its back edge follows 60 ms later. Today the old pill fades out and a new one fades in.</span><code>two edge Animatables · fastSpatialSpec · trailing edge delayed 60 ms</code></span></label>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="pop" checked><span><b>Icon bounces on select</b><span>The new icon shrinks to 72% and springs back, as the Lyrics and Queue buttons in the player do.</span><code>popScale(selected)</code></span></label>
+  </div>
+</div>
+
+<script>
+(() => {
+const SPECS = { fastSpatial: [.6, 800], defaultSpatial: [.8, 380], fastEffects: [1, 3800], defaultEffects: [1, 1600] };
+const ICONS = {
+  search: 'M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z',
+  history: 'M4.4 12.02c0.65-0.11 1.27 0.33 1.38 0.98 0.22 1.52 0.9 2.66 1.98 3.65 1.07 0.99 2.27 1.54 3.8 1.67 1.53 0.13 2.8-0.21 4.02-1.01 1.22-0.8 2.06-1.82 2.56-3.27 0.5-1.45 0.49-2.76 0.02-4.15-0.47-1.38-1.25-2.44-2.53-3.28-1.28-0.85-2.56-1.16-4.01-1.05-0.72 0.05-1.34 0.2-2.02 0.49-0.34 0.14-0.62 0.29-0.94 0.49-0.31 0.2-1.02 0.78-1.02 0.77-0.38 0.2-0.84 0.18-1.19-0.04-0.36-0.23-0.57-0.63-0.56-1.06 0.02-0.43 0.26-0.81 0.64-1.01 0 0 0 0 0-0.01 0 0 1.28-1 2.13-1.36 0.86-0.36 1.86-0.6 2.78-0.67 1.82-0.14 3.9 0.37 5.52 1.44 1.62 1.07 2.89 2.79 3.47 4.53 0.58 1.73 0.61 3.87-0.02 5.7-0.64 1.83-1.98 3.49-3.52 4.49-1.53 1-3.6 1.55-5.53 1.39-1.93-0.16-3.88-1.06-5.23-2.3-1.35-1.24-2.36-3.11-2.71-5.01-0.11-0.65 0.33-1.27 0.98-1.38zM4.4 3.4c0.66 0 1.2 0.54 1.2 1.2v3.2h3.2c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-4.4c-0.66 0-1.2-0.54-1.2-1.2v-4.4c0-0.66 0.54-1.2 1.2-1.2zM12.2 7c0.66 0 1.2 0.54 1.2 1.2v3.54l2.25 1.45c0.56 0.36 0.72 1.1 0.36 1.66-0.36 0.56-1.1 0.72-1.66 0.36l-2.8-1.8c-0.34-0.22-0.55-0.6-0.55-1.01v-4.2c0-0.66 0.54-1.2 1.2-1.2z',
+  home: 'M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z',
+  library: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z',
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+};
+const SONGS = { dawn: ['Morning Light', 'The Harbor Lights'], tide: ['Slow Tide', 'The Harbor Lights'], boats: ['Paper Boats', 'Mira Vale'], lanterns: ['Lanterns', 'Mira Vale'] };
+const TABS = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library']];
+const $ = id => document.getElementById(id);
+const Clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const Lerp = (a, b, t) => a + (b - a) * t;
+const Px = v => v.toFixed(2) + 'px';
+
+const springs = [];
+let raf = 0, last = 0, speed = 1;
+class spring {
+  constructor(value, spec, eps = .001) {
+    Object.assign(this, { v: value, t: value, vel: 0, spec: SPECS[spec], eps, idle: true });
+    springs.push(this);
+  }
+  To(target, spec) {
+    if (spec) this.spec = SPECS[spec];
+    if (target === this.t && this.idle) return;
+    this.t = target;
+    this.idle = false;
+    Kick();
+  }
+  Snap(value) {
+    this.v = this.t = value;
+    this.vel = 0;
+    this.idle = true;
+    Kick();
+  }
+  Step(dt) {
+    if (this.idle) return;
+    const [zeta, k] = this.spec, c = 2 * zeta * Math.sqrt(k);
+    for (let left = dt; left > 0; left -= .001) {
+      const h = Math.min(left, .001);
+      this.vel += (-k * (this.v - this.t) - c * this.vel) * h;
+      this.v += this.vel * h;
+    }
+    if (Math.abs(this.v - this.t) < this.eps && Math.abs(this.vel) < this.eps * 20) {
+      this.v = this.t;
+      this.vel = 0;
+      this.idle = true;
+    }
+  }
+}
+
+const phone = $('phone'), nav = $('nav'), ind = $('ind');
+const pages = { home: $('pgHome'), search: $('pgSearch'), library: $('pgLibrary') };
+const flags = { page: 'order', travel: true, pop: true };
+let current = 'home', from = null, dir = 1, width = 360, timer = 0, hold = 0, trail = null;
+const move = new spring(1, 'defaultSpatial'), fade = new spring(1, 'defaultEffects'), out = new spring(1, 'fastEffects');
+const left = new spring(0, 'fastSpatial', .3), right = new spring(0, 'fastSpatial', .3);
+const tabs = TABS.map(([key, label, icon], i) => {
+  const el = document.createElement('button');
+  el.className = 'tab';
+  el.setAttribute('role', 'tab');
+  el.setAttribute('aria-label', label);
+  el.innerHTML = `<span class="bg"></span><svg data-icon="${icon}"></svg><span class="lb"><span>${label}</span></span>`;
+  el.addEventListener('click', () => Select(key));
+  nav.append(el);
+  const on = key === current ? 1 : 0;
+  return { key, i, el, bg: el.firstChild, icon: el.children[1], lb: el.lastChild, size: new spring(on, 'fastSpatial'), tint: new spring(on, 'fastEffects'), pop: new spring(1, 'fastSpatial') };
+});
+const Index = key => TABS.findIndex(([k]) => k === key);
+
+function Select(key) {
+  if (key === current) return;
+  const a = Index(current), b = Index(key);
+  from = current;
+  current = key;
+  dir = flags.page === 'order' ? Math.sign(b - a) : 1;
+  move.Snap(0);
+  fade.Snap(0);
+  out.Snap(0);
+  move.To(1);
+  fade.To(1);
+  out.To(1);
+  for (const tab of tabs) {
+    const on = tab.key === key ? 1 : 0;
+    tab.size.To(on);
+    tab.tint.To(on);
+  }
+  if (flags.pop) {
+    const tab = tabs[b];
+    tab.pop.Snap(.72);
+    tab.pop.To(1);
+  }
+  trail = b > a ? left : right;
+  hold = .06;
+  Kick();
+}
+
+function Kick() {
+  if (!raf) {
+    last = 0;
+    raf = requestAnimationFrame(Frame);
+  }
+}
+function Frame(now) {
+  const real = last ? Math.min(now - last, 48) / 1000 : 0;
+  last = now;
+  Advance(real * speed);
+  raf = hold > 0 || springs.some(s => !s.idle) ? requestAnimationFrame(Frame) : 0;
+}
+function Advance(dt) {
+  for (const s of springs) s.Step(dt);
+  hold = Math.max(0, hold - dt);
+  Render();
+}
+function Place(el, { x = 0, scale = 1, alpha = 1, z = 'auto' }) {
+  el.style.transform = `translateX(${Px(x)}) scale(${scale.toFixed(4)})`;
+  el.style.opacity = Clamp(alpha).toFixed(3);
+  el.style.zIndex = z;
+}
+function PageState(role) {
+  const m = move.v, f = Clamp(fade.v), shift = width / 6;
+  if (flags.page === 'fade') {
+    if (role === 'in') return { scale: Lerp(.92, 1, m), alpha: Clamp((f - .4) / .6), z: 2 };
+    return { alpha: 1 - Clamp(out.v), z: 1 };
+  }
+  if (flags.page === 'cross') return role === 'in' ? { alpha: f, z: 2 } : { alpha: 1 - f, z: 1 };
+  if (role === 'in') return { x: dir * shift * (1 - m), alpha: f, z: 2 };
+  return { x: -dir * shift * m, alpha: 1 - f, z: 1 };
+}
+function Layout() {
+  let x = 8;
+  const rects = tabs.map(tab => {
+    const s = tab.size.v, pad = Lerp(12, 20, s), label = tab.labelWidth * Clamp(s, 0, 1.2);
+    const w = 24 + 2 * pad + label;
+    const rect = { x, w, pad, label };
+    x += w;
+    return rect;
+  });
+  return { rects, total: x + 8 };
+}
+function Render() {
+  const moving = from && !(move.idle && fade.idle && out.idle);
+  if (!moving) from = null;
+  for (const key in pages) {
+    const el = pages[key], role = key === current ? 'in' : key === from ? 'out' : null;
+    el.hidden = !role;
+    el.inert = role !== 'in';
+    if (role) Place(el, moving ? PageState(role) : {});
+  }
+
+  const { rects, total } = Layout();
+  nav.style.width = Px(total);
+  nav.style.left = Px((width - total) / 2);
+  tabs.forEach((tab, i) => {
+    const r = rects[i], t = Clamp(tab.tint.v), on = tab.key === current;
+    Object.assign(tab.el.style, { left: Px(r.x), width: Px(r.w), paddingLeft: Px(r.pad) });
+    tab.lb.style.width = Px(Math.max(0, r.label));
+    tab.lb.style.opacity = t.toFixed(3);
+    tab.bg.style.opacity = flags.travel ? 0 : t.toFixed(3);
+    tab.el.style.color = `color-mix(in srgb, var(--bonpc) ${(t * 100).toFixed(1)}%, var(--onv))`;
+    tab.icon.style.transform = `scale(${tab.pop.v.toFixed(4)})`;
+    tab.el.setAttribute('aria-selected', on);
+    tab.el.tabIndex = on ? 0 : -1;
+  });
+  const target = rects[Index(current)];
+  if (trail !== left || hold === 0) left.To(target.x);
+  if (trail !== right || hold === 0) right.To(target.x + target.w);
+  ind.hidden = !flags.travel;
+  ind.style.left = Px(left.v);
+  ind.style.width = Px(Math.max(48, right.v - left.v));
+}
+
+nav.addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const next = tabs[(Index(current) + step + tabs.length) % tabs.length];
+  Select(next.key);
+  next.el.focus();
+});
+function ApplyFlags() {
+  flags.page = document.querySelector('[name="page"]:checked').value;
+  for (const input of document.querySelectorAll('[data-flag]')) flags[input.dataset.flag] = input.checked;
+  Kick();
+}
+for (const input of document.querySelectorAll('[name="page"], [data-flag]')) input.addEventListener('change', ApplyFlags);
+for (const [id, on] of [['allOff', false], ['allOn', true]]) $(id).addEventListener('click', () => {
+  document.querySelector(`[name="page"][value="${on ? 'order' : 'cross'}"]`).checked = true;
+  for (const input of document.querySelectorAll('[data-flag]')) input.checked = on;
+  ApplyFlags();
+});
+$('tour').addEventListener('click', () => {
+  clearTimeout(timer);
+  const steps = ['search', 'library', 'home', 'library', 'search', 'home'];
+  const Next = () => {
+    if (!steps.length) return;
+    Select(steps.shift());
+    timer = setTimeout(Next, 900 / speed);
+  };
+  Next();
+});
+for (const input of document.querySelectorAll('[name="speed"]')) input.addEventListener('change', () => speed = +input.value);
+function SetTheme(theme) {
+  phone.dataset.theme = theme;
+  document.querySelector(`[name="theme"][value="${theme}"]`).checked = true;
+}
+for (const input of document.querySelectorAll('[name="theme"]')) input.addEventListener('change', () => SetTheme(input.value));
+
+function SelfTest() {
+  const Check = (ok, name) => { if (!ok) throw new Error('selftest failed: ' + name); };
+  const Rest = () => { for (let i = 0; i < 2000; i++) { Advance(.004); if (hold === 0 && springs.every(s => s.idle)) return; } };
+  const Steps = n => { for (let i = 0; i < n; i++) Advance(.004); };
+  flags.page = 'cross';
+  Select('library');
+  Steps(10);
+  Check(PageState('in').x === undefined && PageState('in').alpha < 1, 'today a tab switch only fades');
+  Rest();
+  Check(!from && pages.home.hidden && !pages.library.hidden, 'old page leaves');
+  Select('home');
+  Rest();
+  flags.page = 'order';
+  Select('library');
+  Check(dir === 1, 'library enters from the right');
+  Rest();
+  Select('home');
+  Check(dir === -1, 'home returns from the left');
+  Steps(10);
+  Check(PageState('in').x < 0 && PageState('out').x > 0, 'pages move with the tab order');
+  Rest();
+  flags.page = 'fade';
+  Select('search');
+  Steps(8);
+  const early = PageState('in'), gone = PageState('out');
+  Check(early.x === undefined && early.scale < 1, 'fade through does not move sideways');
+  Steps(30);
+  Check(PageState('out').alpha < gone.alpha && PageState('out').alpha < .1, 'old tab fades out first');
+  Rest();
+  Check(pages.home.hidden && !pages.search.hidden && +pages.search.style.opacity === 1, 'fade through ends on the new tab');
+  const { rects } = Layout(), selected = rects[Index('search')];
+  Check(Math.abs(left.v - selected.x) < .5 && Math.abs(right.v - selected.x - selected.w) < .5, 'indicator rests on the selected tab');
+  Check(tabs.every(tab => tab.size.v === (tab.key === 'search' ? 1 : 0)), 'only the selected tab shows its label');
+  Select('library');
+  Steps(4);
+  Check(tabs[2].pop.v < 1, 'new icon bounces');
+  let peak = 0;
+  for (let i = 0; i < 80; i++) {
+    Steps(1);
+    peak = Math.max(peak, right.v - left.v);
+  }
+  Check(peak > Math.max(selected.w, Layout().rects[2].w) + 8, 'indicator stretches while it moves');
+  Rest();
+  Select('home');
+  Rest();
+  Select('search');
+  raf = requestAnimationFrame(Frame);
+  for (let i = 0; i < 80; i++) Frame(1000 + i * 16);
+  Check(!from && +pages.search.style.opacity === 1 && move.idle, 'frame loop finishes a tap');
+  Select('home');
+  Rest();
+  document.title = 'selftest ok';
+}
+
+const Row = id => `<div class="prow"><span class="art ${id}"></span><div><b class="clip">${SONGS[id][0]}</b><span class="clip">${SONGS[id][1]}</span></div></div>`;
+for (const el of document.querySelectorAll('[data-rows]')) el.innerHTML = el.dataset.rows.split(',').map(Row).join('');
+for (const svg of document.querySelectorAll('[data-icon]')) {
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<path fill-rule="evenodd" d="${ICONS[svg.dataset.icon]}"/>`;
+}
+width = phone.clientWidth || 360;
+for (const tab of tabs) tab.labelWidth = Math.ceil(tab.lb.firstChild.getBoundingClientRect().width) + 1;
+Render();
+for (const s of [left, right]) s.Snap(s.t);
+const hash = location.hash;
+if (hash.includes('light')) SetTheme('light');
+if (hash.includes('today')) $('allOff').click();
+if (hash.includes('selftest')) SelfTest();
+const held = /(search|library)@(\d+)/.exec(hash);
+if (held) {
+  Select(held[1]);
+  for (let i = 0; i < +held[2]; i++) Advance(.004);
+}
+Render();
+new ResizeObserver(() => {
+  if (phone.clientWidth === width) return;
+  width = phone.clientWidth;
+  Render();
+}).observe(phone);
+})();
+</script>
+</html>

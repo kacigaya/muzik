@@ -2,6 +2,20 @@
 
 package app.muzik.ui
 
+import kotlin.math.sign
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.runtime.mutableStateListOf
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Badge
 import androidx.compose.material3.SegmentedListItem
@@ -66,7 +80,9 @@ import androidx.compose.material3.FilterChip
 import app.muzik.data.TopResult
 import app.muzik.data.songsBy
 import app.muzik.data.topResult
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -202,6 +218,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import app.muzik.R
 import app.muzik.data.Artist
@@ -238,6 +255,15 @@ import kotlinx.serialization.json.Json
 @Serializable data object SettingsKey : NavKey
 
 private val TOP_LEVEL = listOf(HomeKey, SearchKey, LibraryKey)
+private const val TAB_METADATA = "muzik.tab"
+
+private fun Scene<NavKey>.tab(): Int? = (previousEntries + entries).lastOrNull { TAB_METADATA in it.metadata }?.metadata?.get(TAB_METADATA) as? Int
+
+private fun AnimatedContentTransitionScope<Scene<NavKey>>.tabSide(): Int? {
+    val from = initialState.tab() ?: return null
+    val to = targetState.tab() ?: return null
+    return (to - from).sign.takeIf { it != 0 }
+}
 private val TABS = listOf(
     Triple(HomeKey, "Home", R.drawable.ic_home),
     Triple(SearchKey, "Search", R.drawable.ic_search),
@@ -258,6 +284,12 @@ private fun listPadding() = PaddingValues(bottom = 16.dp + LocalMiniPlayerInset.
 fun MuzikRoot(model: MuzikViewModel) {
     val backStack = rememberNavBackStack(HomeKey)
     val currentScreen = backStack.lastOrNull()
+    val currentTab = backStack.lastOrNull { it in TOP_LEVEL }
+    val showTab: (NavKey) -> Unit = { key ->
+        backStack.clear()
+        backStack.add(HomeKey)
+        if (key != HomeKey) backStack.add(key)
+    }
     LaunchedEffect(currentScreen) {
         if (currentScreen != ImportPlaylistKey) model.resetPlaylistImport()
     }
@@ -338,10 +370,14 @@ fun MuzikRoot(model: MuzikViewModel) {
     val back: (() -> Unit)? = if (twoPane) null else ({ backStack.removeAt(backStack.lastIndex) })
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    val placeholder = remember(fade) {
-        ListDetailSceneStrategy.listPane(detailPlaceholder = {
+    val tabMetadata = remember {
+        val list = ListDetailSceneStrategy.listPane(detailPlaceholder = {
             PaneCard { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message("Pick something to see it here.") } }
-        }) + NavDisplay.transitionSpec { fadeIn(fade) togetherWith fadeOut(fade) }
+        })
+        TOP_LEVEL.mapIndexed { index, key -> key to list + (TAB_METADATA to index) }.toMap()
+    }
+    val pageSlide: (Int) -> ContentTransform = { side ->
+        slideInHorizontally(slide) { it / 6 * side } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { -it / 6 * side } + fadeOut(fade)
     }
     val detail = remember { ListDetailSceneStrategy.detailPane() }
     val backCard = rememberBackCard { backStack.size }
@@ -353,18 +389,16 @@ fun MuzikRoot(model: MuzikViewModel) {
     val submittedQuery by model.searchQuery.collectAsState()
     val searchDraft = rememberTextFieldState(submittedQuery)
     val openSearch = {
-        if (backStack.firstOrNull() != SearchKey) searchDraft.setTextAndPlaceCursorAtEnd(submittedQuery)
+        if (currentTab != SearchKey) searchDraft.setTextAndPlaceCursorAtEnd(submittedQuery)
         searchTaps++
-        backStack.clear()
-        backStack.add(SearchKey)
+        showTab(SearchKey)
         Unit
     }
     val selectTab: (NavKey) -> Unit = { key ->
         if (key == SearchKey) {
             openSearch()
         } else {
-            backStack.clear()
-            backStack.add(key)
+            showTab(key)
         }
     }
     val openArtist: (Track) -> Unit = { track ->
@@ -390,7 +424,7 @@ fun MuzikRoot(model: MuzikViewModel) {
             navigationSuiteItems = {
                 for ((key, label, icon) in TABS) {
                     item(
-                        selected = backStack.firstOrNull() == key,
+                        selected = currentTab == key,
                         onClick = { selectTab(key) },
                         icon = { Icon(painterResource(icon), null) },
                         label = { Text(label) },
@@ -416,15 +450,11 @@ fun MuzikRoot(model: MuzikViewModel) {
                         entryDecorators = listOfNotNull(rememberSaveableStateHolderNavEntryDecorator(), paneCard.takeIf { twoPane }, pageCard),
                         sceneStrategies = listOf(strategy),
                         modifier = Modifier.fillMaxSize(),
-                        transitionSpec = {
-                            slideInHorizontally(slide) { it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { -it / 6 } + fadeOut(fade)
-                        },
-                        popTransitionSpec = {
-                            slideInHorizontally(slide) { -it / 6 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { it / 6 } + fadeOut(fade)
-                        },
+                        transitionSpec = { pageSlide(tabSide() ?: 1) },
+                        popTransitionSpec = { pageSlide(tabSide() ?: -1) },
                         predictivePopTransitionSpec = { BackCardTransform },
                         entryProvider = entryProvider {
-                            entry<HomeKey>(metadata = placeholder) {
+                            entry<HomeKey>(metadata = tabMetadata.getValue(HomeKey)) {
                                 HomeScreen(
                                     model, actions,
                                     selectedMix = (currentScreen as? MixKey)?.seed?.track?.id?.takeIf { twoPane },
@@ -434,7 +464,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                                     onRestore = { model.clearBackupStatus(); openDetail(SettingsKey) },
                                 )
                             }
-                            entry<SearchKey>(metadata = placeholder) {
+                            entry<SearchKey>(metadata = tabMetadata.getValue(SearchKey)) {
                                 SearchScreen(
                                     model, actions, searchDraft, submittedQuery, searchTaps,
                                     isCurrent = currentScreen == SearchKey,
@@ -442,7 +472,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                                     openArtist = { openDetail(ArtistKey(it)) },
                                 )
                             }
-                            entry<LibraryKey>(metadata = placeholder) {
+                            entry<LibraryKey>(metadata = tabMetadata.getValue(LibraryKey)) {
                                 LibraryScreen(model, currentScreen.takeIf { twoPane }, openDetail, onSearch = openSearch)
                             }
                             entry<SettingsKey>(metadata = detail) {
@@ -490,7 +520,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = miniSpace + barSpace))
                 if (floatingBar) {
                     FloatingNavBar(
-                        backStack.firstOrNull(),
+                        currentTab,
                         selectTab,
                         Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = FloatingToolbarDefaults.ScreenOffset),
                     )
@@ -525,37 +555,92 @@ private fun FloatingNavBar(selected: NavKey?, onSelect: (NavKey) -> Unit, modifi
         val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
         val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val scheme = MaterialTheme.colorScheme
-        for ((key, label, icon) in TABS) {
-            val on = selected == key
-            val padding by animateDpAsState(if (on) 20.dp else 12.dp, spatial, label = "tab padding")
-            val container by animateColorAsState(if (on) scheme.primaryContainer else Color.Transparent, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab container")
-            val content by animateColorAsState(if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab content")
-            Row(
-                Modifier.height(48.dp).clip(CircleShape).background(container)
-                    .selectable(on, role = Role.Tab) { onSelect(key) }
-                    .semantics { contentDescription = label }
-                    .padding(horizontal = padding)
-                    .animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(icon), null, Modifier.size(24.dp), tint = content)
-                AnimatedVisibility(
-                    on,
-                    enter = fadeIn(effects) + expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
-                    exit = fadeOut(effects) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+        val slots = remember { mutableStateListOf<Rect?>().apply { repeat(TABS.size) { add(null) } } }
+        val indicator = rememberTabIndicator(TABS.indexOfFirst { it.first == selected }, slots)
+        Row(Modifier.drawBehind { indicator.draw(this, scheme.primaryContainer) }) {
+            TABS.forEachIndexed { index, (key, label, icon) ->
+                val on = selected == key
+                val padding by animateDpAsState(if (on) 20.dp else 12.dp, spatial, label = "tab padding")
+                val content by animateColorAsState(if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab content")
+                val pop by popScale(on, play = on)
+                Row(
+                    Modifier.height(48.dp).clip(CircleShape)
+                        .onPlaced { coordinates -> coordinates.boundsInParent().let { if (slots[index] != it) slots[index] = it } }
+                        .selectable(on, role = Role.Tab) { onSelect(key) }
+                        .semantics { contentDescription = label }
+                        .padding(horizontal = padding)
+                        .animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelLargeEmphasized,
-                        color = content,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
-                    )
+                    Icon(painterResource(icon), null, Modifier.size(24.dp).graphicsLayer { scaleX = pop; scaleY = pop }, tint = content)
+                    AnimatedVisibility(
+                        on,
+                        enter = fadeIn(effects) + expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                        exit = fadeOut(effects) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelLargeEmphasized,
+                            color = content,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+private class TabIndicator {
+    val left = Animatable(0f)
+    val right = Animatable(0f)
+    var slot by mutableStateOf<Rect?>(null)
+
+    fun draw(scope: DrawScope, color: Color) {
+        val bounds = slot ?: return
+        scope.drawRoundRect(
+            color,
+            topLeft = Offset(left.value, bounds.top),
+            size = Size(right.value - left.value, bounds.height),
+            cornerRadius = CornerRadius(bounds.height / 2f),
+        )
+    }
+}
+
+@Composable
+private fun rememberTabIndicator(index: Int, slots: List<Rect?>): TabIndicator {
+    val indicator = remember { TabIndicator() }
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    var shown by remember { mutableIntStateOf(index) }
+    LaunchedEffect(index) {
+        val from = shown
+        shown = index
+        val start = withFrameMillis { it }
+        snapshotFlow { slots.getOrNull(index) }.filterNotNull().collectLatest { slot ->
+            if (indicator.slot == null || from == index) {
+                indicator.left.snapTo(slot.left)
+                indicator.right.snapTo(slot.right)
+                indicator.slot = slot
+                return@collectLatest
+            }
+            indicator.slot = slot
+            val (lead, trail) = if (index > from) indicator.right to indicator.left else indicator.left to indicator.right
+            val (leadTarget, trailTarget) = if (index > from) slot.right to slot.left else slot.left to slot.right
+            coroutineScope {
+                launch { lead.animateTo(leadTarget, spatial) }
+                launch {
+                    val wait = start + TRAIL_DELAY_MILLIS - withFrameMillis { it }
+                    if (wait > 0) delay(wait)
+                    trail.animateTo(trailTarget, spatial)
+                }
+            }
+        }
+    }
+    return indicator
+}
+
+private const val TRAIL_DELAY_MILLIS = 60L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2219,7 +2304,11 @@ private fun CollectionScreen(
             }
             when (val current = state) {
                 Loadable.Idle, Loadable.Loading -> {
-                    full("actions-loading") { PlayButtons({}, {}, loading = true) { Spacer(Modifier.size(ButtonDefaults.MediumContainerHeight)) } }
+                    full("actions-loading") {
+                        PlayButtons({}, {}, loading = true) {
+                            Box(Modifier.size(ButtonDefaults.MediumContainerHeight).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
+                        }
+                    }
                     full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
                 }
                 is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openCollection(collection) } }
@@ -2250,11 +2339,13 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
     var dragged by remember { mutableStateOf<Int?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
     val back = rememberNavigationEventState(NavigationEventInfo.None)
-    NavigationBackHandler(back, isBackEnabled = true, onBackCompleted = onCancel)
+    var discarding by rememberSaveable { mutableStateOf(false) }
+    val leave = { if (draftName != name || draft.map { it.id } != tracks.map { it.id }) discarding = true else onCancel() }
+    NavigationBackHandler(back, isBackEnabled = true, onBackCompleted = leave)
     Screen(
         "Edit playlist",
         null,
-        leading = { IconButton(onCancel) { Icon(painterResource(R.drawable.ic_close), "Cancel") } },
+        leading = { IconButton(leave) { Icon(painterResource(R.drawable.ic_close), "Cancel") } },
         actions = {
             Button({ onSave(draftName, draft.toList()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(end = 8.dp)) { Text("Done") }
         },
@@ -2349,6 +2440,15 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
     if (renaming) NameDialog("Playlist name", draftName, "Save", { renaming = false }) {
         draftName = it.trim().take(100)
         renaming = false
+    }
+    if (discarding) {
+        AlertDialog(
+            onDismissRequest = { discarding = false },
+            title = { Text("Discard changes?") },
+            text = { Text("Your changes to $name are not saved.") },
+            confirmButton = { TextButton({ discarding = false; onCancel() }) { Text("Discard") } },
+            dismissButton = { TextButton({ discarding = false }) { Text("Keep editing") } },
+        )
     }
 }
 

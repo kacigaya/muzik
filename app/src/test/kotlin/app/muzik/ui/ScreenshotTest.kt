@@ -28,6 +28,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performTextInput
@@ -374,6 +379,67 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun backFromQueueAndLyricsReturnsToThePlayer() {
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000, hasNext = true))
+        show()
+        compose.onNode(openPlayer).performClick()
+        compose.onNodeWithText("Queue").performClick()
+        compose.mainClock.autoAdvance = false
+        val cancelled = backGesture(0.6f)
+        compose.runOnUiThread { cancelled.backCancelled() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Clear").assertExists()
+        for (view in listOf("Queue", "Lyrics")) {
+            if (view == "Lyrics") compose.onNodeWithText(view).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Previous track").assertDoesNotExist()
+            Espresso.pressBack()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Close player").assertExists()
+            compose.onNodeWithContentDescription("Previous track").assertExists()
+        }
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Close player").assertDoesNotExist()
+    }
+
+    @Test
+    fun backFromATabReturnsHome() {
+        show()
+        openTab("Library")
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription("Library") and isSelectable()).assertIsSelected()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription("Home") and isSelectable()).assertIsSelected()
+        compose.onNodeWithContentDescription("Settings").assertDoesNotExist()
+    }
+
+    @Test
+    fun tabPagesEnterFromTheSideOfTheirTab() {
+        show()
+        compose.mainClock.autoAdvance = false
+        openTab("Library")
+        assertTrue(enteringBounds(hasContentDescription("Settings")).right > 411.dp)
+        compose.mainClock.advanceTimeBy(1_000)
+        openTab("Search")
+        assertTrue(enteringBounds(hasSetTextAction()).left < 16.dp)
+        compose.mainClock.advanceTimeBy(1_000)
+    }
+
+    private fun enteringBounds(matcher: SemanticsMatcher): DpRect {
+        repeat(30) {
+            compose.mainClock.advanceTimeByFrame()
+            if (compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()) {
+                compose.mainClock.advanceTimeBy(48)
+                return compose.onNode(matcher).getUnclippedBoundsInRoot()
+            }
+        }
+        throw AssertionError("The page did not appear")
+    }
+
+    @Test
     fun dragDownClosesThePlayerSoItCanOpenAgain() {
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000))
         show()
@@ -442,6 +508,8 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithContentDescription("Download all").assertExists()
         val completed = backGesture(0.4f)
         compose.runOnUiThread { completed.backCompleted() }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithContentDescription("Download all").assertExists()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithContentDescription("Download all").assertDoesNotExist()
         compose.onNodeWithText("Harbor Nights").assertExists()
@@ -492,6 +560,17 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitUntil(5_000) { model.artist.value == Loadable.Loading }
         assertTrue(compose.onAllNodesWithContentDescription("Loading").fetchSemanticsNodes().isNotEmpty())
         capture("artist_loading")
+    }
+
+    @Test
+    fun albumLoading() {
+        model.collectionTracks = { awaitCancellation() }
+        show()
+        search()
+        compose.onNode(chip("Albums")).performClick()
+        compose.onNodeWithText("Harbor Nights").performClick()
+        compose.waitUntil(5_000) { model.collection.value == Loadable.Loading }
+        capture("album_loading")
     }
 
     @Test
@@ -670,6 +749,31 @@ class ScreenshotTest : ScreenshotCase() {
         compose.runOnUiThread { first.config[SemanticsActions.CustomActions].first { it.label == "Move down" }.action() }
         compose.onNodeWithText("Done").performClick()
         awaitRoom { runBlocking { dao.playlistTracks(id).first() }.map { it.title } == listOf("Paper Boats", "Morning Light", "Lanterns") }
+    }
+
+    @Test
+    fun editPlaylistAsksBeforeItDropsChanges() {
+        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
+        runBlocking { dao.addToPlaylist(dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
+        show()
+        openTab("Library")
+        compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
+        compose.onNodeWithText("Road trip").performClick()
+        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("More for Road trip").performClick()
+        compose.onNodeWithText("Edit playlist").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Remove Slow Tide").performClick()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithText("Discard changes?").assertExists()
+        compose.onNodeWithText("Keep editing").performClick()
+        compose.onNodeWithText("Done").assertExists()
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Done").assertDoesNotExist()
+        compose.onAllNodes(hasText("4 songs", substring = true)).onLast().assertExists()
     }
 
     @Test
