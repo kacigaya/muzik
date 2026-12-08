@@ -3,19 +3,6 @@
 package app.muzik.ui
 
 import kotlin.math.sign
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.runtime.mutableStateListOf
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterNotNull
-import androidx.compose.runtime.withFrameMillis
-import androidx.compose.animation.core.Animatable
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Badge
 import androidx.compose.material3.SegmentedListItem
@@ -555,92 +542,37 @@ private fun FloatingNavBar(selected: NavKey?, onSelect: (NavKey) -> Unit, modifi
         val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
         val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val scheme = MaterialTheme.colorScheme
-        val slots = remember { mutableStateListOf<Rect?>().apply { repeat(TABS.size) { add(null) } } }
-        val indicator = rememberTabIndicator(TABS.indexOfFirst { it.first == selected }, slots)
-        Row(Modifier.drawBehind { indicator.draw(this, scheme.primaryContainer) }) {
-            TABS.forEachIndexed { index, (key, label, icon) ->
-                val on = selected == key
-                val padding by animateDpAsState(if (on) 20.dp else 12.dp, spatial, label = "tab padding")
-                val content by animateColorAsState(if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab content")
-                val pop by popScale(on, play = on)
-                Row(
-                    Modifier.height(48.dp).clip(CircleShape)
-                        .onPlaced { coordinates -> coordinates.boundsInParent().let { if (slots[index] != it) slots[index] = it } }
-                        .selectable(on, role = Role.Tab) { onSelect(key) }
-                        .semantics { contentDescription = label }
-                        .padding(horizontal = padding)
-                        .animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
-                    verticalAlignment = Alignment.CenterVertically,
+        for ((key, label, icon) in TABS) {
+            val on = selected == key
+            val padding by animateDpAsState(if (on) 20.dp else 12.dp, spatial, label = "tab padding")
+            val container by animateColorAsState(if (on) scheme.primaryContainer else Color.Transparent, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab container")
+            val content by animateColorAsState(if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab content")
+            Row(
+                Modifier.height(48.dp).clip(CircleShape).background(container)
+                    .selectable(on, role = Role.Tab) { onSelect(key) }
+                    .semantics { contentDescription = label }
+                    .padding(horizontal = padding)
+                    .animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(icon), null, Modifier.size(24.dp), tint = content)
+                AnimatedVisibility(
+                    on,
+                    enter = fadeIn(effects) + expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                    exit = fadeOut(effects) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
                 ) {
-                    Icon(painterResource(icon), null, Modifier.size(24.dp).graphicsLayer { scaleX = pop; scaleY = pop }, tint = content)
-                    AnimatedVisibility(
-                        on,
-                        enter = fadeIn(effects) + expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
-                        exit = fadeOut(effects) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
-                    ) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelLargeEmphasized,
-                            color = content,
-                            maxLines = 1,
-                            modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
-                        )
-                    }
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        color = content,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
+                    )
                 }
             }
         }
     }
 }
-
-private class TabIndicator {
-    val left = Animatable(0f)
-    val right = Animatable(0f)
-    var slot by mutableStateOf<Rect?>(null)
-
-    fun draw(scope: DrawScope, color: Color) {
-        val bounds = slot ?: return
-        scope.drawRoundRect(
-            color,
-            topLeft = Offset(left.value, bounds.top),
-            size = Size(right.value - left.value, bounds.height),
-            cornerRadius = CornerRadius(bounds.height / 2f),
-        )
-    }
-}
-
-@Composable
-private fun rememberTabIndicator(index: Int, slots: List<Rect?>): TabIndicator {
-    val indicator = remember { TabIndicator() }
-    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    var shown by remember { mutableIntStateOf(index) }
-    LaunchedEffect(index) {
-        val from = shown
-        shown = index
-        val start = withFrameMillis { it }
-        snapshotFlow { slots.getOrNull(index) }.filterNotNull().collectLatest { slot ->
-            if (indicator.slot == null || from == index) {
-                indicator.left.snapTo(slot.left)
-                indicator.right.snapTo(slot.right)
-                indicator.slot = slot
-                return@collectLatest
-            }
-            indicator.slot = slot
-            val (lead, trail) = if (index > from) indicator.right to indicator.left else indicator.left to indicator.right
-            val (leadTarget, trailTarget) = if (index > from) slot.right to slot.left else slot.left to slot.right
-            coroutineScope {
-                launch { lead.animateTo(leadTarget, spatial) }
-                launch {
-                    val wait = start + TRAIL_DELAY_MILLIS - withFrameMillis { it }
-                    if (wait > 0) delay(wait)
-                    trail.animateTo(trailTarget, spatial)
-                }
-            }
-        }
-    }
-    return indicator
-}
-
-private const val TRAIL_DELAY_MILLIS = 60L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

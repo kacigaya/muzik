@@ -837,14 +837,14 @@ private fun PlayPauseGlyph(playing: Boolean, modifier: Modifier) {
 }
 
 @Composable
-internal fun popScale(key: Any?, play: Boolean = true): State<Float> {
+private fun popScale(key: Any?): State<Float> {
     val scale = remember { Animatable(1f) }
     var first by remember { mutableStateOf(true) }
     val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     LaunchedEffect(key) {
         if (first) {
             first = false
-        } else if (play) {
+        } else {
             scale.snapTo(0.72f)
             scale.animateTo(1f, spring)
         }
