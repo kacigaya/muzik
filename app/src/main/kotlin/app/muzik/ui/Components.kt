@@ -73,6 +73,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.produceState
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.core.graphics.scale
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import app.muzik.data.ArtworkCrop
@@ -146,13 +147,20 @@ fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape 
     }
 }
 
-fun artworkRequest(context: Context, url: String, size: Int? = null): ImageRequest {
+fun artworkRequest(context: Context, url: String, size: Int? = null, blur: Boolean = false): ImageRequest {
     val crop = artworkCrop(url)
     val frame = isVideoFrame(url)
     return ImageRequest.Builder(context).data(url).apply {
         if (size != null) size(size)
-        if (crop != ArtworkCrop() || frame) transformations(CropFrame(crop, frame))
+        transformations(listOfNotNull(CropFrame(crop, frame).takeIf { crop != ArtworkCrop() || frame }, BlurCover.takeIf { blur }))
     }.build()
+}
+
+private object BlurCover : Transformation() {
+    override val cacheKey = "blur-5"
+
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap =
+        listOf(32, 16, 8, 5, 10, 20, 40, 80, 160, 320).fold(input) { bitmap, side -> bitmap.scale(side, side) }
 }
 
 private class CropFrame(private val crop: ArtworkCrop, private val trim: Boolean) : Transformation() {
