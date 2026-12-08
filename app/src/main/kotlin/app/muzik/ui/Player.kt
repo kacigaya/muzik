@@ -570,6 +570,7 @@ fun sheetTarget(progress: Float, velocity: Float): Float = when {
 
 private class HeardPosition {
     var id = ""
+    var position = 0L
     var fraction = 0f
 }
 
@@ -613,7 +614,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
     val heard = remember { HeardPosition() }
     SideEffect {
         if (shown.track.id != track.id) return@SideEffect
-        if (heard.id == track.id && incoming == null && fraction < heard.fraction - 0.01f) {
+        if (heard.id == track.id && incoming == null && state.positionMs < heard.position - 500) {
             val from = maxOf(heard.fraction, rewind.value)
             scope.launch {
                 rewind.snapTo(from)
@@ -621,6 +622,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
             }
         }
         heard.id = track.id
+        heard.position = state.positionMs
         heard.fraction = fraction
     }
     val lineColor = colors.primary
@@ -704,7 +706,8 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                     if (morph.hidden("seek")) return@drawWithContent
                     val stroke = morph.lineHeight.value.toPx().coerceAtLeast(0f)
                     val center = size.height - stroke / 2
-                    val shownFraction = if (incoming != null) heard.fraction * (1f - page.value) else maxOf(fraction, rewind.value)
+                    val leaving = incoming != null || shown.track.id != track.id
+                    val shownFraction = if (leaving) heard.fraction * (1f - page.value) else maxOf(fraction, rewind.value)
                     scale(if (rtl) -1f else 1f, 1f, Offset(size.width / 2, center)) {
                         drawSongLine(
                             0f, size.width, center, shownFraction, stroke,
