@@ -31,13 +31,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        model.connect()
         model.checkForUpdate()
         setContent {
             MuzikTheme {
                 MuzikRoot(model)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        model.connect()
+    }
+
+    override fun onStop() {
+        model.disconnect()
+        super.onStop()
     }
 }
 

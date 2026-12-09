@@ -28,6 +28,7 @@ import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CacheBitmapLoader
@@ -50,6 +51,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -240,6 +242,8 @@ class AudioResolver(
     }
 }
 
+private const val IDLE_STOP_MS = 15 * 60_000L
+
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
@@ -249,6 +253,8 @@ class PlaybackService : MediaLibraryService() {
     private val recommendations by lazy { getSharedPreferences(RECOMMENDATION_PREFS, MODE_PRIVATE) }
     private val history = PlayHistory()
     private val skips = SkipTracker()
+    private var watch: Job? = null
+    private var ongoing: Boolean? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -269,6 +275,11 @@ class PlaybackService : MediaLibraryService() {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMsForStreaming(60_000, 300_000, 1_000, 2_000)
+                    .build(),
+            )
             .build()
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
@@ -314,6 +325,7 @@ class PlaybackService : MediaLibraryService() {
                         Player.EVENT_IS_PLAYING_CHANGED,
                     )
                 ) savePosition(player)
+                watchPlayback(player)
             }
         })
         scope.launch {
@@ -322,12 +334,6 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             runSleepTimer(app.sleep, SystemClock::elapsedRealtime, { player.pauseAtEndOfMediaItems = it }, player::pause)
-        }
-        scope.launch {
-            while (true) {
-                delay(15_000)
-                if (player.isPlaying) savePosition(player)
-            }
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_logo) })
@@ -353,6 +359,24 @@ class PlaybackService : MediaLibraryService() {
             index,
             saved.getLong("position", 0).coerceAtLeast(0),
         )
+    }
+
+    private fun watchPlayback(player: Player) {
+        val now = player.playWhenReady && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
+        if (now == ongoing) return
+        ongoing = now
+        watch?.cancel()
+        watch = scope.launch {
+            if (now) {
+                while (true) {
+                    delay(15_000)
+                    if (player.isPlaying) savePosition(player)
+                }
+            } else {
+                delay(IDLE_STOP_MS)
+                stopSelf()
+            }
+        }
     }
 
     private fun savePosition(player: Player) {

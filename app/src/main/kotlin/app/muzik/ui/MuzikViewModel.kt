@@ -82,12 +82,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -336,31 +337,42 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playlistTracks(id: Long) = dao.playlistTracks(id)
 
-    private var connecting = false
+    private var connection: Job? = null
 
     fun connect() {
-        if (connecting) return
-        connecting = true
-        viewModelScope.launch {
+        if (connection != null) return
+        connection = viewModelScope.launch {
             val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
-            val connected = MediaController.Builder(app, token).buildAsync().await()
-            controller = connected
-            connected.addListener(object : Player.Listener {
-                override fun onEvents(player: Player, events: Player.Events) = sync()
-                override fun onPlayerError(error: PlaybackException) {
-                    _player.value = _player.value.copy(error = playbackMessage(error))
+            val future = MediaController.Builder(app, token).buildAsync()
+            try {
+                val connected = future.await()
+                controller = connected
+                connected.addListener(object : Player.Listener {
+                    override fun onEvents(player: Player, events: Player.Events) = sync()
+                    override fun onPlayerError(error: PlaybackException) {
+                        _player.value = _player.value.copy(error = playbackMessage(error))
+                    }
+                })
+                sync()
+                _player.map { it.playing }.distinctUntilChanged().collectLatest { playing ->
+                    while (playing) {
+                        delay(500)
+                        _position.value = PlaybackPosition(connected.currentMediaItem?.mediaId.orEmpty(), connected.currentPosition)
+                    }
                 }
-            })
-            sync()
-            while (isActive) {
-                delay(500)
-                if (connected.isPlaying) _position.value = PlaybackPosition(connected.currentMediaItem?.mediaId.orEmpty(), connected.currentPosition)
+            } finally {
+                controller = null
+                MediaController.releaseFuture(future)
             }
         }
     }
 
+    fun disconnect() {
+        connection?.cancel()
+        connection = null
+    }
+
     override fun onCleared() {
-        controller?.release()
         pendingExport?.file?.delete()
     }
 
