@@ -221,6 +221,9 @@ interface MusicDao {
     @Query("SELECT * FROM follows")
     suspend fun followList(): List<MusicCollection>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM follows)")
+    fun hasFollows(): Flow<Boolean>
+
     @Upsert
     suspend fun follow(collection: MusicCollection)
 

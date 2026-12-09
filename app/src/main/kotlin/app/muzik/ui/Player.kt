@@ -303,6 +303,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                 }
                 last = now
             }
+            delay(ANIMATION_FRAME_MS)
         }
     }
     LaunchedEffect(slot) { morph.mini["seek"] = Rect(0f, 0f, slot.width, slot.height) }
