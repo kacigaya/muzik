@@ -178,6 +178,8 @@ fun restoreOrder(current: List<String>, original: List<String>): List<Int> {
     return current.indices.sortedBy { keys[it] }
 }
 
+private val UI_ONLY = SharingStarted.WhileSubscribed(5_000)
+
 class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as MuzikApp
     private val dao = app.dao
@@ -255,9 +257,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         _player.value = state
     }
 
-    val likes = dao.likes().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val likes = dao.likes().stateIn(viewModelScope, UI_ONLY, emptyList())
     val likedIds = dao.likedIds().map { it.toSet() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
-    val playlists = dao.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val playlists = dao.playlists().stateIn(viewModelScope, UI_ONLY, emptyList())
     private val followPreferences = app.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE)
     val followStatuses: StateFlow<Map<String, FollowStatus>> = callbackFlow {
         val read = { trySend(followStatus(followPreferences.all, System.currentTimeMillis())) }
@@ -265,13 +267,13 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         read()
         followPreferences.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { followPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    }.stateIn(viewModelScope, UI_ONLY, emptyMap())
     val downloads = dao.downloads().map { rows -> rows.associate { it.trackId to it.state } }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap<String, DownloadState>())
-    val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, UI_ONLY, emptyMap<String, DownloadState>())
+    val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, UI_ONLY, emptyList())
     val downloadMatches: StateFlow<List<Track>> = combine(_search, _searchQuery, downloadedTracks) { search, query, tracks ->
         if (search !is Loadable.Failed || query.isBlank()) emptyList() else tracks.filter { it.matches(query) }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    }.stateIn(viewModelScope, UI_ONLY, emptyList())
     val follows = dao.follows().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val _backup = MutableStateFlow<Loadable<String>>(Loadable.Idle)
     val backup = _backup.asStateFlow()
@@ -315,9 +317,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val recentlyPlayed: StateFlow<List<Track>> = _recentlyPlayed.asStateFlow()
     private val _historyLoaded = MutableStateFlow(false)
     val historyLoaded: StateFlow<Boolean> = _historyLoaded.asStateFlow()
-    val mostPlayed = dao.mostPlayed().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val playedArtists = dao.playedArtists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val hidden = dao.hidden().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val mostPlayed = dao.mostPlayed().stateIn(viewModelScope, UI_ONLY, emptyList())
+    val playedArtists = dao.playedArtists().stateIn(viewModelScope, UI_ONLY, emptyList())
+    val hidden = dao.hidden().stateIn(viewModelScope, UI_ONLY, emptyList())
 
     init {
         viewModelScope.launch {
@@ -550,7 +552,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             if (_suggestions.value !is Loadable.Ready) _suggestions.value = Loadable.Loading
             val result = load {
                 val input = recommendationInput()
-                val seeds = recommendationSeeds(latest, input.stats, input.now)
+                val seeds = withContext(Dispatchers.Default) { recommendationSeeds(latest, input.stats, input.now) }
                 recommendFrom(seeds, input, played).also {
                     ensureActive()
                     lastSeeds = seeds
@@ -621,8 +623,11 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         return RecommendationInput(if (learn) stats else stats.map { it.copy(skipCount = 0) }, dao.hiddenList(), now)
     }
 
-    private suspend fun recommendFrom(seeds: List<Seed>, input: RecommendationInput, exclude: Set<String>) =
-        recommend(radios(seeds), input.stats, input.hidden, exclude, _newArtists.value)
+    private suspend fun recommendFrom(seeds: List<Seed>, input: RecommendationInput, exclude: Set<String>): Recommendations {
+        val radios = radios(seeds)
+        val newArtists = _newArtists.value
+        return withContext(Dispatchers.Default) { recommend(radios, input.stats, input.hidden, exclude, newArtists) }
+    }
 
     private suspend fun radios(seeds: List<Seed>): List<Pair<Seed, List<Track>>> = coroutineScope {
         val results = seeds.map { seed ->

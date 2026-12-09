@@ -29,13 +29,21 @@ import app.muzik.download.partialFile
 import app.muzik.playback.AudioResolver
 import app.muzik.playback.Sleep
 import app.muzik.playback.openAudioCache
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-class MuzikApp : Application(), Configuration.Provider {
+class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Factory {
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
+
+    override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
+        .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.1).build() }
+        .build()
 
     lateinit var database: MuzikDatabase
         private set

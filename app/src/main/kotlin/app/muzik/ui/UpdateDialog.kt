@@ -1,5 +1,6 @@
 package app.muzik.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -34,7 +34,7 @@ internal fun releaseNotes(markdown: String): String = markdown.lines()
 
 @Composable
 internal fun UpdateDialog(model: MuzikViewModel) {
-    val state by model.update.collectAsState()
+    val state by model.update.collectAsStateWithLifecycle()
     val update = when (val current = state) {
         UpdateState.None -> return
         is UpdateState.Available -> current.update

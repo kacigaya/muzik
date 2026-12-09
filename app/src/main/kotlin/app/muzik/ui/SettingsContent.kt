@@ -1,5 +1,6 @@
 package app.muzik.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,11 +42,11 @@ private const val SOURCE_URL = "https://github.com/kacigaya/muzik"
 
 @Composable
 internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSuggestions: () -> Unit) {
-    val learnFromSkips by model.learnFromSkips.collectAsState()
-    val newArtists by model.newArtists.collectAsState()
-    val hidden by model.hidden.collectAsState()
-    val backup by model.backup.collectAsState()
-    val updateCheck by model.updateCheck.collectAsState()
+    val learnFromSkips by model.learnFromSkips.collectAsStateWithLifecycle()
+    val newArtists by model.newArtists.collectAsStateWithLifecycle()
+    val hidden by model.hidden.collectAsStateWithLifecycle()
+    val backup by model.backup.collectAsStateWithLifecycle()
+    val updateCheck by model.updateCheck.collectAsStateWithLifecycle()
     val busy = backup == Loadable.Loading
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
         if (it != null) model.saveBackup(it)

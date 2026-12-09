@@ -1,5 +1,6 @@
 package app.muzik.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,9 +44,9 @@ import app.muzik.data.HiddenKind
 
 @Composable
 internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
-    val learnFromSkips by model.learnFromSkips.collectAsState()
-    val newArtists by model.newArtists.collectAsState()
-    val hidden by model.hidden.collectAsState()
+    val learnFromSkips by model.learnFromSkips.collectAsStateWithLifecycle()
+    val newArtists by model.newArtists.collectAsStateWithLifecycle()
+    val hidden by model.hidden.collectAsStateWithLifecycle()
     var clearing by rememberSaveable { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp + LocalMiniPlayerInset.current)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -2,6 +2,7 @@
 
 package app.muzik.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,9 +86,9 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Unit) {
-    val state by model.playlistImport.collectAsState()
-    val progress by model.importProgress.collectAsState()
-    val saveState by model.importSave.collectAsState()
+    val state by model.playlistImport.collectAsStateWithLifecycle()
+    val progress by model.importProgress.collectAsStateWithLifecycle()
+    val saveState by model.importSave.collectAsStateWithLifecycle()
     val saving = saveState == Loadable.Loading
     val review = (state as? Loadable.Ready)?.value
     var name by rememberSaveable(review?.name) { mutableStateOf(review?.name.orEmpty().take(100)) }

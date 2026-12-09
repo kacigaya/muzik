@@ -2,6 +2,7 @@
 
 package app.muzik.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.SeekableTransitionState
 import app.muzik.data.artworkCandidates
@@ -146,7 +147,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -217,16 +217,17 @@ import kotlinx.coroutines.delay
 
 val MINI_PLAYER_HEIGHT = 64.dp
 private const val VIEW_BACK_PREVIEW = 0.35f
+private const val PLAYER_COVER_PX = 544
 
 @Composable
 private fun positionOf(model: MuzikViewModel, state: PlayerState): Long {
-    val tick by model.position.collectAsState()
+    val tick by model.position.collectAsStateWithLifecycle()
     return if (tick.trackId.isNotEmpty() && tick.trackId == state.current?.id) tick.ms else state.positionMs
 }
 
 @Composable
 fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: Boolean, openArtist: (Track) -> Unit, onOpenChange: (Boolean) -> Unit) {
-    val state by model.player.collectAsState()
+    val state by model.player.collectAsStateWithLifecycle()
     if (state.current == null) return
     val scope = rememberCoroutineScope()
     val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -514,6 +515,7 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState) {
                 }
             },
             shape = RectangleShape,
+            maxPx = PLAYER_COVER_PX,
         )
     }
     val playFrom = morph.mini["play"]
@@ -1061,8 +1063,8 @@ private fun Playing(
     openArtist: (Track) -> Unit,
 ) {
     val track = state.current ?: return
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
+    val liked by model.likedIds.collectAsStateWithLifecycle()
+    val downloads by model.downloads.collectAsStateWithLifecycle()
     var menu by rememberSaveable { mutableStateOf(false) }
     var sleeping by rememberSaveable { mutableStateOf(false) }
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
@@ -1098,6 +1100,7 @@ private fun Playing(
                             scaleX = rest.value
                             scaleY = rest.value
                         },
+                    maxPx = PLAYER_COVER_PX,
                     shape = PlayerArtworkShape,
                 )
             }
@@ -1326,7 +1329,7 @@ private fun ShuffleButton(on: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun SleepSheet(model: MuzikViewModel, onDismiss: () -> Unit) {
-    val sleep by model.sleep.collectAsState()
+    val sleep by model.sleep.collectAsStateWithLifecycle()
     ActionSheet(
         onDismiss = onDismiss,
         header = { SheetTitle("Sleep timer") },
@@ -1344,7 +1347,7 @@ private fun SleepSheet(model: MuzikViewModel, onDismiss: () -> Unit) {
 
 @Composable
 private fun SleepStatus(model: MuzikViewModel) {
-    val sleep by model.sleep.collectAsState()
+    val sleep by model.sleep.collectAsStateWithLifecycle()
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(sleep) {
         while (sleep is Sleep.At) {
@@ -1358,8 +1361,8 @@ private fun SleepStatus(model: MuzikViewModel) {
 @Composable
 private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
     val track = state.current ?: return
-    val lyrics by model.lyrics.collectAsState()
-    val offset by model.lyricsOffset.collectAsState()
+    val lyrics by model.lyrics.collectAsStateWithLifecycle()
+    val offset by model.lyricsOffset.collectAsStateWithLifecycle()
     val synced = (lyrics as? Loadable.Ready)?.value?.synced == true
     Box(Modifier.fillMaxSize()) {
         when (val current = lyrics) {

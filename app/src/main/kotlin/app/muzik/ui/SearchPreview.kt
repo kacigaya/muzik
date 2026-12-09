@@ -1,5 +1,6 @@
 package app.muzik.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +78,7 @@ internal fun SearchPreview(
     hideKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val loaded by model.searchPreview.collectAsState()
+    val loaded by model.searchPreview.collectAsStateWithLifecycle()
     val preview = loaded.takeIf { it.query == query } ?: SearchPreviewState(
         query, library = Loadable.Loading, songs = Loadable.Loading, albums = Loadable.Loading, artists = Loadable.Loading,
     )
@@ -89,8 +89,8 @@ internal fun SearchPreview(
     val artist = (preview.artists as? Loadable.Ready)?.value?.firstOrNull()
     val artistPending = preview.artists == Loadable.Loading
     val terms = preview.suggestions(recent)
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
+    val liked by model.likedIds.collectAsStateWithLifecycle()
+    val downloads by model.downloads.collectAsStateWithLifecycle()
     val pending = preview.library == Loadable.Loading || preview.songs == Loadable.Loading || preview.albums == Loadable.Loading
     val firstLibrary = library.firstOrNull()
     val firstSong = songs.firstOrNull()?.takeIf { firstLibrary == null && preview.library != Loadable.Loading }
