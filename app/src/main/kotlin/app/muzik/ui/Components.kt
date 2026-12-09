@@ -122,7 +122,7 @@ fun formatTime(millis: Long): String {
 }
 
 @Composable
-fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape = artworkShape(size)) {
+fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape = artworkShape(size), maxPx: Int = Int.MAX_VALUE) {
     Box(
         modifier.size(size).clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
@@ -131,7 +131,7 @@ fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape 
         if (url == null) {
             Icon(painterResource(R.drawable.ic_music_note), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            val px = with(LocalDensity.current) { size.roundToPx() }
+            val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtMost(maxPx)
             val context = LocalContext.current
             val candidates = remember(url, px) { artworkCandidates(url, px) }
             var attempt by remember(candidates) { mutableIntStateOf(0) }

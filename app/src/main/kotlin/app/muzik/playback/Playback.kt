@@ -46,6 +46,13 @@ import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.data.mediaArtworkUrl
 import app.muzik.data.squareArtwork
+import coil3.SingletonImageLoader
+import coil3.request.CachePolicy
+import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -58,6 +65,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -95,6 +103,17 @@ internal class SquareArtworkLoader(private val loader: BitmapLoader) : BitmapLoa
 
     override fun loadBitmapFromMetadata(metadata: MediaMetadata): ListenableFuture<Bitmap>? =
         metadata.artworkData?.let(::decodeBitmap) ?: metadata.artworkUri?.let(::loadBitmap)
+}
+
+@OptIn(UnstableApi::class)
+internal class CoilBitmapLoader(private val context: Context, private val scope: CoroutineScope, decoder: BitmapLoader) : BitmapLoader by decoder {
+    override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = scope.future {
+        val request = ImageRequest.Builder(context).data(uri.toString()).allowHardware(false).memoryCachePolicy(CachePolicy.DISABLED).build()
+        when (val result = SingletonImageLoader.get(context).execute(request)) {
+            is SuccessResult -> result.image.toBitmap()
+            is ErrorResult -> throw IOException("Could not load artwork.", result.throwable)
+        }
+    }
 }
 
 internal class PlayHistory {
@@ -339,7 +358,7 @@ class PlaybackService : MediaLibraryService() {
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_logo) })
         session = MediaLibrarySession.Builder(this, player, LibraryCallback(app, scope) { savedItems(app) })
             .setSessionActivity(open)
-            .setBitmapLoader(CacheBitmapLoader(SquareArtworkLoader(DataSourceBitmapLoader(this))))
+            .setBitmapLoader(CacheBitmapLoader(SquareArtworkLoader(CoilBitmapLoader(this, scope, DataSourceBitmapLoader(this)))))
             .build()
     }
 

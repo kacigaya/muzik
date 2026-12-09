@@ -145,7 +145,7 @@ abstract class ScreenshotCase {
             findLyrics = { sampleLyrics }
             artistPage = { ArtistPage(tracks.take(2), listOf(album)) }
             relatedTracks = { tracks.drop(2) }
-        }
+        }.keepFlowsActive()
 
     protected fun show() {
         compose.setContent {

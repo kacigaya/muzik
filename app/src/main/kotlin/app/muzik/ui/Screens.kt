@@ -2,6 +2,7 @@
 
 package app.muzik.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.sign
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Badge
@@ -175,7 +176,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -282,12 +282,12 @@ fun MuzikRoot(model: MuzikViewModel) {
     LaunchedEffect(currentScreen) {
         if (currentScreen != ImportPlaylistKey) model.resetPlaylistImport()
     }
-    val player by model.player.collectAsState()
-    val playlists by model.playlists.collectAsState()
+    val player by model.player.collectAsStateWithLifecycle()
+    val playlists by model.playlists.collectAsStateWithLifecycle()
     var nowPlaying by rememberSaveable { mutableStateOf(false) }
     var addToPlaylist by rememberSaveable(stateSaver = TrackListSaver) { mutableStateOf<List<Track>?>(null) }
     val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mp4"), model::finishExport)
-    val exportName by model.exportDocument.collectAsState()
+    val exportName by model.exportDocument.collectAsStateWithLifecycle()
     LaunchedEffect(exportName) {
         exportName?.let { name ->
             model.exportPickerOpened()
@@ -298,7 +298,7 @@ fun MuzikRoot(model: MuzikViewModel) {
             }
         }
     }
-    val exportStatus by model.exportStatus.collectAsState()
+    val exportStatus by model.exportStatus.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     LaunchedEffect(exportStatus) {
@@ -375,7 +375,7 @@ fun MuzikRoot(model: MuzikViewModel) {
     val paneColor = MaterialTheme.colorScheme.surfaceContainer
     var miniSlot by remember { mutableStateOf<Rect?>(null) }
     var searchTaps by rememberSaveable { mutableIntStateOf(0) }
-    val submittedQuery by model.searchQuery.collectAsState()
+    val submittedQuery by model.searchQuery.collectAsStateWithLifecycle()
     val searchDraft = rememberTextFieldState(submittedQuery)
     val openSearch = {
         if (currentTab != SearchKey) searchDraft.setTextAndPlaceCursorAtEnd(submittedQuery)
@@ -478,11 +478,11 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 MixScreen(model, key.seed, actions, back) { addToPlaylist = it }
                             }
                             entry<LikedKey>(metadata = detail) {
-                                val likes by model.likes.collectAsState()
+                                val likes by model.likes.collectAsStateWithLifecycle()
                                 TrackListScreen(model, "Liked songs", likes, actions, back, empty = "Songs you like appear here.")
                             }
                             entry<DownloadsKey>(metadata = detail) {
-                                val downloaded by model.downloadedTracks.collectAsState()
+                                val downloaded by model.downloadedTracks.collectAsStateWithLifecycle()
                                 TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.", downloads = true)
                             }
                             entry<CollectionKey>(metadata = detail) { key ->
@@ -716,8 +716,8 @@ private fun SearchScreen(
     var fieldFocused by remember { mutableStateOf(false) }
     var previewFocused by remember { mutableStateOf(false) }
     val focused = fieldFocused || previewFocused
-    val search by model.search.collectAsState()
-    val recent by model.recentSearches.collectAsState()
+    val search by model.search.collectAsStateWithLifecycle()
+    val recent by model.recentSearches.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
     val idle = search is Loadable.Idle
     val typed = if (focused) text.text.toString() else ""
@@ -875,10 +875,10 @@ private fun SearchResultList(
     openArtist: (Artist) -> Unit,
     modifier: Modifier,
 ) {
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
-    val downloadMatches by model.downloadMatches.collectAsState()
-    val player by model.player.collectAsState()
+    val liked by model.likedIds.collectAsStateWithLifecycle()
+    val downloads by model.downloads.collectAsStateWithLifecycle()
+    val downloadMatches by model.downloadMatches.collectAsStateWithLifecycle()
+    val player by model.player.collectAsStateWithLifecycle()
     val current = player.current?.id
     val paused = !player.playing
     LazyVerticalGrid(GRID, modifier.fillMaxSize(), contentPadding = listPadding()) {
@@ -1074,7 +1074,7 @@ private fun CollectionCarousel(collections: List<MusicCollection>, open: (MusicC
 
 @Composable
 private fun SearchBrowse(model: MuzikViewModel, recent: List<String>, onSearch: (String) -> Unit) {
-    val artists by model.playedArtists.collectAsState()
+    val artists by model.playedArtists.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding()) {
         if (recent.isNotEmpty()) {
             item(key = 0) {
@@ -1287,13 +1287,13 @@ private fun HomeScreen(
     onImport: () -> Unit,
     onRestore: () -> Unit,
 ) {
-    val recent by model.recentlyPlayed.collectAsState()
-    val most by model.mostPlayed.collectAsState()
-    val suggestions by model.suggestions.collectAsState()
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
-    val player by model.player.collectAsState()
-    val historyLoaded by model.historyLoaded.collectAsState()
+    val recent by model.recentlyPlayed.collectAsStateWithLifecycle()
+    val most by model.mostPlayed.collectAsStateWithLifecycle()
+    val suggestions by model.suggestions.collectAsStateWithLifecycle()
+    val liked by model.likedIds.collectAsStateWithLifecycle()
+    val downloads by model.downloads.collectAsStateWithLifecycle()
+    val player by model.player.collectAsStateWithLifecycle()
+    val historyLoaded by model.historyLoaded.collectAsStateWithLifecycle()
     val recentRow = rememberLazyListState()
     LaunchedEffect(recent.firstOrNull()?.id) {
         model.loadSuggestions(recent)
@@ -1613,10 +1613,10 @@ private fun MixWideCard(mix: Mix, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions, onBack: (() -> Unit)?, onSave: (List<Track>) -> Unit) {
     LaunchedEffect(seed.track.id) { model.openMix(seed) }
-    val state by model.mix.collectAsState()
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
-    val player by model.player.collectAsState()
+    val state by model.mix.collectAsStateWithLifecycle()
+    val liked by model.likedIds.collectAsStateWithLifecycle()
+    val downloads by model.downloads.collectAsStateWithLifecycle()
+    val player by model.player.collectAsStateWithLifecycle()
     val mix = (state as? Loadable.Ready)?.value?.takeIf { it.seed.track.id == seed.track.id }
     val tracks = mix?.picks?.map { it.track }.orEmpty()
     Screen("", onBack) { modifier ->
@@ -1764,10 +1764,10 @@ private const val TOP_SONGS = 5
 @Composable
 private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackActions, onBack: (() -> Unit)?, open: (MusicCollection) -> Unit) {
     LaunchedEffect(artist.id) { model.openArtist(artist) }
-    val state by model.artist.collectAsState()
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
-    val player by model.player.collectAsState()
+    val state by model.artist.collectAsStateWithLifecycle()
+    val liked by model.likedIds.collectAsStateWithLifecycle()
+    val downloads by model.downloads.collectAsStateWithLifecycle()
+    val player by model.player.collectAsStateWithLifecycle()
     var allSongs by rememberSaveable(artist.id) { mutableStateOf(false) }
     val grid = rememberLazyGridState()
     val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 } }
@@ -1864,11 +1864,11 @@ private val TOP_SONG_BONES = listOf(0.62f, 0.48f, 0.7f, 0.54f, 0.66f)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKey) -> Unit, onSearch: () -> Unit) {
-    val likes by model.likes.collectAsState()
-    val downloaded by model.downloadedTracks.collectAsState()
-    val playlists by model.playlists.collectAsState()
-    val follows by model.follows.collectAsState()
-    val statuses by model.followStatuses.collectAsState()
+    val likes by model.likes.collectAsStateWithLifecycle()
+    val downloaded by model.downloadedTracks.collectAsStateWithLifecycle()
+    val playlists by model.playlists.collectAsStateWithLifecycle()
+    val follows by model.follows.collectAsStateWithLifecycle()
+    val statuses by model.followStatuses.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     val import = { model.resetPlaylistImport(); open(ImportPlaylistKey) }
     Screen("Library", null, large = true, actions = {
@@ -1911,7 +1911,7 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
                 }
             }
             itemsIndexed(playlists, key = { _, playlist -> "playlist-${playlist.id}" }) { index, playlist ->
-                val tracks by remember(playlist.id) { model.playlistTracks(playlist.id) }.collectAsState(emptyList())
+                val tracks by remember(playlist.id) { model.playlistTracks(playlist.id) }.collectAsStateWithLifecycle(emptyList())
                 SegmentedListItem(
                     selected = selected == PlaylistKey(playlist.id),
                     onClick = { open(PlaylistKey(playlist.id)) },
@@ -2078,9 +2078,9 @@ private fun TrackListScreen(
     empty: String,
     downloads: Boolean = false,
 ) {
-    val liked by model.likedIds.collectAsState()
-    val states by model.downloads.collectAsState()
-    val player by model.player.collectAsState()
+    val liked by model.likedIds.collectAsStateWithLifecycle()
+    val states by model.downloads.collectAsStateWithLifecycle()
+    val player by model.player.collectAsStateWithLifecycle()
     var sort by rememberSaveable { mutableStateOf(SongSort.Added) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
@@ -2203,11 +2203,11 @@ private fun CollectionScreen(
     onAddAll: (List<Track>) -> Unit,
 ) {
     LaunchedEffect(collection.id) { model.openCollection(collection) }
-    val state by model.collection.collectAsState()
-    val follows by model.follows.collectAsState()
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
-    val player by model.player.collectAsState()
+    val state by model.collection.collectAsStateWithLifecycle()
+    val follows by model.follows.collectAsStateWithLifecycle()
+    val liked by model.likedIds.collectAsStateWithLifecycle()
+    val downloads by model.downloads.collectAsStateWithLifecycle()
+    val player by model.player.collectAsStateWithLifecycle()
     val following = follows.any { it.id == collection.id }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val tracks = (state as? Loadable.Ready)?.value.orEmpty()
@@ -2400,11 +2400,11 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
 
 @Composable
 private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackActions, onBack: (() -> Unit)?, onDeleted: () -> Unit) {
-    val tracks by remember(id) { model.playlistTracks(id) }.collectAsState(emptyList())
-    val playlists by model.playlists.collectAsState()
-    val liked by model.likedIds.collectAsState()
-    val downloads by model.downloads.collectAsState()
-    val player by model.player.collectAsState()
+    val tracks by remember(id) { model.playlistTracks(id) }.collectAsStateWithLifecycle(emptyList())
+    val playlists by model.playlists.collectAsStateWithLifecycle()
+    val liked by model.likedIds.collectAsStateWithLifecycle()
+    val downloads by model.downloads.collectAsStateWithLifecycle()
+    val player by model.player.collectAsStateWithLifecycle()
     val name = playlists.find { it.id == id }?.name ?: "Playlist"
     var menu by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }

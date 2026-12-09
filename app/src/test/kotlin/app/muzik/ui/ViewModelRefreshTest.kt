@@ -62,7 +62,7 @@ class ViewModelRefreshTest {
 
     @Test
     fun hidesASuggestionAndBringsItBackOnUndo() {
-        val model = MuzikViewModel(app).apply { relatedTracks = { listOf(songs[2], songs[3]) } }
+        val model = MuzikViewModel(app).apply { relatedTracks = { listOf(songs[2], songs[3]) } }.keepFlowsActive()
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value.picked() == listOf(songs[2], songs[3]) }
         val hidden = model.hide(songs[2], HiddenKind.TRACK)
