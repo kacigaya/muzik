@@ -33,7 +33,12 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -56,6 +61,7 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
     lateinit var updates: Updates
         private set
     val sleep = MutableStateFlow<Sleep>(Sleep.Off)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val dao get() = database.music()
     internal val controls by lazy { PlaybackControls(this) }
     val downloadsDir: File get() = File(filesDir, "downloads").apply { mkdirs() }
@@ -77,11 +83,20 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
         )
         WorkManager.getInstance(this).cancelUniqueWork("listenbrainz")
         deleteSharedPreferences("listenbrainz")
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            "follows",
-            ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<SyncWorker>(12, TimeUnit.HOURS).setConstraints(network).build(),
-        )
+        scope.launch {
+            dao.hasFollows().distinctUntilChanged().collect { any ->
+                val work = WorkManager.getInstance(this@MuzikApp)
+                if (any) {
+                    work.enqueueUniquePeriodicWork(
+                        "follows",
+                        ExistingPeriodicWorkPolicy.UPDATE,
+                        PeriodicWorkRequestBuilder<SyncWorker>(12, TimeUnit.HOURS).setConstraints(sync).build(),
+                    )
+                } else {
+                    work.cancelUniqueWork("follows")
+                }
+            }
+        }
     }
 
     fun downloadFile(id: String): File {
@@ -123,5 +138,6 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
     companion object {
         const val RELEASES_CHANNEL = "releases"
         private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        private val sync = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresBatteryNotLow(true).build()
     }
 }

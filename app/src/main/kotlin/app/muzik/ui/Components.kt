@@ -98,6 +98,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
@@ -445,6 +446,8 @@ private data class InsetRowShape(val inset: Dp, val corner: Dp) : Shape {
     }
 }
 
+internal const val ANIMATION_FRAME_MS = 25L
+
 @Composable
 private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier) {
     val motion = MaterialTheme.motionScheme
@@ -455,7 +458,10 @@ private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier) {
     LaunchedEffect(moving) {
         if (!moving) return@LaunchedEffect
         val start = withInfiniteAnimationFrameMillis { it } - time.longValue
-        while (true) withInfiniteAnimationFrameMillis { time.longValue = it - start }
+        while (true) {
+            withInfiniteAnimationFrameMillis { time.longValue = it - start }
+            delay(ANIMATION_FRAME_MS)
+        }
     }
     if (shown <= 0f) return
     val scrim = MaterialTheme.colorScheme.scrim

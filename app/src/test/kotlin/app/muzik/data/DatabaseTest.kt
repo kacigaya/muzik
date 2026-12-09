@@ -267,4 +267,16 @@ class DatabaseTest {
             db.close()
         }
     }
+
+    @Test
+    fun reportsWhetherAnyCollectionIsFollowed() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        assertEquals(false, dao.hasFollows().first())
+        dao.follow(MusicCollection("OLAK5uy_album0001", CollectionKind.ALBUM, "Album", "", null))
+        assertEquals(true, dao.hasFollows().first())
+        dao.unfollow("OLAK5uy_album0001")
+        assertEquals(false, dao.hasFollows().first())
+        db.close()
+    }
 }
