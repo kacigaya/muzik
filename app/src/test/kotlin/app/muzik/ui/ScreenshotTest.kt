@@ -655,10 +655,10 @@ class ScreenshotTest : ScreenshotCase() {
     fun updateDialog() {
         model.latestUpdate = {
             AppUpdate(
-                "1.5.2",
-                "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-1.5.2.apk` over the previous version.",
-                "https://github.com/kacigaya/muzik/releases/download/v1.5.2/muzik-1.5.2.apk",
-                "https://github.com/kacigaya/muzik/releases/download/v1.5.2/SHA256SUMS.txt",
+                "1.5.3",
+                "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-1.5.3.apk` over the previous version.",
+                "https://github.com/kacigaya/muzik/releases/download/v1.5.3/muzik-1.5.3.apk",
+                "https://github.com/kacigaya/muzik/releases/download/v1.5.3/SHA256SUMS.txt",
             )
         }
         model.downloadUpdate = { _, progress ->

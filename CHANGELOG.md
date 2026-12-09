@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.2
+
+- Muzik uses less battery in the background. It lets go of the player when you leave the app, and it closes itself after music stays paused for 15 minutes.
+- Songs load in larger parts, so the phone radio can sleep between loads.
+- Muzik uses less memory for covers. The cover in the full player loads at a smaller size.
+- The playing animations draw at about 30 frames per second.
+- Followed albums and playlists sync only on Wi-Fi with enough battery, and only when you follow something.
+
+Requires Android 8.0 or later. Install `muzik-1.5.2.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.5.1
 
 - Songs you have already heard play again from the cache without a new download, and the player uses less power while a song plays.
