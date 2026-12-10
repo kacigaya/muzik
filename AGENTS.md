@@ -24,13 +24,13 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 - `app/`: the Android app, the only Gradle module. `app/schemas/` holds the exported Room schemas.
 - `site/`: the download page. See Website.
 - `tools/`: `readme-art.py` builds the README images, and `audit_dependencies.mjs` audits the site dependencies in `pages.yml`.
-- `docs/`: design mockups in `docs/mockups/` and research notes in `docs/research/`.
+- `docs/`: the icon rules in `docs/icons.md`, design mockups in `docs/mockups/`, and research notes in `docs/research/`.
 - `assets/`: the logo, the README images, and `og.svg`.
 - `.github/`: the CI, release, and Pages workflows, and the Dependabot configuration.
 
 ### Icons
 
-- The app draws its own solid icon set in `res/drawable/ic_*.xml`. It uses no Material icon library. `ICONS.md` holds the rules and the build pipeline for new icons.
+- The app draws its own solid icon set in `res/drawable/ic_*.xml`. It uses no Material icon library. `docs/icons.md` holds the rules and the build pipeline for new icons.
 - `tools/readme-art.py` reads these drawables for the README feature cards. Run it again after an icon change.
 
 ### README images
