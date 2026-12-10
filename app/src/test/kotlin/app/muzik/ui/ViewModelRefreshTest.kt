@@ -5,8 +5,10 @@ import app.muzik.MuzikApp
 import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
 import app.muzik.data.HiddenKind
+import app.muzik.data.MixReason
 import app.muzik.data.Recommendations
 import app.muzik.data.SearchResults
+import app.muzik.data.Seed
 import app.muzik.data.Track
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -20,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -48,6 +51,21 @@ class ViewModelRefreshTest {
         }
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value.picked() == listOf(songs[3], songs[2]) }
+    }
+
+    @Test
+    fun mixFailsWithItsOwnSeedErrorWhenOnlyThatRadioFails() {
+        val other = Track("bbbbbbbbbb3", "Other", "Other artist", null, null, 100)
+        runBlocking { repeat(3) { app.dao.recordPlay(other) } }
+        val model = MuzikViewModel(app).apply {
+            relatedTracks = { if (it == songs[0]) throw IOException("offline") else listOf(songs[3], songs[2]) }
+        }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value is Loadable.Ready }
+        ShadowLog.reset()
+        model.openMix(Seed(songs[0], MixReason.LATEST))
+        await { model.mix.value is Loadable.Failed }
+        assertEquals("java.io.IOException: Details omitted.", ShadowLog.getLogsForTag("MuzikLoad").last().msg)
     }
 
     @Test

@@ -570,7 +570,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             if ((_mix.value as? Loadable.Ready)?.value?.seed?.track?.id != seed.track.id) _mix.value = Loadable.Loading
             _mix.value = load {
                 val seeds = (listOf(seed) + lastSeeds).distinctBy { it.track.id }
-                recommendFrom(seeds, recommendationInput(), emptySet()).mixes.first { it.seed.track.id == seed.track.id }
+                recommendFrom(seeds, recommendationInput(), emptySet(), requireFirst = true).mixes.first { it.seed.track.id == seed.track.id }
             }
         }
     }
@@ -623,13 +623,13 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         return RecommendationInput(if (learn) stats else stats.map { it.copy(skipCount = 0) }, dao.hiddenList(), now)
     }
 
-    private suspend fun recommendFrom(seeds: List<Seed>, input: RecommendationInput, exclude: Set<String>): Recommendations {
-        val radios = radios(seeds)
+    private suspend fun recommendFrom(seeds: List<Seed>, input: RecommendationInput, exclude: Set<String>, requireFirst: Boolean = false): Recommendations {
+        val radios = radios(seeds, requireFirst)
         val newArtists = _newArtists.value
         return withContext(Dispatchers.Default) { recommend(radios, input.stats, input.hidden, exclude, newArtists) }
     }
 
-    private suspend fun radios(seeds: List<Seed>): List<Pair<Seed, List<Track>>> = coroutineScope {
+    private suspend fun radios(seeds: List<Seed>, requireFirst: Boolean): List<Pair<Seed, List<Track>>> = coroutineScope {
         val results = seeds.map { seed ->
             async {
                 radioCache[seed.track.id]?.let { return@async Result.success(it) }
@@ -643,6 +643,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }.awaitAll()
+        if (requireFirst) results.first().exceptionOrNull()?.let { throw it }
         seeds.zip(results).mapNotNull { (seed, result) -> result.getOrNull()?.let { seed to it } }
             .ifEmpty { throw checkNotNull(results.first().exceptionOrNull()) }
     }
