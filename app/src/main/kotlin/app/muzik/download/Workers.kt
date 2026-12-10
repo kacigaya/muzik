@@ -25,6 +25,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 private const val CHUNK_BYTES = 4L * 1024 * 1024
 const val FOLLOW_STATUS = "follow_status"
@@ -95,7 +97,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 fun partialFile(target: File) = File(target.path + ".part")
 
 // Small ranges keep googlevideo from throttling one long response.
-suspend fun fetchInChunks(client: OkHttpClient, url: String, target: File) {
+suspend fun fetchInChunks(client: OkHttpClient, url: String, target: File, maxBytes: Long = MAX_BYTES) {
     val partial = partialFile(target)
     partial.delete()
     var position = 0L
@@ -109,15 +111,27 @@ suspend fun fetchInChunks(client: OkHttpClient, url: String, target: File) {
                 .build()
             client.newCall(request).execute().use { response ->
                 if (response.code != 206 && !(response.code == 200 && position == 0L)) throw IOException("Media request failed (${response.code}).")
-                val written = response.body.byteStream().copyTo(output)
+                val written = response.body.byteStream().copyTo(output, maxBytes - position + 1)
                 if (written == 0L) throw IOException("Empty media response.")
                 position += written
                 total = if (response.code == 200) position else contentRangeTotal(response.header("Content-Range")) ?: throw IOException("Missing Content-Range.")
-                if (total > MAX_BYTES) throw IOException("The file is too large.")
+                if (total > maxBytes || position > maxBytes) throw IOException("The file is too large.")
             }
         }
     }
     if (!partial.renameTo(target)) throw IOException("Could not save the file.")
+}
+
+private fun InputStream.copyTo(output: OutputStream, limit: Long): Long {
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var copied = 0L
+    while (copied < limit) {
+        val read = read(buffer, 0, minOf(buffer.size.toLong(), limit - copied).toInt())
+        if (read < 0) break
+        output.write(buffer, 0, read)
+        copied += read
+    }
+    return copied
 }
 
 fun contentRangeTotal(header: String?): Long? = header?.substringAfterLast('/', "")?.toLongOrNull()
