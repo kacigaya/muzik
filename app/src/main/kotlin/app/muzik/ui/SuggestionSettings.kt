@@ -76,7 +76,7 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
                     },
                     leadingContent = { Artwork(item.thumbnail, 48.dp, shape = if (artist) CircleShape else artworkShape(48.dp)) },
                     trailingContent = {
-                        IconButton({ model.unhide(item) }) { Icon(painterResource(R.drawable.ic_close), "Show ${item.title} again") }
+                        WithTooltip("Show again") { IconButton({ model.unhide(item) }) { Icon(painterResource(R.drawable.ic_close), "Show ${item.title} again") } }
                     },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                     modifier = Modifier.clip(segmentShape(index, hidden.size)),

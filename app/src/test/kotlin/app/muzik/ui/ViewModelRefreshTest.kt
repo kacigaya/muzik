@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,6 +133,32 @@ class ViewModelRefreshTest {
         assertEquals(listOf(songs[2]), model.suggestions.value.picked())
         next.complete(listOf(songs[3]))
         await { model.suggestions.value.picked() == listOf(songs[3]) }
+    }
+
+    @Test
+    fun pullToRefreshReloadsWithinTheHourUntilTheNewestLoadEnds() {
+        val gate = CompletableDeferred<Unit>()
+        var waiting = false
+        var radio = listOf(songs[2])
+        val model = MuzikViewModel(app).apply {
+            now = { 0L }
+            relatedTracks = {
+                if (waiting) gate.await()
+                radio
+            }
+        }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value.picked() == listOf(songs[2]) }
+        waiting = true
+        radio = listOf(songs[3])
+        model.refreshSuggestions()
+        await { model.refreshing.value }
+        model.setNewArtists(false)
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        assertTrue(model.refreshing.value)
+        assertEquals(listOf(songs[2]), model.suggestions.value.picked())
+        gate.complete(Unit)
+        await { model.suggestions.value.picked() == listOf(songs[3]) && !model.refreshing.value }
     }
 
     @Test

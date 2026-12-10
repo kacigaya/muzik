@@ -151,6 +151,10 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -467,12 +471,12 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 LibraryScreen(model, currentScreen.takeIf { twoPane }, openDetail, onSearch = openSearch)
                             }
                             entry<SettingsKey>(metadata = detail) {
-                                Screen("Settings", back) { modifier -> SettingsContent(model, modifier) { backStack.add(SuggestionsKey) } }
+                                Screen("Settings", back, flexible = true) { modifier -> SettingsContent(model, modifier) { backStack.add(SuggestionsKey) } }
                             }
                             entry<SuggestionsKey>(metadata = detail) {
                                 val fromSettings = backStack.getOrNull(backStack.lastIndex - 1) == SettingsKey
                                 val up: (() -> Unit)? = back ?: if (fromSettings) ({ backStack.removeAt(backStack.lastIndex); Unit }) else null
-                                Screen("Suggestions", up) { modifier -> SuggestionSettings(model, modifier) }
+                                Screen("Suggestions", up, flexible = true) { modifier -> SuggestionSettings(model, modifier) }
                             }
                             entry<MixKey>(metadata = detail) { key ->
                                 MixScreen(model, key.seed, actions, back) { addToPlaylist = it }
@@ -586,32 +590,43 @@ internal fun Screen(
     actions: @Composable () -> Unit = {},
     leading: @Composable () -> Unit = {},
     large: Boolean = false,
+    flexible: Boolean = false,
     content: @Composable (Modifier) -> Unit,
 ) {
-    val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scroll = if (flexible) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val navigation: @Composable () -> Unit = {
+        if (onBack != null) WithTooltip("Back", below = true) { IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") } }
+    }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        leading()
-                        Text(
-                            title,
-                            style = if (large) MaterialTheme.typography.displaySmallEmphasized else LocalTextStyle.current,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                expandedHeight = if (large) 88.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
-                navigationIcon = {
-                    if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
-                },
-                actions = { actions() },
-                scrollBehavior = scroll,
-            )
+            if (flexible) {
+                LargeFlexibleTopAppBar(
+                    title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = navigation,
+                    actions = { actions() },
+                    scrollBehavior = scroll,
+                )
+            } else {
+                TopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            leading()
+                            Text(
+                                title,
+                                style = if (large) MaterialTheme.typography.displaySmallEmphasized else LocalTextStyle.current,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    expandedHeight = if (large) 88.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+                    navigationIcon = navigation,
+                    actions = { actions() },
+                    scrollBehavior = scroll,
+                )
+            }
         },
     ) { padding -> content(Modifier.fillMaxSize().padding(padding)) }
 }
@@ -793,13 +808,13 @@ private fun SearchScreen(
                 placeholder = { Text("Songs, artists, albums") },
                 leadingIcon = {
                     if (focused) {
-                        IconButton({ focusManager.clearFocus() }) { Icon(painterResource(R.drawable.ic_arrow_back), "Close search") }
+                        WithTooltip("Close search", below = true) { IconButton({ focusManager.clearFocus() }) { Icon(painterResource(R.drawable.ic_arrow_back), "Close search") } }
                     } else {
                         Icon(painterResource(R.drawable.ic_search), null)
                     }
                 },
                 trailingIcon = {
-                    if (text.text.isNotEmpty()) IconButton({ text.clearText() }) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
+                    if (text.text.isNotEmpty()) WithTooltip("Clear search", below = true) { IconButton({ text.clearText() }) { Icon(painterResource(R.drawable.ic_close), "Clear search") } }
                 },
             )
         }
@@ -1206,10 +1221,10 @@ internal fun SearchTermRow(
     }
     val trailing: (@Composable () -> Unit)? = when {
         onRemove != null -> {
-            { IconButton(onRemove) { Icon(painterResource(R.drawable.ic_close), "Remove $term from recent searches") } }
+            { WithTooltip("Remove from recent searches") { IconButton(onRemove) { Icon(painterResource(R.drawable.ic_close), "Remove $term from recent searches") } } }
         }
         onEdit != null -> {
-            { IconButton(onEdit) { Icon(painterResource(R.drawable.ic_arrow_back), "Edit $term", Modifier.rotate(45f)) } }
+            { WithTooltip("Edit search") { IconButton(onEdit) { Icon(painterResource(R.drawable.ic_arrow_back), "Edit $term", Modifier.rotate(45f)) } } }
         }
         else -> null
     }
@@ -1294,6 +1309,8 @@ private fun HomeScreen(
     val downloads by model.downloads.collectAsStateWithLifecycle()
     val player by model.player.collectAsStateWithLifecycle()
     val historyLoaded by model.historyLoaded.collectAsStateWithLifecycle()
+    val refreshing by model.refreshing.collectAsStateWithLifecycle()
+    val pull = rememberPullToRefreshState()
     val recentRow = rememberLazyListState()
     LaunchedEffect(recent.firstOrNull()?.id) {
         model.loadSuggestions(recent)
@@ -1306,64 +1323,75 @@ private fun HomeScreen(
             Box(modifier.padding(listPadding()), contentAlignment = Alignment.Center) { Loading() }
             return@Screen
         }
-        LazyVerticalGrid(GRID, modifier, contentPadding = listPadding()) {
-            if (recent.isEmpty()) {
-                full("empty") { FirstStart(onSearch, onImport, onRestore) }
-                return@LazyVerticalGrid
-            }
-            if (suggestions == Loadable.Idle || suggestions == Loadable.Loading) {
-                homeSkeleton()
-                return@LazyVerticalGrid
-            }
-            when (val state = suggestions) {
-                Loadable.Idle, Loadable.Loading -> Unit
-                is Loadable.Failed -> {
-                    sectionTitle("Suggested for you", "title-suggestions-failed")
-                    full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }
+        PullToRefreshBox(
+            refreshing,
+            model::refreshSuggestions,
+            modifier,
+            state = pull,
+            enabled = recent.isNotEmpty(),
+            indicator = { PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter)) },
+        ) {
+            LazyVerticalGrid(GRID, Modifier.fillMaxSize(), contentPadding = listPadding()) {
+                if (recent.isEmpty()) {
+                    full("empty") { FirstStart(onSearch, onImport, onRestore) }
+                    return@LazyVerticalGrid
                 }
-                is Loadable.Ready -> {
-                    val mixes = state.value.mixes.filter { it.picks.isNotEmpty() }
-                    val picks = state.value.picks
-                    if (mixes.size < MIX_TARGET) full("mixes-progress") { MixProgress(mixes.size) }
-                    if (mixes.isNotEmpty()) {
-                        sectionTitle("Your mixes")
-                        full("mixes") {
-                            if (mixes.size == 1) MixWideCard(mixes.single(), mixes.single().seed.track.id == selectedMix) { openMix(mixes.single().seed) }
-                            else MixCarousel(mixes, selectedMix, openMix)
-                        }
+                if (suggestions == Loadable.Idle || suggestions == Loadable.Loading) {
+                    homeSkeleton()
+                    return@LazyVerticalGrid
+                }
+                when (val state = suggestions) {
+                    Loadable.Idle, Loadable.Loading -> Unit
+                    is Loadable.Failed -> {
+                        sectionTitle("Suggested for you", "title-suggestions-failed")
+                        full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }
                     }
-                    full("title-Suggested for you") {
-                        SuggestedTitle { compact ->
-                            if (picks.isNotEmpty()) {
-                                val playAll = { model.play(picks.map { it.track }) }
-                                if (compact) {
-                                    FilledIconButton(playAll, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(painterResource(R.drawable.ic_play_arrow), "Play all suggestions")
-                                    }
-                                } else {
-                                    Button(playAll, shapes = ButtonDefaults.shapes()) {
-                                        Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.IconSize))
-                                        Text("Play all", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                    is Loadable.Ready -> {
+                        val mixes = state.value.mixes.filter { it.picks.isNotEmpty() }
+                        val picks = state.value.picks
+                        if (mixes.size < MIX_TARGET) full("mixes-progress") { MixProgress(mixes.size) }
+                        if (mixes.isNotEmpty()) {
+                            sectionTitle("Your mixes")
+                            full("mixes") {
+                                if (mixes.size == 1) MixWideCard(mixes.single(), mixes.single().seed.track.id == selectedMix) { openMix(mixes.single().seed) }
+                                else MixCarousel(mixes, selectedMix, openMix)
+                            }
+                        }
+                        full("title-Suggested for you") {
+                            SuggestedTitle { compact ->
+                                if (picks.isNotEmpty()) {
+                                    val playAll = { model.play(picks.map { it.track }) }
+                                    if (compact) {
+                                        WithTooltip("Play all suggestions") {
+                                            FilledIconButton(playAll, shapes = IconButtonDefaults.shapes()) {
+                                                Icon(painterResource(R.drawable.ic_play_arrow), "Play all suggestions")
+                                            }
+                                        }
+                                    } else {
+                                        Button(playAll, shapes = ButtonDefaults.shapes()) {
+                                            Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.IconSize))
+                                            Text("Play all", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    if (picks.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
-                    else picks(model, picks, null, liked, downloads, player.current?.id, !player.playing, actions, "suggested", grouped = false)
-                }
-            }
-            sectionTitle("Recently played")
-            full("row-recent") {
-                LazyRow(state = recentRow, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    itemsIndexed(recent, key = { _, track -> track.id }) { index, track ->
-                        TrackCard(track, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recent, index) }
+                        if (picks.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
+                        else picks(model, picks, null, liked, downloads, player.current?.id, !player.playing, actions, "suggested", grouped = false)
                     }
                 }
-            }
-            if (most.isNotEmpty()) {
-                sectionTitle("Most played")
-                tracks(model, most, liked, downloads, player.current?.id, !player.playing, actions, "most")
+                sectionTitle("Recently played")
+                full("row-recent") {
+                    LazyRow(state = recentRow, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        itemsIndexed(recent, key = { _, track -> track.id }) { index, track ->
+                            TrackCard(track, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recent, index) }
+                        }
+                    }
+                }
+                if (most.isNotEmpty()) {
+                    sectionTitle("Most played")
+                    tracks(model, most, liked, downloads, player.current?.id, !player.playing, actions, "most")
+                }
             }
         }
     }
@@ -1813,8 +1841,10 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                     MaterialTheme.motionScheme.fastEffectsSpec(),
                     label = "artist back",
                 )
-                FilledTonalIconButton(onBack, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = container)) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), "Back")
+                WithTooltip("Back", below = true) {
+                    FilledTonalIconButton(onBack, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = container)) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), "Back")
+                    }
                 }
             }
         }
@@ -1872,7 +1902,7 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
     var creating by rememberSaveable { mutableStateOf(false) }
     val import = { model.imports.reset(); open(ImportPlaylistKey) }
     Screen("Library", null, large = true, actions = {
-        IconButton({ open(SettingsKey) }) { Icon(painterResource(R.drawable.ic_settings), "Settings") }
+        WithTooltip("Settings", below = true) { IconButton({ open(SettingsKey) }) { Icon(painterResource(R.drawable.ic_settings), "Settings") } }
     }) { modifier ->
         LazyVerticalGrid(GridCells.Fixed(1), modifier, contentPadding = listPadding()) {
             full("collections") {
@@ -2189,8 +2219,10 @@ private fun PlayButtons(
 
 @Composable
 private fun PlayExtra(icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick, modifier = Modifier.size(ButtonDefaults.MediumContainerHeight), enabled = enabled, shapes = IconButtonDefaults.shapes()) {
-        Icon(painterResource(icon), label)
+    WithTooltip(label) {
+        FilledTonalIconButton(onClick, modifier = Modifier.size(ButtonDefaults.MediumContainerHeight), enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+            Icon(painterResource(icon), label)
+        }
     }
 }
 
@@ -2213,22 +2245,26 @@ private fun CollectionScreen(
     val tracks = (state as? Loadable.Ready)?.value.orEmpty()
     val followCorner by animateDpAsState(if (following) 12.dp else 20.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "follow shape")
     Screen("", onBack, actions = {
-        IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
-        FilledIconButton(
-            {
-                if (!following && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                model.toggleFollow(collection)
-            },
-            shape = RoundedCornerShape(followCorner),
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (following) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                contentColor = if (following) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-        ) {
-            Icon(
-                painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
-                if (following) "Stop following" else "Follow and download new tracks",
-            )
+        WithTooltip("Add all to a playlist", below = true) {
+            IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
+        }
+        WithTooltip(if (following) "Stop following" else "Follow", below = true) {
+            FilledIconButton(
+                {
+                    if (!following && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    model.toggleFollow(collection)
+                },
+                shape = RoundedCornerShape(followCorner),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = if (following) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    contentColor = if (following) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            ) {
+                Icon(
+                    painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
+                    if (following) "Stop following" else "Follow and download new tracks",
+                )
+            }
         }
     }) { modifier ->
         LazyVerticalGrid(PAGE, modifier, contentPadding = listPadding()) {
@@ -2281,7 +2317,7 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
     Screen(
         "Edit playlist",
         null,
-        leading = { IconButton(leave) { Icon(painterResource(R.drawable.ic_close), "Cancel") } },
+        leading = { WithTooltip("Cancel", below = true) { IconButton(leave) { Icon(painterResource(R.drawable.ic_close), "Cancel") } } },
         actions = {
             Button({ onSave(draftName, draft.toList()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(end = 8.dp)) { Text("Done") }
         },
@@ -2296,8 +2332,10 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                     )
-                    IconButton({ renaming = true }) {
-                        Icon(painterResource(R.drawable.ic_edit), "Rename playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    WithTooltip("Rename playlist") {
+                        IconButton({ renaming = true }) {
+                            Icon(painterResource(R.drawable.ic_edit), "Rename playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -2316,8 +2354,10 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
                     supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton({ draft.removeAt(index) }) {
-                                Icon(painterResource(R.drawable.ic_remove), "Remove ${track.title}", tint = MaterialTheme.colorScheme.error)
+                            WithTooltip("Remove song") {
+                                IconButton({ draft.removeAt(index) }) {
+                                    Icon(painterResource(R.drawable.ic_remove), "Remove ${track.title}", tint = MaterialTheme.colorScheme.error)
+                                }
                             }
                             Artwork(track.thumbnail, 48.dp)
                         }
