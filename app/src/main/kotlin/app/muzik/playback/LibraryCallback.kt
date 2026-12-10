@@ -95,7 +95,7 @@ internal class LibraryCallback(
         if (canBrowse(controller)) scope.future { resume() }
         else Futures.immediateFailedFuture(UnsupportedOperationException())
 
-    private fun canBrowse(controller: MediaSession.ControllerInfo): Boolean =
+    internal fun canBrowse(controller: MediaSession.ControllerInfo): Boolean =
         controller.uid == app.applicationInfo.uid ||
             (controller.isTrusted && controller.packageName == AUTO_PACKAGE &&
                 app.packageManager.getPackagesForUid(controller.uid)?.contains(AUTO_PACKAGE) == true)
