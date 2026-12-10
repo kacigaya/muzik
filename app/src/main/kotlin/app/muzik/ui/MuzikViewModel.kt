@@ -180,6 +180,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _suggestions = MutableStateFlow<Loadable<Recommendations>>(Loadable.Idle)
     val suggestions: StateFlow<Loadable<Recommendations>> = _suggestions.asStateFlow()
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
     private var suggestionsLoadedAt: Long? = null
     private var suggestionsJob: Job? = null
     private var lastRecent: List<Track> = emptyList()
@@ -442,6 +444,20 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             ensureActive()
             if (result is Loadable.Ready) suggestionsLoadedAt = now()
             if (result is Loadable.Ready || _suggestions.value !is Loadable.Ready) _suggestions.value = result
+        }
+    }
+
+    fun refreshSuggestions() {
+        radioCache.clear()
+        loadSuggestions(lastRecent, force = true)
+        viewModelScope.launch {
+            _refreshing.value = true
+            while (true) {
+                val job = suggestionsJob ?: break
+                job.join()
+                if (suggestionsJob === job) break
+            }
+            _refreshing.value = false
         }
     }
 

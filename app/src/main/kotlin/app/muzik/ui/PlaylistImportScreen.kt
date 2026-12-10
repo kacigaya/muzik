@@ -184,8 +184,10 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                IconButton({ renaming = true }, enabled = !saving) {
-                                    Icon(painterResource(R.drawable.ic_edit), "Rename playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                WithTooltip("Rename playlist") {
+                                    IconButton({ renaming = true }, enabled = !saving) {
+                                        Icon(painterResource(R.drawable.ic_edit), "Rename playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                             val notes = listOfNotNull(

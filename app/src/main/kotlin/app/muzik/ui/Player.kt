@@ -111,6 +111,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Dp
@@ -135,6 +136,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -761,12 +763,16 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                 }
             }
             val skip = IconButtonDefaults.iconButtonColors(contentColor = colors.primary)
-            IconButton(model::previous, colors = skip) {
-                Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
+            WithTooltip("Previous track") {
+                IconButton(model::previous, colors = skip) {
+                    Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
+                }
             }
             PlayPause(state, model, Modifier.size(48.dp).morphSlot(morph, "play", mini = true), iconSize = 22.dp, playingCorner = 14.dp)
-            IconButton(model::next, enabled = state.hasNext, colors = skip) {
-                Icon(painterResource(R.drawable.ic_skip_next), "Next track")
+            WithTooltip("Next track") {
+                IconButton(model::next, enabled = state.hasNext, colors = skip) {
+                    Icon(painterResource(R.drawable.ic_skip_next), "Next track")
+                }
             }
         }
     }
@@ -799,24 +805,26 @@ private fun PlayPause(
     press: State<Float>? = null,
 ) {
     val corner by animateDpAsState(if (state.playing) playingCorner else 48.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "play shape")
-    FilledIconButton(
-        model::toggle,
-        modifier.semantics {
-            contentDescription = if (state.playing) "Pause" else "Play"
-            if (state.buffering) stateDescription = "Loading"
-        },
-        shape = RoundedCornerShape(corner - 10.dp * (press?.value ?: 0f)),
-        interactionSource = interaction,
-    ) {
-        val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-        val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-        AnimatedContent(
-            state.buffering,
-            transitionSpec = { fadeIn(effects) + scaleIn(spatial, initialScale = 0.6f) togetherWith fadeOut(effects) + scaleOut(spatial, targetScale = 0.6f) },
-            contentAlignment = Alignment.Center,
-            label = "play loading",
-        ) { loading ->
-            if (loading) LoadingIndicator(Modifier.size(iconSize * 1.6f), color = LocalContentColor.current) else PlayPauseGlyph(state.playing, Modifier.size(iconSize))
+    WithTooltip(if (state.playing) "Pause" else "Play") {
+        FilledIconButton(
+            model::toggle,
+            modifier.semantics {
+                contentDescription = if (state.playing) "Pause" else "Play"
+                if (state.buffering) stateDescription = "Loading"
+            },
+            shape = RoundedCornerShape(corner - 10.dp * (press?.value ?: 0f)),
+            interactionSource = interaction,
+        ) {
+            val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+            val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+            AnimatedContent(
+                state.buffering,
+                transitionSpec = { fadeIn(effects) + scaleIn(spatial, initialScale = 0.6f) togetherWith fadeOut(effects) + scaleOut(spatial, targetScale = 0.6f) },
+                contentAlignment = Alignment.Center,
+                label = "play loading",
+            ) { loading ->
+                if (loading) LoadingIndicator(Modifier.size(iconSize * 1.6f), color = LocalContentColor.current) else PlayPauseGlyph(state.playing, Modifier.size(iconSize))
+            }
         }
     }
 }
@@ -869,19 +877,21 @@ private fun popScale(key: Any?): State<Float> {
 
 @Composable
 private fun SkipButton(next: Boolean, enabled: Boolean, onClick: () -> Unit, colors: IconButtonColors, interaction: MutableInteractionSource, press: State<Float>, modifier: Modifier) {
-    FilledIconButton(
-        onClick,
-        modifier,
-        enabled = enabled,
-        shape = RoundedCornerShape(36.dp - 16.dp * press.value),
-        colors = colors,
-        interactionSource = interaction,
-    ) {
-        Icon(
-            painterResource(if (next) R.drawable.ic_skip_next else R.drawable.ic_skip_previous),
-            if (next) "Next track" else "Previous track",
-            Modifier.size(32.dp).graphicsLayer { translationX = (if (next) 6.dp else (-6).dp).toPx() * press.value },
-        )
+    WithTooltip(if (next) "Next track" else "Previous track") {
+        FilledIconButton(
+            onClick,
+            modifier,
+            enabled = enabled,
+            shape = RoundedCornerShape(36.dp - 16.dp * press.value),
+            colors = colors,
+            interactionSource = interaction,
+        ) {
+            Icon(
+                painterResource(if (next) R.drawable.ic_skip_next else R.drawable.ic_skip_previous),
+                if (next) "Next track" else "Previous track",
+                Modifier.size(32.dp).graphicsLayer { translationX = (if (next) 6.dp else (-6).dp).toPx() * press.value },
+            )
+        }
     }
 }
 
@@ -974,9 +984,9 @@ private fun FullPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ShuffleButton(state.shuffled, model::toggleShuffle)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PlayerTab("Lyrics", R.drawable.ic_lyrics, tab == 1) { tab = if (tab == 1) 0 else 1 }
-                        PlayerTab("Queue", R.drawable.ic_queue_music, tab == 2) { tab = if (tab == 2) 0 else 2 }
+                    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                        PlayerTab("Lyrics", R.drawable.ic_lyrics, tab == 1, ButtonGroupDefaults.connectedLeadingButtonShapes()) { tab = if (it) 1 else 0 }
+                        PlayerTab("Queue", R.drawable.ic_queue_music, tab == 2, ButtonGroupDefaults.connectedTrailingButtonShapes()) { tab = if (it) 2 else 0 }
                     }
                     RepeatButton(state.repeatMode, model::cycleRepeat)
                 }
@@ -987,25 +997,26 @@ private fun FullPlayer(
 }
 
 @Composable
-private fun PlayerTab(label: String, icon: Int, selected: Boolean, onClick: () -> Unit) {
-    val content = LocalContentColor.current
+private fun PlayerTab(label: String, icon: Int, selected: Boolean, shapes: ToggleButtonShapes, onCheckedChange: (Boolean) -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
-    val background by animateColorAsState(
-        if (selected) accent.copy(alpha = 0.16f) else Color.Transparent,
-        MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "tab background",
-    )
-    val tint = if (selected) accent else content.copy(alpha = 0.72f)
-    Row(
-        Modifier.clip(CircleShape).background(background)
-            .selectable(selected, role = Role.Tab, onClick = onClick)
-            .heightIn(min = 48.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ToggleButton(
+        selected,
+        onCheckedChange,
+        shapes = shapes,
+        colors = ToggleButtonDefaults.colors(
+            containerColor = accent.copy(alpha = 0.16f),
+            contentColor = LocalContentColor.current,
+            checkedContainerColor = accent,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
     ) {
         val pop by popScale(selected)
-        Icon(painterResource(icon), null, Modifier.size(20.dp).graphicsLayer { scaleX = pop; scaleY = pop }, tint = tint)
-        Text(label, style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge, color = tint)
+        Icon(painterResource(icon), null, Modifier.size(ToggleButtonDefaults.IconSize).graphicsLayer { scaleX = pop; scaleY = pop })
+        Text(
+            label,
+            Modifier.padding(start = ToggleButtonDefaults.IconSpacing),
+            style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
+        )
     }
 }
 
@@ -1128,59 +1139,63 @@ private fun Playing(
             val ringSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
             val cookie = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie7Sided) }
             val cookiePath = remember { Path() }
-            FilledIconButton(
-                {
-                    haptics.performHapticFeedback(if (isLiked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                    if (!isLiked) {
-                        scope.launch {
-                            burst.snapTo(0f)
-                            burst.animateTo(0f, burstSpec, initialVelocity = 57f)
+            WithTooltip(if (isLiked) "Remove from liked songs" else "Add to liked songs") {
+                FilledIconButton(
+                    {
+                        haptics.performHapticFeedback(if (isLiked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                        if (!isLiked) {
+                            scope.launch {
+                                burst.snapTo(0f)
+                                burst.animateTo(0f, burstSpec, initialVelocity = 57f)
+                            }
+                            scope.launch {
+                                ring.snapTo(0f)
+                                ring.animateTo(1f, ringSpec)
+                            }
                         }
-                        scope.launch {
-                            ring.snapTo(0f)
-                            ring.animateTo(1f, ringSpec)
+                        actions.onLike(track)
+                    },
+                    Modifier.size(48.dp).drawBehind {
+                        val amount = burst.value
+                        if (amount > 0f) {
+                            cookiePath.rewind()
+                            cookie.toPath(amount.coerceAtMost(1f), cookiePath)
+                            val side = size.minDimension * (1f + 0.25f * amount)
+                            withTransform({
+                                rotate(30f * amount)
+                                translate(center.x - side / 2f, center.y - side / 2f)
+                                scale(side, side, Offset.Zero)
+                            }) { drawPath(cookiePath, accent) }
                         }
+                        val spread = ring.value
+                        if (spread < 1f) {
+                            drawCircle(accent.copy(alpha = 1f - spread), size.minDimension / 2f * (0.9f + spread), style = Stroke(3.dp.toPx() * (1f - spread)))
+                        }
+                    },
+                    shape = RoundedCornerShape(likeCorner),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (isLiked) accent else tint,
+                        contentColor = if (isLiked) MaterialTheme.colorScheme.onPrimary else onContainer,
+                    ),
+                ) {
+                    key(track.id) {
+                        val pop by popScale(isLiked)
+                        Icon(
+                            painterResource(if (isLiked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline),
+                            if (isLiked) "Remove from liked songs" else "Add to liked songs",
+                            Modifier.graphicsLayer { scaleX = pop; scaleY = pop },
+                        )
                     }
-                    actions.onLike(track)
-                },
-                Modifier.size(48.dp).drawBehind {
-                    val amount = burst.value
-                    if (amount > 0f) {
-                        cookiePath.rewind()
-                        cookie.toPath(amount.coerceAtMost(1f), cookiePath)
-                        val side = size.minDimension * (1f + 0.25f * amount)
-                        withTransform({
-                            rotate(30f * amount)
-                            translate(center.x - side / 2f, center.y - side / 2f)
-                            scale(side, side, Offset.Zero)
-                        }) { drawPath(cookiePath, accent) }
-                    }
-                    val spread = ring.value
-                    if (spread < 1f) {
-                        drawCircle(accent.copy(alpha = 1f - spread), size.minDimension / 2f * (0.9f + spread), style = Stroke(3.dp.toPx() * (1f - spread)))
-                    }
-                },
-                shape = RoundedCornerShape(likeCorner),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (isLiked) accent else tint,
-                    contentColor = if (isLiked) MaterialTheme.colorScheme.onPrimary else onContainer,
-                ),
-            ) {
-                key(track.id) {
-                    val pop by popScale(isLiked)
-                    Icon(
-                        painterResource(if (isLiked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline),
-                        if (isLiked) "Remove from liked songs" else "Add to liked songs",
-                        Modifier.graphicsLayer { scaleX = pop; scaleY = pop },
-                    )
                 }
             }
-            FilledIconButton(
-                { menu = true },
-                Modifier.size(48.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = onContainer),
-            ) {
-                Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}")
+            WithTooltip("More options") {
+                FilledIconButton(
+                    { menu = true },
+                    Modifier.size(48.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = onContainer),
+                ) {
+                    Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}")
+                }
             }
         }
         val duration = state.durationMs.coerceAtLeast(1)
@@ -1292,24 +1307,28 @@ private fun RepeatButton(mode: Int, onClick: () -> Unit) {
     var first by remember { mutableStateOf(true) }
     LaunchedEffect(mode) { if (first) first = false else turns++ }
     val spin by animateFloatAsState(turns * 360f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "repeat spin")
-    ToggleIcon(mode != Player.REPEAT_MODE_OFF, onClick, Modifier.semantics { stateDescription = label }) {
+    ToggleIcon(mode != Player.REPEAT_MODE_OFF, "Repeat", onClick, Modifier.semantics { stateDescription = label }) {
         Icon(painterResource(icon), "Repeat", Modifier.graphicsLayer { rotationZ = spin })
     }
 }
 
 @Composable
-private fun ToggleIcon(on: Boolean, onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
-    val corner by animateDpAsState(if (on) 12.dp else 24.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "toggle shape")
-    FilledIconButton(
-        onClick,
-        modifier,
-        shape = RoundedCornerShape(corner),
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = if (on) MaterialTheme.colorScheme.primary else Color.Transparent,
-            contentColor = if (on) MaterialTheme.colorScheme.onPrimary else LocalContentColor.current,
-        ),
-        content = content,
-    )
+private fun ToggleIcon(on: Boolean, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    WithTooltip(label) {
+        FilledIconToggleButton(
+            on,
+            { onClick() },
+            modifier = modifier,
+            shapes = IconButtonDefaults.toggleableShapes(),
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = LocalContentColor.current,
+                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            content = content,
+        )
+    }
 }
 
 private val SLEEP_MINUTES = listOf(15, 30, 45, 60)
@@ -1323,7 +1342,7 @@ fun sleepLabel(sleep: Sleep, nowMs: Long): String? = when (sleep) {
 @Composable
 private fun ShuffleButton(on: Boolean, onClick: () -> Unit) {
     val pop by popScale(on)
-    ToggleIcon(on, onClick, Modifier.semantics { stateDescription = if (on) "On" else "Off" }) {
+    ToggleIcon(on, "Shuffle", onClick) {
         Icon(painterResource(R.drawable.ic_shuffle), "Shuffle", Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
     }
 }
@@ -1436,8 +1455,10 @@ private fun LyricsTiming(offset: Long, model: MuzikViewModel, modifier: Modifier
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (open) {
-            IconButton({ model.shiftLyrics(-500) }) {
-                Icon(painterResource(R.drawable.ic_remove), "Show lines earlier", Modifier.size(18.dp), tint = quiet)
+            WithTooltip("Show lines earlier") {
+                IconButton({ model.shiftLyrics(-500) }) {
+                    Icon(painterResource(R.drawable.ic_remove), "Show lines earlier", Modifier.size(18.dp), tint = quiet)
+                }
             }
             Text(
                 offsetLabel(offset),
@@ -1446,18 +1467,22 @@ private fun LyricsTiming(offset: Long, model: MuzikViewModel, modifier: Modifier
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(min = 48.dp).semantics { stateDescription = formatOffset(offset) },
             )
-            IconButton({ model.shiftLyrics(500) }) {
-                Icon(painterResource(R.drawable.ic_add), "Show lines later", Modifier.size(18.dp), tint = quiet)
+            WithTooltip("Show lines later") {
+                IconButton({ model.shiftLyrics(500) }) {
+                    Icon(painterResource(R.drawable.ic_add), "Show lines later", Modifier.size(18.dp), tint = quiet)
+                }
             }
             if (offset != 0L) TextButton(model::resetLyricsOffset) { Text("Reset", style = MaterialTheme.typography.labelLarge, color = quiet) }
         }
-        IconButton({ open = !open }, Modifier.semantics { stateDescription = if (open) "Open" else formatOffset(offset) }) {
-            Icon(
-                painterResource(R.drawable.ic_timer),
-                "Lyric timing",
-                Modifier.size(20.dp),
-                tint = content.copy(alpha = if (open || offset != 0L) 0.9f else 0.55f),
-            )
+        WithTooltip("Lyric timing") {
+            IconButton({ open = !open }, Modifier.semantics { stateDescription = if (open) "Open" else formatOffset(offset) }) {
+                Icon(
+                    painterResource(R.drawable.ic_timer),
+                    "Lyric timing",
+                    Modifier.size(20.dp),
+                    tint = content.copy(alpha = if (open || offset != 0L) 0.9f else 0.55f),
+                )
+            }
         }
     }
 }

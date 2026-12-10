@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik expressive components</title>
+<style>
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 360px; width: 100%; max-width: 360px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+#phone { position: relative; width: 100%; height: 760px; overflow: hidden; border-radius: 32px; border: 1px solid var(--border, #8884); background: var(--surface); color: var(--on); user-select: none; -webkit-user-select: none; }
+#phone[data-theme="dark"] { --surface: #141218; --on: #E6E0E9; --onv: #CAC4D0; --sc: #211F26; --sch: #2B2930; --bpc: #4F378B; --bonpc: #EADDFF; --bp: #D0BCFF; --bonp: #381E72; --sec: #4A4458; --onsec: #E8DEF8; --isurf: #E6E0E9; --ion: #322F35; --pc: #5B2E1C; --onpc: #FFDBCF; --p: #FFB59B; --onp: #55200B; --scrim: rgb(0 0 0 / .55); --pon: #FFFFFF; }
+#phone[data-theme="light"] { --surface: #FEF7FF; --on: #1D1B20; --onv: #49454F; --sc: #F3EDF7; --sch: #ECE6F0; --bpc: #EADDFF; --bonpc: #4F378B; --bp: #6750A4; --bonp: #FFFFFF; --sec: #E8DEF8; --onsec: #4A4458; --isurf: #322F35; --ion: #F5EFF7; --pc: #FFDBCF; --onpc: #3A0B00; --p: #8F4C33; --onp: #FFFFFF; --scrim: rgb(255 255 255 / .6); --pon: #1D1B20; }
+:where(#phone) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#phone :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#phone svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#phone [hidden] { display: none !important; }
+.scene { position: absolute; inset: 0; overflow: hidden; background: var(--surface); }
+
+.art { flex: none; background-color: var(--sch); background-image: linear-gradient(to bottom, transparent 70%, rgb(255 255 255 / .22) 70% 72%, transparent 72% 78%, rgb(255 255 255 / .22) 78% 80%, transparent 80% 86%, rgb(255 255 255 / .22) 86% 88%, transparent 88%), radial-gradient(circle at 62% 36%, var(--sun) 0 19%, transparent 20%), linear-gradient(160deg, var(--a1), var(--a2)); }
+.dawn { --sun: #FFE08A; --a1: #F0A04B; --a2: #C8553D; }
+.tide { --sun: #8DE4EC; --a1: #1F6E8C; --a2: #0E2A47; }
+.boats { --sun: #2F4B26; --a1: #E6DCA0; --a2: #B7C27A; }
+.lanterns { --sun: #FF7A59; --a1: #4A1D6B; --a2: #1D0B33; }
+
+.prow { display: flex; align-items: center; gap: 16px; height: 64px; }
+.prow .art { width: 48px; height: 48px; border-radius: 12px; }
+.prow > div { min-width: 0; flex: 1; }
+.prow b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.prow span { font-size: 14px; line-height: 20px; color: var(--onv); }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; position: relative; }
+
+#mini { position: absolute; left: 8px; right: 8px; bottom: 100px; height: 64px; border-radius: 20px; background: var(--pc); color: var(--onpc); display: flex; align-items: center; gap: 12px; padding: 0 8px; z-index: 3; }
+#mini .art { width: 48px; height: 48px; border-radius: 12px; }
+#mini div { min-width: 0; flex: 1; font-size: 14px; line-height: 20px; }
+#mini b { font-weight: 700; }
+#mini div span { opacity: .75; }
+#mini i { width: 48px; height: 48px; border-radius: 16px; background: var(--p); color: var(--onp); display: grid; place-items: center; }
+#nav { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); height: 64px; padding: 8px; border-radius: 32px; background: var(--sch); display: flex; box-shadow: 0 1px 3px rgb(0 0 0 / .3); z-index: 3; }
+#nav div { height: 48px; border-radius: 24px; padding: 0 12px; display: flex; align-items: center; gap: 8px; color: var(--onv); font-size: 14px; font-weight: 700; }
+#nav .on { background: var(--bpc); color: var(--bonpc); padding: 0 20px; }
+
+/* Player */
+#player { color: var(--pon); }
+#backdrop { position: absolute; inset: -40px; filter: blur(36px); }
+#player::after { content: ""; position: absolute; inset: 0; background: var(--scrim); }
+#full { position: absolute; inset: 0; z-index: 1; padding: 28px 0 20px; display: flex; flex-direction: column; align-items: center; }
+#handle { width: 64px; height: 48px; margin: 4px 0; display: grid; place-items: center; flex: none; }
+#handle i { width: 32px; height: 4px; border-radius: 2px; background: currentColor; opacity: .4; }
+#view { position: relative; flex: 1; min-height: 0; width: 100%; }
+.vw { position: absolute; inset: 0; padding: 8px 24px; }
+#vwCover { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; }
+#vwCover .art { width: 296px; height: 296px; border-radius: 28px; }
+#vwLyrics p { margin: 0 0 16px; font-size: 24px; line-height: 32px; font-weight: 700; opacity: .45; }
+#vwLyrics p.now { opacity: 1; }
+#vwQueue h4 { margin: 8px 0; font-size: 14px; line-height: 20px; font-weight: 500; opacity: .8; }
+#vwQueue .prow span { color: inherit; opacity: .8; }
+.meta { width: 100%; padding: 0 16px 0 24px; display: flex; align-items: center; gap: 4px; flex: none; }
+.meta > div { flex: 1; min-width: 0; }
+.meta b { font-size: 24px; line-height: 32px; font-weight: 700; }
+.meta span { font-size: 16px; line-height: 24px; opacity: .8; }
+.meta .ib { color: var(--p); }
+.seek { width: 100%; padding: 12px 24px 0; flex: none; }
+.seek .line { position: relative; height: 16px; }
+.seek .line::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--p) 30%, transparent); }
+.seek .line::after { content: ""; position: absolute; left: 0; width: 38%; top: 3px; height: 10px; border-radius: 5px; background: var(--p); }
+.times { display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.controls { display: flex; align-items: center; gap: 8px; height: 112px; flex: none; }
+.skip { width: 72px; height: 72px; border-radius: 24px; background: color-mix(in srgb, var(--p) 16%, transparent); color: var(--p); display: grid; place-items: center; }
+.skip svg { width: 32px; height: 32px; }
+#play { width: 112px; height: 96px; background: var(--p); color: var(--onp); display: grid; place-items: center; }
+#play svg { width: 36px; height: 36px; }
+.bottom { width: 100%; padding: 0 12px; display: flex; justify-content: space-between; align-items: center; flex: none; height: 56px; }
+.tg { width: 48px; height: 48px; display: grid; place-items: center; position: relative; }
+.tg i { position: absolute; left: 4px; top: 4px; width: 40px; height: 40px; }
+.tg svg { position: relative; }
+.tabs { display: flex; align-items: center; }
+.ptab { position: relative; height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.ptab i { position: absolute; left: 0; right: 0; top: 4px; bottom: 4px; }
+.ptab svg, .ptab span { position: relative; }
+.ptab svg { width: 20px; height: 20px; }
+
+/* Home */
+#homeBody { position: absolute; inset: 0; padding: 44px 16px 0; transform-origin: 50% 0; touch-action: none; cursor: grab; }
+#homeBody h3, #settingsBody h3 { margin: 0 0 16px; font-size: 28px; line-height: 36px; font-weight: 700; }
+#homeBody p { margin: 16px 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--onv); }
+.mixes { display: flex; gap: 12px; }
+.mixes div { flex: 1; min-width: 0; }
+.mixes .art { display: block; width: 100%; aspect-ratio: 1; border-radius: 20px; margin-bottom: 8px; }
+.mixes b { font-size: 14px; font-weight: 500; }
+#suggested { transition: opacity .2s; }
+#ptr { position: absolute; left: 50%; top: 0; width: 48px; height: 48px; margin-left: -24px; border-radius: 24px; background: var(--bpc); color: var(--bonpc); z-index: 2; box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
+#ptr svg { width: 48px; height: 48px; }
+
+/* Settings */
+#settingsScroll { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; }
+#settingsBody { padding: 0 16px 196px; }
+#appbar { position: absolute; left: 0; right: 0; top: 0; z-index: 2; background: var(--surface); overflow: hidden; }
+#appbar .ib { position: absolute; left: 4px; top: 8px; }
+#smallTitle { position: absolute; left: 56px; top: 0; height: 64px; display: flex; align-items: center; font-size: 22px; line-height: 28px; font-weight: 400; }
+#largeTitle { position: absolute; left: 16px; bottom: 16px; font-size: 36px; line-height: 44px; font-weight: 400; }
+.glabel { margin: 16px 4px 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--bp); }
+.card { display: flex; flex-direction: column; gap: 2px; }
+.srow { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 12px 16px; background: var(--sc); border-radius: 4px; }
+.srow:first-child { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+.srow:last-child { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+.srow > svg { color: var(--onv); }
+.srow > div { flex: 1; min-width: 0; }
+.srow b { display: block; font-size: 16px; line-height: 24px; font-weight: 400; }
+.srow span { display: block; font-size: 14px; line-height: 20px; color: var(--onv); }
+.srow .chk { height: 32px; padding: 0 12px; border-radius: 16px; background: var(--sec); color: var(--onsec); display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; }
+.srow .chk svg { width: 20px; height: 20px; }
+.note { display: flex; gap: 12px; padding: 12px 16px 0; font-size: 14px; line-height: 20px; color: var(--onv); }
+.note svg { width: 20px !important; height: 20px !important; }
+
+#tip { position: absolute; z-index: 9; min-height: 24px; max-width: 200px; padding: 4px 8px; border-radius: 4px; background: var(--isurf); color: var(--ion); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s linear; }
+#tip.on { opacity: 1; }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground, GrayText); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground, GrayText); }
+.btn, .seg span { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; font: inherit; color: var(--foreground, CanvasText); background: transparent; border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); cursor: pointer; }
+.btn:focus-visible, .seg input:focus-visible + span, .opt input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); color: var(--secondary-foreground, CanvasText); border-color: var(--foreground, CanvasText); }
+.group { margin: 16px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted-foreground, GrayText); }
+.opt { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border, #8886); cursor: pointer; align-items: flex-start; }
+.opt input { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; border-radius: 10px; background: var(--muted, #8883); border: 1px solid var(--border, #8886); position: relative; flex: none; margin: 2px 0 0; cursor: pointer; }
+.opt input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 7px; background: var(--muted-foreground, GrayText); transition: transform .15s; }
+.opt input:checked { background: var(--primary, #6750A4); border-color: var(--primary, #6750A4); }
+.opt input:checked::after { transform: translateX(16px); background: var(--primary-foreground, #fff); }
+.opt b { display: block; font-weight: 600; }
+.opt span span { display: block; color: var(--muted-foreground, GrayText); }
+.opt code { display: block; margin-top: 2px; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--muted-foreground, GrayText); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .opt input::after, #tip, #suggested { transition: none; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <div id="phone" data-theme="dark">
+      <section class="scene" id="player" aria-label="Player">
+        <div id="backdrop" class="art dawn"></div>
+        <div id="full">
+          <button id="handle" aria-label="Close player" data-tip="Close player"><i></i></button>
+          <div id="view">
+            <div class="vw" id="vwCover"><div class="art dawn"></div></div>
+            <div class="vw" id="vwLyrics" hidden><p>The harbor wakes in amber light</p><p class="now">and every boat remembers night</p><p>we hold the rope, we let it go</p><p>the morning knows, the morning knows</p></div>
+            <div class="vw" id="vwQueue" hidden><h4>Now playing</h4><div data-rows="dawn"></div><h4>Up next</h4><div data-rows="tide,boats,lanterns"></div></div>
+          </div>
+          <div class="meta">
+            <div><b class="clip">Morning Light</b><span class="clip">The Harbor Lights</span></div>
+            <button class="ib" aria-label="Like" data-tip="Like"><svg data-icon="favorite_outline"></svg></button>
+            <button class="ib" aria-label="More options" data-tip="More options"><svg data-icon="more_vert"></svg></button>
+          </div>
+          <div class="seek"><div class="line"></div><div class="times"><span>1:24</span><span>3:41</span></div></div>
+          <div class="controls">
+            <button class="skip" aria-label="Previous" data-tip="Previous"><svg data-icon="skip_previous"></svg></button>
+            <button id="play" aria-label="Pause" data-tip="Pause"><svg data-icon="pause"></svg></button>
+            <button class="skip" aria-label="Next" data-tip="Next"><svg data-icon="skip_next"></svg></button>
+          </div>
+          <div class="bottom">
+            <button class="tg" id="shuffle" aria-label="Shuffle" data-tip="Shuffle"><i></i><svg data-icon="shuffle"></svg></button>
+            <div class="tabs" id="tabs">
+              <button class="ptab" data-view="1" aria-label="Lyrics"><i></i><svg data-icon="lyrics"></svg><span>Lyrics</span></button>
+              <button class="ptab" data-view="2" aria-label="Queue"><i></i><svg data-icon="queue_music"></svg><span>Queue</span></button>
+            </div>
+            <button class="tg" id="repeat" aria-label="Repeat" data-tip="Repeat"><i></i><svg data-icon="repeat"></svg></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="scene" id="home" aria-label="Home" hidden>
+        <div id="homeBody">
+          <h3>Home</h3>
+          <p>Your mixes</p>
+          <div class="mixes"><div><span class="art dawn"></span><b class="clip">Harbor mix</b></div><div><span class="art tide"></span><b class="clip">Tide mix</b></div><div><span class="art lanterns"></span><b class="clip">Lantern mix</b></div></div>
+          <p>Suggested for you</p>
+          <div id="suggested" data-rows="tide,boats,lanterns"></div>
+        </div>
+        <div id="ptr" aria-hidden="true"><svg viewBox="0 0 48 48"><path id="ptrShape"/></svg></div>
+      </section>
+
+      <section class="scene" id="settings" aria-label="Settings" hidden>
+        <div id="settingsScroll">
+          <div id="settingsBody">
+            <div id="barSpace"></div>
+            <div class="glabel">Music</div>
+            <div class="card"><div class="srow"><svg data-icon="queue_music"></svg><div><b>Suggestions</b><span>Learns from skips · Mixes in new artists</span></div></div></div>
+            <div class="glabel">Your library</div>
+            <div class="card">
+              <div class="srow"><svg data-icon="upload"></svg><div><b>Save backup</b><span>Liked songs, playlists, follows, and play history</span></div></div>
+              <div class="srow"><svg data-icon="history"></svg><div><b>Restore backup</b><span>Merges a backup file into this library</span></div></div>
+            </div>
+            <div class="note"><svg data-icon="info"></svg><span>A backup does not hold downloads. Restored follows download their new songs again.</span></div>
+            <div class="glabel">About</div>
+            <div class="card">
+              <div class="srow"><svg data-icon="music_note"></svg><div><b>Muzik 1.5.3</b><span>Last checked 2 hours ago</span></div><button class="chk" aria-label="Check for updates" data-tip="Check for updates"><svg data-icon="download"></svg>Check</button></div>
+              <div class="srow"><svg data-icon="ios_share"></svg><div><b>Source code and licenses</b><span>GPL-3.0 · github.com/kacigaya/muzik</span></div></div>
+            </div>
+          </div>
+        </div>
+        <div id="appbar">
+          <button class="ib" aria-label="Back" data-tip="Back" data-below><svg data-icon="arrow_back"></svg></button>
+          <div id="smallTitle">Settings</div>
+          <div id="largeTitle">Settings</div>
+        </div>
+      </section>
+
+      <div id="mini" aria-hidden="true"><span class="art dawn"></span><div><b class="clip">Morning Light</b><span class="clip">The Harbor Lights</span></div><i><svg data-icon="pause"></svg></i></div>
+      <div id="nav" aria-hidden="true">
+        <div data-tab="home"><svg data-icon="home"></svg><span>Home</span></div>
+        <div data-tab="search"><svg data-icon="search"></svg><span>Search</span></div>
+        <div data-tab="settings"><svg data-icon="library_music"></svg><span>Library</span></div>
+      </div>
+      <div id="tip" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="hint">The app now uses all five components. Each switch turns one on. With all switches off you see the app as it was before. Use the phone: tap the player buttons, pull Home down, scroll Settings, and hover or long-press icon buttons.</p>
+    <div class="bar">
+      <button class="btn" id="allOff">Today</button>
+      <button class="btn" id="allOn">All proposed</button>
+      <button class="btn" id="refresh">Pull to refresh</button>
+    </div>
+    <div class="bar">
+      <div class="pair"><span id="sceneLabel">Screen</span>
+      <div class="seg" role="radiogroup" aria-labelledby="sceneLabel">
+        <label><input type="radio" name="scene" value="player" checked><span>Player</span></label>
+        <label><input type="radio" name="scene" value="home"><span>Home</span></label>
+        <label><input type="radio" name="scene" value="settings"><span>Settings</span></label>
+      </div></div>
+      <div class="pair"><span id="themeLabel">Phone</span>
+      <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+        <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </div></div>
+    </div>
+
+    <div class="group">Player</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="toggles" data-scene="player" checked><span><b>Toggle icon buttons for Shuffle and Repeat</b><span>The buttons get the M3E press morph: the corners tighten to 8dp while pressed, then settle round (off) or at 12dp (on). TalkBack reads them as on or off switches. Today a custom corner animation does the same without the press step.</span><code>FilledIconToggleButton(checked, onCheckedChange, shapes = IconButtonDefaults.toggleableShapes())</code></span></label>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="connected" data-scene="player" checked><span><b>Connected toggle buttons for Lyrics and Queue</b><span>Two buttons with containers, joined by a 2dp gap. The inner corners are 8dp, 4dp while pressed, and fully round on the selected button. Tap the selected button again to go back to the cover.</span><code>ToggleButton(shapes = ButtonGroupDefaults.connectedLeadingButtonShapes()) · connectedTrailingButtonShapes()</code></span></label>
+    <div class="group">Home</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="ptr" data-scene="home" checked><span><b>Pull to refresh with a loading indicator</b><span>Pull Home down to reload the mixes and suggestions before the 1-hour cache ends. The contained indicator morphs with the pull. Past 80dp it keeps morphing until the new suggestions show. Today a pull only stretches the page.</span><code>PullToRefreshBox(isRefreshing, onRefresh, state, indicator = { PullToRefreshDefaults.LoadingIndicator(state, isRefreshing) })</code></span></label>
+    <div class="group">Settings</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="flexbar" data-scene="settings" checked><span><b>Large flexible app bar</b><span>The title starts at 120dp in the display style and collapses to the 64dp bar as you scroll. Today a small bar slides away on scroll down and returns on scroll up.</span><code>LargeFlexibleTopAppBar(title, navigationIcon, scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior())</code></span></label>
+    <div class="group">Every screen</div>
+    <label class="opt"><input type="checkbox" role="switch" data-flag="tips" data-scene="" checked><span><b>Tooltips on icon-only buttons</b><span>A plain tooltip names the button on mouse hover, on keyboard focus, and after a long press. It sits 4dp above the button, or below it in the app bar.</span><code>TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), { PlainTooltip { Text(label) } }, rememberTooltipState())</code></span></label>
+    <p class="hint">Limits: the loading indicator shapes are drawn from simple wave outlines, not the exact MaterialShapes paths. The player colors are fixed for one cover.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+const SPECS = { fastSpatial: [.6, 800], defaultSpatial: [.8, 380], fastEffects: [1, 3800], defaultEffects: [1, 1600] };
+const ICONS = {
+  shuffle: 'M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z',
+  repeat: 'M4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+  repeat_one: 'M10.17 11.37c-0.26-0.46-0.1-1.04 0.36-1.3l1.6-0.9c0.29-0.17 0.65-0.16 0.95 0.01 0.29 0.17 0.47 0.48 0.47 0.82v4c0 0.52-0.43 0.95-0.95 0.95-0.52 0-0.95-0.43-0.95-0.95l0-2.38-0.18 0.11c-0.46 0.26-1.04 0.1-1.3-0.36zM4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+  lyrics: 'M5 17.86c-1.45-0.43-2.5-1.77-2.5-3.36v-8.5c0-1.93 1.57-3.5 3.5-3.5h12c1.93 0 3.5 1.57 3.5 3.5v8.5c0 1.93-1.57 3.5-3.5 3.5h-9.18l-2.48 2.27c-0.23 0.21-0.57 0.27-0.86 0.14-0.29-0.13-0.48-0.42-0.48-0.73zM10.6 11.13c-1.36 0-2.46 1.1-2.46 2.47 0 1.36 1.1 2.46 2.46 2.46 1.05 0 1.95-0.66 2.3-1.58 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.13z',
+  queue_music: 'M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  arrow_back: 'M20.7 12c0 0.66-0.54 1.2-1.2 1.2h-12.1l4.45 4.45c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-6.5-6.5c-0.47-0.47-0.47-1.23 0-1.7l6.5-6.5c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.45 4.45h12.1c0.66 0 1.2 0.54 1.2 1.2z',
+  play_arrow: 'M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z',
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+  skip_next: 'M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  skip_previous: 'M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  favorite_outline: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92zM17.21 5.97l-0.62-0.19-0.73-0.07-0.72 0.03-0.44 0.09-0.3 0.14-0.49 0.4c-0.04 0.03-0.07 0.06-0.12 0.09-0.04 0.03-0.08 0.06-0.12 0.08l-0.17 0.12c-0.11 0.07-0.22 0.14-0.34 0.19-0.12 0.05-0.24 0.1-0.37 0.13l-0.12 0.03c-0.16 0.05-0.32 0.08-0.49 0.09-0.17 0.01-0.33 0-0.5-0.02l-0.12-0.02c-0.14-0.02-0.27-0.04-0.4-0.09-0.13-0.04-0.26-0.1-0.38-0.16l-0.16-0.07c-0.06-0.03-0.12-0.06-0.17-0.1-0.06-0.03-0.11-0.07-0.17-0.11l-0.58-0.41-0.45-0.23-0.5-0.13-0.64-0.05-0.7 0.07-0.62 0.19-0.56 0.31-0.49 0.4-0.41 0.5-0.31 0.56-0.19 0.62-0.07 0.67 0.07 0.67 0.2 0.63 0.31 0.57 0.48 0.58 6.18 6.18 6.2-6.19 0.47-0.58 0.31-0.57 0.19-0.61 0.07-0.67-0.07-0.68-0.19-0.62-0.31-0.56-0.41-0.5-0.49-0.4z',
+  more_vert: 'M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z',
+  settings: 'M4.04 10.98l-0.6-0.25c-0.56-0.23-0.83-0.88-0.6-1.44l0.77-1.85c0.23-0.56 0.88-0.83 1.43-0.59l0.61 0.25c0.24 0.09 0.46 0.1 0.65 0.07 0.21-0.04 0.41-0.14 0.56-0.31 0.16-0.16 0.26-0.35 0.31-0.56 0.04-0.19 0.02-0.41-0.07-0.65l-0.25-0.61c-0.23-0.56 0.03-1.2 0.59-1.43l1.85-0.77c0.56-0.23 1.2 0.03 1.44 0.6l0.25 0.61c0.11 0.23 0.25 0.4 0.41 0.5 0.18 0.12 0.39 0.19 0.61 0.19 0.22 0 0.43-0.07 0.61-0.19 0.16-0.11 0.3-0.28 0.41-0.51l0.25-0.6c0.23-0.56 0.88-0.83 1.44-0.6l1.85 0.77c0.56 0.23 0.83 0.88 0.59 1.43l-0.25 0.61c-0.09 0.24-0.1 0.46-0.07 0.65 0.04 0.21 0.14 0.41 0.31 0.56 0.16 0.16 0.35 0.26 0.56 0.31 0.19 0.04 0.41 0.02 0.65-0.07l0.61-0.25c0.56-0.23 1.2 0.03 1.43 0.59l0.77 1.85c0.23 0.56-0.03 1.2-0.6 1.44l-0.61 0.25c-0.23 0.11-0.4 0.25-0.5 0.41-0.12 0.18-0.19 0.39-0.19 0.61 0 0.22 0.07 0.43 0.19 0.61 0.11 0.16 0.28 0.3 0.51 0.41l0.6 0.25c0.56 0.23 0.83 0.88 0.6 1.44l-0.77 1.85c-0.23 0.56-0.88 0.83-1.43 0.59l-0.61-0.25c-0.24-0.09-0.46-0.1-0.65-0.07-0.21 0.04-0.41 0.14-0.56 0.31-0.16 0.16-0.26 0.35-0.31 0.56-0.04 0.19-0.02 0.41 0.07 0.65l0.25 0.61c0.23 0.56-0.03 1.2-0.59 1.43l-1.85 0.77c-0.56 0.23-1.2-0.03-1.44-0.6l-0.25-0.61c-0.11-0.23-0.25-0.4-0.41-0.5-0.18-0.12-0.39-0.19-0.61-0.19-0.22 0-0.43 0.07-0.61 0.19-0.16 0.11-0.3 0.28-0.41 0.51l-0.25 0.6c-0.23 0.56-0.88 0.83-1.44 0.6l-1.85-0.77c-0.56-0.23-0.83-0.88-0.59-1.43l0.25-0.61c0.09-0.24 0.1-0.46 0.07-0.65-0.04-0.21-0.14-0.41-0.31-0.56-0.16-0.16-0.35-0.26-0.56-0.31-0.19-0.04-0.41-0.02-0.65 0.07l-0.61 0.25c-0.56 0.23-1.2-0.03-1.43-0.59l-0.77-1.85c-0.23-0.56 0.03-1.2 0.6-1.44l0.61-0.25c0.23-0.11 0.4-0.25 0.5-0.41 0.12-0.18 0.19-0.39 0.19-0.61 0-0.22-0.07-0.43-0.19-0.61-0.11-0.16-0.28-0.3-0.51-0.41zM12 9.2c-1.55 0-2.8 1.25-2.8 2.8 0 1.55 1.25 2.8 2.8 2.8 1.55 0 2.8-1.25 2.8-2.8 0-1.55-1.25-2.8-2.8-2.8z',
+  home: 'M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z',
+  search: 'M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z',
+  library_music: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z',
+  info: 'M2.5 12c0-5.25 4.25-9.5 9.5-9.5 5.25 0 9.5 4.25 9.5 9.5 0 5.25-4.25 9.5-9.5 9.5-5.25 0-9.5-4.25-9.5-9.5zM12 6.2c-0.77 0-1.4 0.63-1.4 1.4 0 0.77 0.63 1.4 1.4 1.4 0.77 0 1.4-0.63 1.4-1.4 0-0.77-0.63-1.4-1.4-1.4zM12.9 11c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v5.4c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9z',
+  download: 'M12 2.3c0.66 0 1.2 0.54 1.2 1.2v7.6l2.45-2.45c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.5 4.5c-0.47 0.47-1.23 0.47-1.7 0l-4.5-4.5c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.45 2.45v-7.6c0-0.66 0.54-1.2 1.2-1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  upload: 'M12 15.2c-0.66 0-1.2-0.54-1.2-1.2v-7.6l-2.45 2.45c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4.5-4.5c0.47-0.47 1.23-0.47 1.7 0l4.5 4.5c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.45-2.45v7.6c0 0.66-0.54 1.2-1.2 1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  history: 'M4.4 12.02c0.65-0.11 1.27 0.33 1.38 0.98 0.22 1.52 0.9 2.66 1.98 3.65 1.07 0.99 2.27 1.54 3.8 1.67 1.53 0.13 2.8-0.21 4.02-1.01 1.22-0.8 2.06-1.82 2.56-3.27 0.5-1.45 0.49-2.76 0.02-4.15-0.47-1.38-1.25-2.44-2.53-3.28-1.28-0.85-2.56-1.16-4.01-1.05-0.72 0.05-1.34 0.2-2.02 0.49-0.34 0.14-0.62 0.29-0.94 0.49-0.31 0.2-1.02 0.78-1.02 0.77-0.38 0.2-0.84 0.18-1.19-0.04-0.36-0.23-0.57-0.63-0.56-1.06 0.02-0.43 0.26-0.81 0.64-1.01 0 0 0 0 0-0.01 0 0 1.28-1 2.13-1.36 0.86-0.36 1.86-0.6 2.78-0.67 1.82-0.14 3.9 0.37 5.52 1.44 1.62 1.07 2.89 2.79 3.47 4.53 0.58 1.73 0.61 3.87-0.02 5.7-0.64 1.83-1.98 3.49-3.52 4.49-1.53 1-3.6 1.55-5.53 1.39-1.93-0.16-3.88-1.06-5.23-2.3-1.35-1.24-2.36-3.11-2.71-5.01-0.11-0.65 0.33-1.27 0.98-1.38zM4.4 3.4c0.66 0 1.2 0.54 1.2 1.2v3.2h3.2c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-4.4c-0.66 0-1.2-0.54-1.2-1.2v-4.4c0-0.66 0.54-1.2 1.2-1.2zM12.2 7c0.66 0 1.2 0.54 1.2 1.2v3.54l2.25 1.45c0.56 0.36 0.72 1.1 0.36 1.66-0.36 0.56-1.1 0.72-1.66 0.36l-2.8-1.8c-0.34-0.22-0.55-0.6-0.55-1.01v-4.2c0-0.66 0.54-1.2 1.2-1.2z',
+  music_note: 'M4.5 17c0-2.21 1.79-4 4-4 0.73 0 1.41 0.19 2 0.54v-9.54c0-0.42 0.22-0.8 0.57-1.02 0.36-0.22 0.8-0.24 1.17-0.05l6.3 3.2c0.59 0.3 0.83 1.02 0.53 1.61-0.3 0.59-1.02 0.83-1.61 0.53l-4.56-2.31v11.04c0 0.41-0.21 0.78-0.52 0.99-0.44 1.73-2.01 3.01-3.88 3.01-2.21 0-4-1.79-4-4z',
+  ios_share: 'M12 14.7c-0.66 0-1.2-0.54-1.2-1.2v-7.1l-1.95 1.95c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4-4c0.12-0.12 0.25-0.2 0.39-0.26 0.14-0.06 0.3-0.09 0.46-0.09 0.16 0 0.32 0.03 0.46 0.09 0.14 0.06 0.27 0.15 0.39 0.26l4 4c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-1.95-1.95v7.1c0 0.66-0.54 1.2-1.2 1.2zM9.7 10c0 0.66-0.54 1.2-1.2 1.2h-1c-0.45-0.05-0.62 0.08-0.92 0.38-0.3 0.3-0.43 0.47-0.38 0.92v5.5c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h9c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-5.5c0.05-0.45-0.08-0.62-0.38-0.92-0.3-0.3-0.47-0.43-0.92-0.38h-1c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h1c0.94 0.05 2.01 0.48 2.62 1.08 0.6 0.6 1.03 1.68 1.08 2.62v5.5c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-9c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-5.5c0.05-0.94 0.48-2.01 1.08-2.62 0.6-0.6 1.68-1.03 2.62-1.08h1c0.66 0 1.2 0.54 1.2 1.2z',
+};
+const SONGS = { dawn: ['Morning Light', 'The Harbor Lights'], tide: ['Slow Tide', 'The Harbor Lights'], boats: ['Paper Boats', 'Mira Vale'], lanterns: ['Lanterns', 'Mira Vale'] };
+const $ = id => document.getElementById(id);
+const Clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const Lerp = (a, b, t) => a + (b - a) * t;
+const Px = v => v.toFixed(2) + 'px';
+const Mix = (color, pct) => `color-mix(in srgb, ${color} ${(Clamp(pct) * 100).toFixed(1)}%, transparent)`;
+
+const springs = [];
+let raf = 0, last = 0, clock = 0;
+class spring {
+  constructor(value, spec, eps = .01) {
+    Object.assign(this, { v: value, t: value, vel: 0, spec: SPECS[spec], eps, idle: true });
+    springs.push(this);
+  }
+  To(target, spec) {
+    if (spec) this.spec = SPECS[spec];
+    if (target === this.t && this.idle) return;
+    this.t = target;
+    this.idle = false;
+    Kick();
+  }
+  Snap(value) {
+    this.v = this.t = value;
+    this.vel = 0;
+    this.idle = true;
+    Kick();
+  }
+  Step(dt) {
+    if (this.idle) return;
+    const [zeta, k] = this.spec, c = 2 * zeta * Math.sqrt(k);
+    for (let left = dt; left > 0; left -= .001) {
+      const h = Math.min(left, .001);
+      this.vel += (-k * (this.v - this.t) - c * this.vel) * h;
+      this.v += this.vel * h;
+    }
+    if (Math.abs(this.v - this.t) < this.eps && Math.abs(this.vel) < this.eps * 20) {
+      this.v = this.t;
+      this.vel = 0;
+      this.idle = true;
+    }
+  }
+}
+
+const phone = $('phone');
+const flags = { toggles: true, connected: true, ptr: true, flexbar: true, tips: true };
+const state = { scene: 'player', shuffle: false, repeat: 0, view: 0, playing: true, pressed: null };
+
+// Player
+const shuffleCorner = new spring(20, 'defaultSpatial'), repeatCorner = new spring(20, 'defaultSpatial');
+const shuffleOn = new spring(0, 'fastEffects'), repeatOn = new spring(0, 'fastEffects');
+const shufflePop = new spring(1, 'fastSpatial'), repeatSpin = new spring(0, 'defaultSpatial', .5);
+const playCorner = new spring(28, 'fastSpatial');
+const tabEls = [...document.querySelectorAll('.ptab')];
+const tabs = tabEls.map(el => ({ el, bg: el.firstChild, icon: el.children[1], on: new spring(0, 'fastEffects'), inner: new spring(8, 'fastSpatial'), pop: new spring(1, 'fastSpatial') }));
+const views = [$('vwCover'), $('vwLyrics'), $('vwQueue')];
+const viewFade = new spring(1, 'defaultEffects');
+let viewFrom = -1;
+
+function ToggleCorner(on, pressed) {
+  if (!flags.toggles) return on ? 12 : 20;
+  return pressed ? 8 : on ? 12 : 20;
+}
+function TabInner(i, pressed) {
+  if (state.view === i + 1) return 20;
+  return pressed ? 4 : 8;
+}
+function SetView(view) {
+  if (view === state.view) return;
+  viewFrom = state.view;
+  state.view = view;
+  viewFade.Snap(0);
+  viewFade.To(1);
+  tabs.forEach((tab, i) => {
+    const on = view === i + 1;
+    tab.on.To(on ? 1 : 0);
+    if (on) { tab.pop.Snap(.72); tab.pop.To(1); }
+  });
+  SyncShapes();
+}
+function SyncShapes() {
+  shuffleCorner.To(ToggleCorner(state.shuffle, state.pressed === 'shuffle'));
+  repeatCorner.To(ToggleCorner(state.repeat !== 0, state.pressed === 'repeat'));
+  tabs.forEach((tab, i) => tab.inner.To(TabInner(i, state.pressed === 'tab' + i)));
+}
+function Shuffle() {
+  state.shuffle = !state.shuffle;
+  shuffleOn.To(state.shuffle ? 1 : 0);
+  if (state.shuffle) { shufflePop.Snap(.72); shufflePop.To(1); }
+  SyncShapes();
+}
+function Repeat() {
+  state.repeat = (state.repeat + 1) % 3;
+  repeatOn.To(state.repeat ? 1 : 0);
+  repeatSpin.To(repeatSpin.t + 360);
+  SyncShapes();
+}
+function Press(el, key) {
+  el.addEventListener('pointerdown', () => { state.pressed = key; SyncShapes(); });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(type, () => {
+    if (state.pressed !== key) return;
+    state.pressed = null;
+    SyncShapes();
+  });
+}
+$('shuffle').addEventListener('click', Shuffle);
+$('repeat').addEventListener('click', Repeat);
+Press($('shuffle'), 'shuffle');
+Press($('repeat'), 'repeat');
+tabs.forEach((tab, i) => {
+  tab.el.addEventListener('click', () => SetView(state.view === i + 1 ? 0 : i + 1));
+  Press(tab.el, 'tab' + i);
+});
+$('play').addEventListener('click', () => {
+  state.playing = !state.playing;
+  playCorner.To(state.playing ? 28 : 48);
+  const label = state.playing ? 'Pause' : 'Play';
+  $('play').setAttribute('aria-label', label);
+  $('play').dataset.tip = label;
+  Icon($('play').firstChild, state.playing ? 'pause' : 'play_arrow');
+});
+
+function RenderPlayer() {
+  for (const [id, corner, on, s] of [['shuffle', shuffleCorner, shuffleOn, state.shuffle], ['repeat', repeatCorner, repeatOn, state.repeat !== 0]]) {
+    const el = $(id), t = Clamp(on.v);
+    el.firstChild.style.borderRadius = Px(corner.v);
+    el.firstChild.style.background = Mix('var(--p)', t);
+    el.style.color = `color-mix(in srgb, var(--onp) ${(t * 100).toFixed(1)}%, var(--pon))`;
+    if (flags.toggles) {
+      el.setAttribute('role', 'switch');
+      el.setAttribute('aria-checked', s);
+      el.removeAttribute('aria-description');
+    } else {
+      el.removeAttribute('role');
+      el.removeAttribute('aria-checked');
+      el.setAttribute('aria-description', id === 'repeat' ? ['Off', 'All', 'One'][state.repeat] : s ? 'On' : 'Off');
+    }
+  }
+  $('shuffle').lastChild.style.transform = `scale(${shufflePop.v.toFixed(4)})`;
+  const rIcon = $('repeat').lastChild;
+  rIcon.style.transform = `rotate(${repeatSpin.v.toFixed(2)}deg)`;
+  if (rIcon.dataset.icon !== (state.repeat === 2 ? 'repeat_one' : 'repeat')) Icon(rIcon, state.repeat === 2 ? 'repeat_one' : 'repeat');
+  $('repeat').setAttribute('aria-label', flags.toggles ? ['Repeat', 'Repeat all', 'Repeat one'][state.repeat] : 'Repeat');
+  $('play').style.borderRadius = Px(playCorner.v);
+
+  $('tabs').style.gap = flags.connected ? '2px' : '4px';
+  tabs.forEach((tab, i) => {
+    const t = Clamp(tab.on.v), selected = state.view === i + 1, { el, bg } = tab;
+    el.setAttribute('aria-pressed', selected);
+    if (flags.connected) {
+      const outer = '20px', inner = Px(tab.inner.v);
+      bg.style.borderRadius = i === 0 ? `${outer} ${inner} ${inner} ${outer}` : `${inner} ${outer} ${outer} ${inner}`;
+      bg.style.background = `color-mix(in srgb, var(--p) ${(Lerp(16, 100, t)).toFixed(1)}%, transparent)`;
+      el.style.color = `color-mix(in srgb, var(--onp) ${(t * 100).toFixed(1)}%, var(--pon))`;
+      el.style.opacity = 1;
+    } else {
+      bg.style.borderRadius = '24px';
+      bg.style.top = bg.style.bottom = '0';
+      bg.style.background = Mix('var(--p)', .16 * t);
+      el.style.color = `color-mix(in srgb, var(--p) ${(t * 100).toFixed(1)}%, var(--pon))`;
+      el.style.opacity = Lerp(.72, 1, t).toFixed(3);
+    }
+    if (flags.connected) bg.style.top = bg.style.bottom = '4px';
+    tab.icon.style.transform = `scale(${tab.pop.v.toFixed(4)})`;
+  });
+
+  const moving = viewFrom >= 0 && !viewFade.idle;
+  if (!moving) viewFrom = -1;
+  views.forEach((el, i) => {
+    const role = i === state.view ? 'in' : i === viewFrom ? 'out' : null;
+    el.hidden = !role;
+    el.style.opacity = !moving ? 1 : role === 'in' ? Clamp(viewFade.v).toFixed(3) : (1 - Clamp(viewFade.v * 2)).toFixed(3);
+  });
+}
+
+// Home: pull to refresh
+const SHAPES = [[10, .1], [9, .085], [5, .1], [2, .2], [8, .07], [4, .12], [2, .07]];
+const THRESHOLD = 80;
+const pull = new spring(0, 'defaultSpatial', .1), morph = new spring(0, 'fastSpatial'), turn = new spring(0, 'defaultSpatial', .1);
+const home = { drag: null, refreshing: false, shape: 0, next: 0, sets: 0, raw: 0 };
+const SETS = [['tide', 'boats', 'lanterns'], ['boats', 'lanterns', 'dawn'], ['lanterns', 'dawn', 'tide']];
+
+function ShapePath(a, b, t, rot) {
+  const pts = [], N = 96;
+  for (let i = 0; i < N; i++) {
+    const th = i / N * 2 * Math.PI;
+    const r = 19 * Lerp(1 + a[1] * Math.cos(a[0] * th), 1 + b[1] * Math.cos(b[0] * th), t) / (1 + Math.max(a[1], b[1]) * .3);
+    const ang = th + rot * Math.PI / 180;
+    pts.push((24 + r * Math.cos(ang)).toFixed(2) + ' ' + (24 + r * Math.sin(ang)).toFixed(2));
+  }
+  return 'M' + pts.join('L') + 'Z';
+}
+function PullProgress() { return pull.v / THRESHOLD; }
+function StartRefresh() {
+  if (!flags.ptr || home.refreshing) return;
+  home.refreshing = true;
+  home.next = clock + .65;
+  home.done = clock + 1.6;
+  pull.To(THRESHOLD);
+  Kick();
+}
+function EndRefresh() {
+  home.refreshing = false;
+  home.sets = (home.sets + 1) % SETS.length;
+  const list = $('suggested');
+  list.style.opacity = 0;
+  setTimeout(() => {
+    list.innerHTML = SETS[home.sets].map(Row).join('');
+    list.style.opacity = 1;
+  }, 200);
+  pull.To(0);
+}
+function TickHome() {
+  if (!home.refreshing) return;
+  if (clock >= home.next) {
+    home.shape = (home.shape + 1) % SHAPES.length;
+    morph.Snap(0);
+    morph.To(1);
+    turn.To(turn.t + 90);
+    home.next = clock + .65;
+  }
+  if (clock >= home.done) EndRefresh();
+}
+const homeBody = $('homeBody');
+homeBody.addEventListener('pointerdown', e => {
+  if (home.refreshing) return;
+  home.drag = { y: e.clientY, id: e.pointerId };
+  homeBody.setPointerCapture(e.pointerId);
+});
+homeBody.addEventListener('pointermove', e => {
+  if (!home.drag || e.pointerId !== home.drag.id) return;
+  home.raw = Math.max(0, e.clientY - home.drag.y);
+  pull.Snap(Math.min(home.raw * .5, THRESHOLD * 1.6));
+  if (flags.ptr) { morph.Snap(Clamp(PullProgress())); turn.Snap(Clamp(PullProgress(), 0, 1.6) * 180); home.shape = 0; }
+});
+for (const type of ['pointerup', 'pointercancel']) homeBody.addEventListener(type, e => {
+  if (!home.drag || e.pointerId !== home.drag.id) return;
+  home.drag = null;
+  if (flags.ptr && PullProgress() >= 1) StartRefresh();
+  else pull.To(0);
+});
+$('refresh').addEventListener('click', () => {
+  ShowScene('home');
+  if (!flags.ptr) { pull.Snap(60); pull.To(0); return; }
+  turn.Snap(180);
+  morph.Snap(1);
+  pull.Snap(THRESHOLD);
+  StartRefresh();
+});
+
+function RenderHome() {
+  const p = pull.v, ptr = $('ptr');
+  if (!flags.ptr) {
+    homeBody.style.transform = `scaleY(${(1 + Math.max(0, p) / 900).toFixed(4)})`;
+    ptr.hidden = true;
+    return;
+  }
+  homeBody.style.transform = '';
+  ptr.hidden = p <= .5 && !home.refreshing;
+  ptr.style.transform = `translateY(${Px(p * 1.1 - 48)})`;
+  const a = SHAPES[home.shape], b = SHAPES[(home.shape + 1) % SHAPES.length];
+  const t = home.refreshing ? Clamp(morph.v, 0, 1.2) : Clamp(PullProgress());
+  const rot = turn.v + (home.refreshing ? clock * 77 : 0);
+  $('ptrShape').setAttribute('d', ShapePath(a, b, t, rot));
+  ptr.style.opacity = home.refreshing ? 1 : Clamp(PullProgress() * 2).toFixed(3);
+}
+
+// Settings: app bar
+const scroller = $('settingsScroll');
+const bar = { offset: 0, lastTop: 0, tint: new spring(0, 'defaultEffects') };
+scroller.addEventListener('scroll', () => {
+  const top = scroller.scrollTop, dy = top - bar.lastTop;
+  bar.lastTop = top;
+  bar.offset = Clamp(bar.offset - dy, -64, 0);
+  if (top <= 0) bar.offset = 0;
+  Render();
+});
+function BarHeight() {
+  return flags.flexbar ? Clamp(120 - scroller.scrollTop, 64, 120) : 64;
+}
+function RenderSettings() {
+  const appbar = $('appbar'), h = BarHeight(), top = scroller.scrollTop;
+  $('barSpace').style.height = Px(flags.flexbar ? 120 : 64);
+  appbar.style.height = Px(h);
+  appbar.style.top = Px(flags.flexbar ? 0 : bar.offset);
+  const f = flags.flexbar ? (h - 64) / 56 : 0;
+  $('largeTitle').hidden = !flags.flexbar;
+  $('largeTitle').style.opacity = Clamp((f - .4) / .6).toFixed(3);
+  $('largeTitle').style.transform = `translateY(${Px((1 - f) * -12)})`;
+  $('smallTitle').style.opacity = flags.flexbar ? Clamp((.5 - f) / .5).toFixed(3) : 1;
+  const scrolledUnder = flags.flexbar ? top > 56 : top > 0;
+  bar.tint.To(scrolledUnder ? 1 : 0);
+  appbar.style.background = `color-mix(in srgb, var(--sc) ${(Clamp(bar.tint.v) * 100).toFixed(1)}%, var(--surface))`;
+}
+
+// Tooltips
+const tip = $('tip');
+let tipFor = null, tipTimer = 0, pressTimer = 0;
+function ShowTip(el) {
+  if (!flags.tips || el.closest('[hidden]')) return;
+  clearTimeout(tipTimer);
+  tipFor = el;
+  tip.textContent = el.dataset.tip;
+  const p = phone.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  const x = Clamp(r.left - p.left + r.width / 2 - w / 2, 8, p.width - w - 8);
+  const y = 'below' in el.dataset ? r.bottom - p.top + 4 : r.top - p.top - 4 - h;
+  tip.style.left = Px(x);
+  tip.style.top = Px(y);
+  tip.classList.add('on');
+}
+function HideTip(el, delay = 0) {
+  if (el && el !== tipFor) return;
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { tip.classList.remove('on'); tipFor = null; }, delay);
+}
+for (const el of document.querySelectorAll('[data-tip]')) {
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') ShowTip(el); });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') HideTip(el); clearTimeout(pressTimer); });
+  el.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { ShowTip(el); HideTip(el, 1500); }, 500);
+  });
+  el.addEventListener('pointerup', () => clearTimeout(pressTimer));
+  el.addEventListener('focus', () => { if (el.matches(':focus-visible')) ShowTip(el); });
+  el.addEventListener('blur', () => HideTip(el));
+  el.addEventListener('contextmenu', e => { if (flags.tips) e.preventDefault(); });
+}
+
+// Frame loop
+function Kick() {
+  if (!raf) {
+    last = 0;
+    raf = requestAnimationFrame(Frame);
+  }
+}
+function Frame(now) {
+  const dt = last ? Math.min(now - last, 48) / 1000 : 0;
+  last = now;
+  Advance(dt);
+  raf = home.refreshing || springs.some(s => !s.idle) ? requestAnimationFrame(Frame) : 0;
+}
+function Advance(dt) {
+  clock += dt;
+  for (const s of springs) s.Step(dt);
+  TickHome();
+  Render();
+}
+function Render() {
+  RenderPlayer();
+  RenderHome();
+  RenderSettings();
+  const tab = state.scene === 'player' ? null : state.scene;
+  for (const el of document.querySelectorAll('#nav [data-tab]')) {
+    const on = el.dataset.tab === tab;
+    el.classList.toggle('on', on);
+    el.lastChild.hidden = !on;
+  }
+  $('mini').hidden = $('nav').hidden = state.scene === 'player';
+}
+
+function ShowScene(scene) {
+  state.scene = scene;
+  for (const id of ['player', 'home', 'settings']) $(id).hidden = id !== scene;
+  document.querySelector(`[name="scene"][value="${scene}"]`).checked = true;
+  HideTip();
+  Render();
+}
+for (const input of document.querySelectorAll('[name="scene"]')) input.addEventListener('change', () => ShowScene(input.value));
+function ApplyFlags() {
+  for (const input of document.querySelectorAll('[data-flag]')) flags[input.dataset.flag] = input.checked;
+  if (!flags.ptr && home.refreshing) EndRefresh();
+  if (!flags.tips) HideTip();
+  SyncShapes();
+  Render();
+}
+for (const input of document.querySelectorAll('[data-flag]')) input.addEventListener('change', () => {
+  ApplyFlags();
+  if (input.dataset.scene) ShowScene(input.dataset.scene);
+});
+for (const [id, on] of [['allOff', false], ['allOn', true]]) $(id).addEventListener('click', () => {
+  for (const input of document.querySelectorAll('[data-flag]')) input.checked = on;
+  ApplyFlags();
+});
+function SetTheme(theme) {
+  phone.dataset.theme = theme;
+  document.querySelector(`[name="theme"][value="${theme}"]`).checked = true;
+}
+for (const input of document.querySelectorAll('[name="theme"]')) input.addEventListener('change', () => SetTheme(input.value));
+
+function SelfTest() {
+  const Check = (ok, name) => { if (!ok) throw new Error('selftest failed: ' + name); };
+  const Rest = () => { for (let i = 0; i < 3000; i++) { Advance(.004); if (!home.refreshing && springs.every(s => s.idle)) return; } };
+  const Steps = n => { for (let i = 0; i < n; i++) Advance(.004); };
+  const Radius = el => parseFloat(el.style.borderRadius);
+  const Corners = el => el.style.borderRadius.split(' ').map(parseFloat);
+
+  Shuffle();
+  Rest();
+  Check(Math.abs(Radius($('shuffle').firstChild) - 12) < .1 && $('shuffle').getAttribute('aria-checked') === 'true', 'shuffle on is 12dp square and checked');
+  state.pressed = 'shuffle';
+  SyncShapes();
+  Rest();
+  Check(Math.abs(Radius($('shuffle').firstChild) - 8) < .1, 'pressed toggle is 8dp');
+  state.pressed = null;
+  Shuffle();
+  Rest();
+  Check(Math.abs(Radius($('shuffle').firstChild) - 20) < .1, 'shuffle off is round');
+  Repeat(); Repeat();
+  Rest();
+  Check($('repeat').getAttribute('aria-label') === 'Repeat one' && $('repeat').lastChild.dataset.icon === 'repeat_one', 'repeat cycles to one');
+  Repeat();
+  Rest();
+
+  SetView(1);
+  Rest();
+  Check(!views[1].hidden && views[0].hidden && Corners(tabs[0].bg).every(c => Math.abs(c - 20) < .1), 'selected connected button is fully round');
+  Check(Math.abs(Corners(tabs[1].bg)[0] - 8) < .1 && Corners(tabs[1].bg)[1] === 20, 'unselected inner corner is 8dp');
+  state.pressed = 'tab1';
+  SyncShapes();
+  Rest();
+  Check(Math.abs(Corners(tabs[1].bg)[0] - 4) < .1, 'pressed inner corner is 4dp');
+  state.pressed = null;
+  SetView(0);
+  Rest();
+  Check(!views[0].hidden && views[1].hidden && tabs[0].el.getAttribute('aria-pressed') === 'false', 'tapping again returns to the cover');
+  flags.toggles = false;
+  Render();
+  Check(!$('shuffle').hasAttribute('role') && $('shuffle').getAttribute('aria-description') === 'Off', 'today keeps a state description');
+  flags.toggles = true;
+
+  ShowScene('home');
+  pull.Snap(THRESHOLD * .6);
+  Check(PullProgress() < 1, 'short pull stays below the threshold');
+  pull.To(0);
+  Rest();
+  Check(!home.refreshing && $('ptr').hidden, 'short pull does not refresh');
+  const before = $('suggested').textContent;
+  pull.Snap(THRESHOLD);
+  StartRefresh();
+  Steps(200);
+  Check(home.refreshing && home.shape > 0 && !$('ptr').hidden, 'indicator morphs while refreshing');
+  Rest();
+  Check(!home.refreshing && pull.v === 0 && home.sets === 1 && before, 'refresh ends and retracts');
+  flags.ptr = false;
+  StartRefresh();
+  Check(!home.refreshing, 'today has no refresh');
+  flags.ptr = true;
+
+  ShowScene('settings');
+  Check(BarHeight() === 120, 'large bar starts at 120dp');
+  scroller.scrollTop = 30;
+  Check(BarHeight() === 90, 'bar collapses with the scroll');
+  scroller.scrollTop = 400;
+  Check(scroller.scrollTop < 56 || BarHeight() === 64, 'bar stops at 64dp');
+  scroller.scrollTop = 0;
+  flags.flexbar = false;
+  Check(BarHeight() === 64, 'today bar is 64dp');
+  flags.flexbar = true;
+  Render();
+
+  ShowTip(document.querySelector('#appbar [data-tip]'));
+  Check(tip.textContent === 'Back' && parseFloat(tip.style.top) > 56, 'app bar tooltip sits below');
+  ShowTip($('repeat'));
+  Check(tip.textContent === 'Back', 'hidden scene shows no tooltip');
+  HideTip();
+  flags.tips = false;
+  tip.classList.remove('on');
+  ShowScene('player');
+  ShowTip($('repeat'));
+  Check(!tip.classList.contains('on'), 'today shows no tooltips');
+  flags.tips = true;
+  ShowTip($('repeat'));
+  Check(tip.classList.contains('on') && parseFloat(tip.style.top) < $('repeat').getBoundingClientRect().top - phone.getBoundingClientRect().top, 'tooltip sits above the button');
+  HideTip();
+  Render();
+  document.title = 'selftest ok';
+}
+
+function Icon(svg, name) {
+  svg.dataset.icon = name;
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<path fill-rule="evenodd" d="${ICONS[name]}"/>`;
+}
+const Row = id => `<div class="prow"><span class="art ${id}"></span><div><b class="clip">${SONGS[id][0]}</b><span class="clip">${SONGS[id][1]}</span></div></div>`;
+for (const el of document.querySelectorAll('[data-rows]')) el.innerHTML = el.dataset.rows.split(',').map(Row).join('');
+for (const svg of document.querySelectorAll('[data-icon]')) Icon(svg, svg.dataset.icon);
+
+const hash = location.hash;
+if (hash.includes('light')) SetTheme('light');
+if (hash.includes('today')) $('allOff').click();
+ShowScene(hash.includes('home') ? 'home' : hash.includes('settings') ? 'settings' : 'player');
+if (hash.includes('lyrics')) SetView(1);
+if (hash.includes('queue')) SetView(2);
+const pulled = /pull=(\d+)/.exec(hash);
+if (pulled) {
+  pull.Snap(+pulled[1]);
+  morph.Snap(Clamp(PullProgress()));
+  turn.Snap(Clamp(PullProgress(), 0, 1.6) * 180);
+}
+if (hash.includes('refreshing')) $('refresh').click();
+if (hash.includes('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+})();
+</script>
+</html>
