@@ -160,6 +160,15 @@ NewPipeExtractor already has `YoutubeSuggestionExtractor`. Wait for a short paus
 - [x] Crop letterboxed covers in the home-screen widget.
 - [x] Animate the player icons: play morphs into pause, the heart pops, repeat spins, and the moon tilts.
 
+## Status notes and history
+
+Dated notes moved out of `AGENTS.md`. They record past states, not current rules.
+
+- On 2026-11-26 all releases and tags from the old web app (v0.1.0 to v0.15.0) were deleted. The Android app starts again at `v0.1.0-alpha.1`.
+- ListenBrainz scrobbling was removed after v0.7.0.
+- v1.4.0 shipped a moving tab indicator and an icon bounce. v1.5.0 removed them and brought back the v1.3.0 tab bar.
+- On 2026-12-03, the redroid test device still had the older Room v5 schema (`663a2920e1d12ce1a286fbf5da78c2e3`). The current Room v5 build expects `eb4e9b6ef56fd14a7eb8af3d92fa4b0c` and exits on startup with that data. A temporary debug build with the `.searchpreviewcheck` application ID suffix used a fresh database on the same device. It verified the search keyboard, song and album previews, Android Back from an album, and full results. The temporary package was removed after the check.
+
 ## Not planned
 
 These features exist in the four projects but are not on this roadmap.
