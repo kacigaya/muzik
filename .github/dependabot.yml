@@ -1,6 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: "gradle"
+    assignees: ["kacigaya"]
     directory: "/"
     schedule:
       interval: "weekly"
@@ -8,10 +9,12 @@ updates:
       gradle:
         patterns: ["*"]
   - package-ecosystem: "npm"
+    assignees: ["kacigaya"]
     directory: "/site"
     schedule:
       interval: "weekly"
   - package-ecosystem: "github-actions"
+    assignees: ["kacigaya"]
     directory: "/"
     schedule:
       interval: "weekly"
