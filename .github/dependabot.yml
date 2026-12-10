@@ -1,15 +1,14 @@
 version: 2
 updates:
-  - package-ecosystem: "npm"
+  - package-ecosystem: "gradle"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      gradle:
+        patterns: ["*"]
   - package-ecosystem: "npm"
     directory: "/web"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "pip"
-    directory: "/"
     schedule:
       interval: "weekly"
   - package-ecosystem: "github-actions"
