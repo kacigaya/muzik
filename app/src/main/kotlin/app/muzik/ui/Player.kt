@@ -176,8 +176,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
@@ -968,11 +970,16 @@ private fun FullPlayer(
                         }
                         val play = Modifier.sharedElement(rememberSharedContentState("play"), this@AnimatedContent)
                             .morphSlot(morph, "play", mini = false, active = active)
+                        var timing by rememberSaveable { mutableStateOf(false) }
                         Column(Modifier.fillMaxSize()) {
-                            if (shown != 0) NowPlayingHeader(state, model, artwork(track).morphSlot(morph, "cover", mini = false, active = active), play)
+                            if (shown != 0) {
+                                NowPlayingHeader(state, model, artwork(track).morphSlot(morph, "cover", mini = false, active = active), play) {
+                                    if (shown == 1) LyricsClock(model, timing) { timing = !timing }
+                                }
+                            }
                             when (shown) {
                                 0 -> Playing(model, state, actions, morph, rest, active, artwork, play, openArtist)
-                                1 -> LyricsView(model, state)
+                                1 -> LyricsView(model, state, timing)
                                 else -> QueueView(model, state)
                             }
                         }
@@ -1026,7 +1033,7 @@ private object PlayerArtworkShape : Shape {
 }
 
 @Composable
-private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork: Modifier, play: Modifier) {
+private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork: Modifier, play: Modifier, extra: @Composable () -> Unit = {}) {
     val track = state.current ?: return
     Row(
         Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
@@ -1038,6 +1045,7 @@ private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork:
             Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        extra()
         PlayPause(state, model, play.size(48.dp), iconSize = 22.dp, playingCorner = 14.dp)
     }
 }
@@ -1379,54 +1387,62 @@ private fun SleepStatus(model: MuzikViewModel) {
 }
 
 @Composable
-private fun LyricsView(model: MuzikViewModel, state: PlayerState) {
+private fun LyricsView(model: MuzikViewModel, state: PlayerState, timing: Boolean) {
     val track = state.current ?: return
     val lyrics by model.lyrics.collectAsStateWithLifecycle()
     val offset by model.lyricsOffset.collectAsStateWithLifecycle()
     val synced = (lyrics as? Loadable.Ready)?.value?.synced == true
-    Box(Modifier.fillMaxSize()) {
-        when (val current = lyrics) {
-            Loadable.Idle, Loadable.Loading -> LyricsSkeleton()
-            is Loadable.Failed -> Message("Could not load lyrics.", "Try again") { model.loadLyrics(track) }
-            is Loadable.Ready -> {
-                val value = current.value ?: return@Box Message("No lyrics found for this song.")
-                if (!value.synced) {
-                    val text = remember(value) { value.text.lines().joinToString("\n") { line -> romanize(line)?.let { "$line\n$it" } ?: line } }
-                    Column(Modifier.fadeEdges().verticalScroll(rememberScrollState()).padding(24.dp)) {
-                        Text(text, style = MaterialTheme.typography.titleLarge)
-                        LyricsCredit()
+    Column(Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            timing && synced,
+            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        ) {
+            LyricsTiming(offset, model)
+        }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            when (val current = lyrics) {
+                Loadable.Idle, Loadable.Loading -> LyricsSkeleton()
+                is Loadable.Failed -> Message("Could not load lyrics.", "Try again") { model.loadLyrics(track) }
+                is Loadable.Ready -> {
+                    val value = current.value ?: return@Box Message("No lyrics found for this song.")
+                    if (!value.synced) {
+                        val text = remember(value) { value.text.lines().joinToString("\n") { line -> romanize(line)?.let { "$line\n$it" } ?: line } }
+                        Column(Modifier.fadeEdges().verticalScroll(rememberScrollState()).padding(24.dp)) {
+                            Text(text, style = MaterialTheme.typography.titleLarge)
+                            LyricsCredit()
+                        }
+                        return@Box
                     }
-                    return@Box
-                }
-                val romanized = remember(value) { value.lines.map { romanize(it.text) } }
-                val active = currentLine(value.lines, positionOf(model, state) - offset)
-                val list = rememberLazyListState()
-                LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
-                LazyColumn(
-                    state = list,
-                    modifier = Modifier.fadeEdges(bottom = 88.dp).padding(horizontal = 24.dp),
-                    contentPadding = PaddingValues(top = 24.dp, bottom = 88.dp),
-                ) {
-                    itemsIndexed(value.lines) { index, line ->
-                        Column(
-                            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Play from this line") { model.seek((line.timeMs + offset).coerceAtLeast(0)) }
-                                .padding(vertical = 8.dp),
-                        ) {
-                            Text(
-                                line.text.ifBlank { "♪" },
-                                style = if (index == active) MaterialTheme.typography.headlineSmallEmphasized else MaterialTheme.typography.titleLarge,
-                                color = if (index == active) MaterialTheme.colorScheme.primary else LocalContentColor.current.copy(alpha = 0.55f),
-                            )
-                            romanized[index]?.let {
-                                Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
+                    val romanized = remember(value) { value.lines.map { romanize(it.text) } }
+                    val active = currentLine(value.lines, positionOf(model, state) - offset)
+                    val list = rememberLazyListState()
+                    LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
+                    LazyColumn(
+                        state = list,
+                        modifier = Modifier.fadeEdges().padding(horizontal = 24.dp),
+                        contentPadding = PaddingValues(vertical = 24.dp),
+                    ) {
+                        itemsIndexed(value.lines) { index, line ->
+                            Column(
+                                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Play from this line") { model.seek((line.timeMs + offset).coerceAtLeast(0)) }
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    line.text.ifBlank { "♪" },
+                                    style = if (index == active) MaterialTheme.typography.headlineSmallEmphasized else MaterialTheme.typography.titleLarge,
+                                    color = if (index == active) MaterialTheme.colorScheme.primary else LocalContentColor.current.copy(alpha = 0.55f),
+                                )
+                                romanized[index]?.let {
+                                    Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
+                                }
                             }
                         }
+                        item { LyricsCredit() }
                     }
-                    item { LyricsCredit() }
                 }
             }
         }
-        if (synced) LyricsTiming(offset, model, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
     }
 }
 
@@ -1439,22 +1455,42 @@ private fun LyricsSkeleton() {
 }
 
 @Composable
-private fun LyricsTiming(offset: Long, model: MuzikViewModel, modifier: Modifier) {
-    var open by rememberSaveable { mutableStateOf(false) }
+private fun LyricsClock(model: MuzikViewModel, open: Boolean, onToggle: () -> Unit) {
+    val lyrics by model.lyrics.collectAsStateWithLifecycle()
+    if ((lyrics as? Loadable.Ready)?.value?.synced != true) return
+    val offset by model.lyricsOffset.collectAsStateWithLifecycle()
     val content = LocalContentColor.current
-    val quiet = content.copy(alpha = 0.72f)
     val background by animateColorAsState(
-        content.copy(alpha = if (open) 0.12f else 0.06f),
+        content.copy(alpha = if (open) 0.12f else 0f),
         MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "timing background",
     )
-    Row(
-        modifier.clip(CircleShape).background(background)
-            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (open) {
+    WithTooltip("Lyric timing") {
+        IconButton(
+            onToggle,
+            Modifier.semantics { stateDescription = if (open) "Open" else formatOffset(offset) },
+            colors = IconButtonDefaults.iconButtonColors(containerColor = background),
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_timer),
+                "Lyric timing",
+                Modifier.size(20.dp),
+                tint = content.copy(alpha = if (open || offset != 0L) 0.9f else 0.55f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LyricsTiming(offset: Long, model: MuzikViewModel) {
+    val quiet = LocalContentColor.current.copy(alpha = 0.72f)
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.clip(CircleShape).background(LocalContentColor.current.copy(alpha = 0.06f))
+                .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             WithTooltip("Show lines earlier") {
                 IconButton({ model.shiftLyrics(-500) }) {
                     Icon(painterResource(R.drawable.ic_remove), "Show lines earlier", Modifier.size(18.dp), tint = quiet)
@@ -1473,16 +1509,6 @@ private fun LyricsTiming(offset: Long, model: MuzikViewModel, modifier: Modifier
                 }
             }
             if (offset != 0L) TextButton(model::resetLyricsOffset) { Text("Reset", style = MaterialTheme.typography.labelLarge, color = quiet) }
-        }
-        WithTooltip("Lyric timing") {
-            IconButton({ open = !open }, Modifier.semantics { stateDescription = if (open) "Open" else formatOffset(offset) }) {
-                Icon(
-                    painterResource(R.drawable.ic_timer),
-                    "Lyric timing",
-                    Modifier.size(20.dp),
-                    tint = content.copy(alpha = if (open || offset != 0L) 0.9f else 0.55f),
-                )
-            }
         }
     }
 }

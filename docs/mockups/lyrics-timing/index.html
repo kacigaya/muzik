@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik lyric timing</title>
+<style>
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 360px; width: 100%; max-width: 360px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+.pal[data-theme="dark"] { --surface: #141218; --p: #FFB59B; --onp: #55200B; --scrim: rgb(0 0 0 / .55); --pon: #FFFFFF; --isurf: #E6E0E9; --ion: #322F35; }
+.pal[data-theme="light"] { --surface: #FEF7FF; --p: #8F4C33; --onp: #FFFFFF; --scrim: rgb(255 255 255 / .6); --pon: #1D1B20; --isurf: #322F35; --ion: #F5EFF7; }
+.pal { position: relative; overflow: hidden; background: var(--surface); color: var(--pon); user-select: none; -webkit-user-select: none; }
+.pal::after { content: ""; position: absolute; inset: 0; background: var(--scrim); }
+.pal > .backdrop { position: absolute; inset: -40px; filter: blur(36px); }
+.pal > .front { position: relative; z-index: 1; }
+:where(.pal) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pal :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.pal svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.pal [hidden] { display: none !important; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.art { flex: none; background-image: linear-gradient(to bottom, transparent 70%, rgb(255 255 255 / .22) 70% 72%, transparent 72% 78%, rgb(255 255 255 / .22) 78% 80%, transparent 80% 86%, rgb(255 255 255 / .22) 86% 88%, transparent 88%), radial-gradient(circle at 62% 36%, #FFE08A 0 19%, transparent 20%), linear-gradient(160deg, #F0A04B, #C8553D); }
+
+#phone { width: 100%; height: 760px; border-radius: 32px; border: 1px solid var(--border, #8884); }
+#full { position: absolute; inset: 0; padding: 28px 0 20px; display: flex; flex-direction: column; align-items: center; }
+#handle { width: 64px; height: 48px; margin: 4px 0; display: grid; place-items: center; flex: none; }
+#handle i { width: 32px; height: 4px; border-radius: 2px; background: currentColor; opacity: .4; }
+.head { width: 100%; padding: 4px 16px 4px 24px; display: flex; align-items: center; gap: 12px; flex: none; position: relative; z-index: 2; }
+.head .art { width: 48px; height: 48px; border-radius: 12px; }
+.head > div { flex: 1; min-width: 0; font-size: 14px; line-height: 20px; }
+.head b { font-weight: 700; }
+.head div span { opacity: .75; }
+#play { width: 48px; height: 48px; border-radius: 14px; background: var(--p); color: var(--onp); display: grid; place-items: center; flex: none; }
+#play svg { width: 22px; height: 22px; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; flex: none; position: relative; }
+.ib i { position: absolute; inset: 4px; border-radius: 20px; }
+.ib svg { position: relative; }
+#clock { margin-right: -4px; }
+
+#lyrics { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 32px, #000 calc(100% - 88px), transparent); mask: linear-gradient(transparent, #000 32px, #000 calc(100% - 88px), transparent); }
+#lines { position: absolute; left: 0; right: 0; top: 0; padding: 24px 24px 88px; }
+#lines p { margin: 0; padding: 8px 0; font-size: 22px; line-height: 28px; font-weight: 500; opacity: .55; cursor: pointer; transition: color .2s, opacity .2s; }
+#lines p.now { color: var(--p); opacity: 1; font-size: 24px; line-height: 32px; font-weight: 800; }
+#rowSlot { width: 100%; flex: none; overflow: hidden; display: flex; justify-content: center; position: relative; z-index: 1; }
+#bottomSlot { position: absolute; left: 0; right: 0; bottom: 76px; display: flex; justify-content: center; z-index: 2; }
+#floatSlot { position: absolute; right: 16px; top: 140px; z-index: 3; transform-origin: calc(100% - 28px) 0; }
+
+.pill { height: 48px; border-radius: 24px; padding: 0 4px; display: flex; align-items: center; white-space: nowrap; }
+.pill .ib svg { width: 18px; height: 18px; }
+.pill .val { min-width: 48px; text-align: center; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pill .reset { height: 40px; padding: 0 12px; border-radius: 20px; font-size: 14px; font-weight: 500; }
+.pill .grow { display: flex; align-items: center; overflow: hidden; }
+#floatSlot .pill { box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
+
+.bottom { width: 100%; padding: 0 12px; display: flex; justify-content: space-between; align-items: center; flex: none; height: 56px; }
+.tabs { display: flex; gap: 2px; }
+.ptab { position: relative; height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; color: color-mix(in srgb, var(--pon) 72%, transparent); }
+.ptab i { position: absolute; inset: 4px 0; }
+.ptab svg, .ptab span { position: relative; }
+.ptab svg { width: 20px; height: 20px; }
+.ptab.on { color: var(--pon); font-weight: 700; }
+.ptab.on i { background: color-mix(in srgb, var(--pon) 12%, transparent); border-radius: 20px; }
+
+#tip { position: absolute; z-index: 9; padding: 4px 8px; border-radius: 4px; background: var(--isurf); color: var(--ion); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s linear; }
+#tip.on { opacity: 1; }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground, GrayText); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground, GrayText); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); border-color: var(--foreground, CanvasText); }
+.seg input:focus-visible + span, .opt input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.opt { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border, #8886); cursor: pointer; align-items: flex-start; }
+.opt input { flex: none; margin: 3px 0 0; accent-color: var(--primary, #6750A4); }
+.opt b { display: block; font-weight: 600; }
+.opt span span { display: block; color: var(--muted-foreground, GrayText); }
+@media (prefers-reduced-motion: reduce) { #tip, #lines p { transition: none; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <section id="phone" class="pal" data-theme="dark" aria-label="Player, lyrics">
+      <div class="backdrop art"></div>
+      <div id="full" class="front">
+        <button id="handle" aria-label="Close player"><i></i></button>
+        <div class="head">
+          <span class="art"></span>
+          <div><b class="clip">Morning Light</b><span class="clip">The Harbor Lights</span></div>
+          <button class="ib" id="clock" aria-label="Lyric timing" data-tip="Lyric timing"><i></i><svg data-icon="timer"></svg></button>
+          <button id="play" aria-label="Pause" data-tip="Pause"><svg data-icon="pause"></svg></button>
+        </div>
+        <div id="rowSlot"></div>
+        <div id="lyrics"><div id="lines"></div></div>
+        <div class="bottom">
+          <button class="ib" aria-label="Shuffle" data-tip="Shuffle"><svg data-icon="shuffle"></svg></button>
+          <div class="tabs">
+            <button class="ptab on" aria-pressed="true"><i></i><svg data-icon="lyrics"></svg><span>Lyrics</span></button>
+            <button class="ptab" aria-pressed="false"><i></i><svg data-icon="queue_music"></svg><span>Queue</span></button>
+          </div>
+          <button class="ib" aria-label="Repeat" data-tip="Repeat"><svg data-icon="repeat"></svg></button>
+        </div>
+      </div>
+      <div id="bottomSlot"></div>
+      <div id="floatSlot"></div>
+      <div id="tip" aria-hidden="true"></div>
+    </section>
+  </div>
+
+  <div class="panel">
+    <p class="hint">Lyrics play on a loop. Tap the clock, then use − and + to move the highlight by half a second; Reset shows when the offset is not 0. Tap a line to jump there. In A and B the clock sits in the header next to Play and shows only for synced lyrics.</p>
+    <div class="bar">
+      <div class="pair"><span id="themeLabel">Phone</span>
+      <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+        <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </div></div>
+    </div>
+    <div role="radiogroup" aria-label="Proposal" id="looks"></div>
+    <p class="hint">Limits: the cover colors are fixed. The header in the app is a shared element with the cover; this page does not animate the switch from the player.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+const SPECS = { defaultSpatial: [.8, 380], fastEffects: [1, 3800] };
+const ICONS = {
+  timer: 'M2.5 12c0-5.25 4.25-9.5 9.5-9.5 5.25 0 9.5 4.25 9.5 9.5 0 5.25-4.25 9.5-9.5 9.5-5.25 0-9.5-4.25-9.5-9.5zM12.9 7c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v5c0 0.31 0.16 0.6 0.42 0.76l3.2 2c0.42 0.26 0.98 0.14 1.24-0.28 0.26-0.42 0.14-0.98-0.28-1.24l-2.78-1.74z',
+  remove: 'M3.8 12c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2z',
+  add: 'M12 3.8c0.66 0 1.2 0.54 1.2 1.2v5.8h5.8c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-5.8v5.8c0 0.66-0.54 1.2-1.2 1.2-0.66 0-1.2-0.54-1.2-1.2v-5.8h-5.8c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h5.8v-5.8c0-0.66 0.54-1.2 1.2-1.2z',
+  shuffle: 'M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z',
+  repeat: 'M4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+  lyrics: 'M5 17.86c-1.45-0.43-2.5-1.77-2.5-3.36v-8.5c0-1.93 1.57-3.5 3.5-3.5h12c1.93 0 3.5 1.57 3.5 3.5v8.5c0 1.93-1.57 3.5-3.5 3.5h-9.18l-2.48 2.27c-0.23 0.21-0.57 0.27-0.86 0.14-0.29-0.13-0.48-0.42-0.48-0.73zM10.6 11.13c-1.36 0-2.46 1.1-2.46 2.47 0 1.36 1.1 2.46 2.46 2.46 1.05 0 1.95-0.66 2.3-1.58 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.13z',
+  queue_music: 'M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  play_arrow: 'M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z',
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+};
+const LOOKS = {
+  today: { name: 'Today', text: 'The clock sits in a pill at the bottom of the lyrics, above Lyrics and Queue. The pill grows to the left when it opens.' },
+  row: { name: 'A · Clock in the header, row below', text: 'The clock sits between the title and Play. When it opens, a row with −, the offset, +, and Reset slides down under the header and pushes the lyrics down. The bottom of the lyrics stays clear.' },
+  float: { name: 'B · Clock in the header, floating pill', text: 'The clock sits between the title and Play. When it opens, a pill with the controls drops from the clock over the lyrics, without moving them. A tap on the clock or on the lyrics closes it.' },
+};
+const LINES = ['First light on the water', 'Boats leave the harbor', 'We sing the slow tide home', 'Lanterns on the shore', 'The rope runs through our hands', 'Gulls above the mast', 'Morning knows our names', 'And the tide comes back'];
+const STEP = 2600, LOOP = STEP * LINES.length;
+const $ = id => document.getElementById(id);
+const Clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const Px = v => v.toFixed(2) + 'px';
+const M = (c, pct) => `color-mix(in srgb, var(--${c}) ${Clamp(pct, 0, 100).toFixed(1)}%, transparent)`;
+
+const springs = [];
+class spring {
+  constructor(value, spec) { Object.assign(this, { v: value, t: value, vel: 0, spec: SPECS[spec], idle: true }); springs.push(this); }
+  To(target) { if (target === this.t && this.idle) return; this.t = target; this.idle = false; }
+  Snap(value) { this.v = this.t = value; this.vel = 0; this.idle = true; }
+  Step(dt) {
+    if (this.idle) return;
+    const [zeta, k] = this.spec, c = 2 * zeta * Math.sqrt(k);
+    for (let left = dt; left > 0; left -= .001) {
+      const h = Math.min(left, .001);
+      this.vel += (-k * (this.v - this.t) - c * this.vel) * h;
+      this.v += this.vel * h;
+    }
+    if (Math.abs(this.v - this.t) < .002 && Math.abs(this.vel) < .04) { this.v = this.t; this.vel = 0; this.idle = true; }
+  }
+}
+
+const phone = $('phone');
+const state = { look: 'today', open: false, offset: 0, pos: 0, playing: true };
+const openness = new spring(0, 'defaultSpatial'), tint = new spring(0, 'fastEffects'), scroll = new spring(0, 'defaultSpatial');
+let pill = null, lastActive = -1;
+
+const Label = ms => ms === 0 ? '0.0 s' : (ms > 0 ? '+' : '−') + Math.abs(ms / 1000).toFixed(1) + ' s';
+function PillHtml(withClock) {
+  return `<div class="pill"><div class="grow">` +
+    `<button class="ib" data-act="earlier" aria-label="Show lines earlier" data-tip="Show lines earlier"><svg data-icon="remove"></svg></button>` +
+    `<span class="val" aria-live="polite"></span>` +
+    `<button class="ib" data-act="later" aria-label="Show lines later" data-tip="Show lines later"><svg data-icon="add"></svg></button>` +
+    `<button class="reset" data-act="reset">Reset</button></div>` +
+    (withClock ? `<button class="ib" data-act="clock" aria-label="Lyric timing" data-tip="Lyric timing"><svg data-icon="timer"></svg></button>` : '') + `</div>`;
+}
+function Build() {
+  for (const id of ['rowSlot', 'bottomSlot', 'floatSlot']) { $(id).innerHTML = ''; $(id).removeAttribute('style'); $(id).hidden = false; }
+  const slot = { today: 'bottomSlot', row: 'rowSlot', float: 'floatSlot' }[state.look];
+  $(slot).innerHTML = PillHtml(state.look === 'today');
+  pill = $(slot).firstChild;
+  Icons(pill);
+  Tips(pill);
+  for (const el of pill.querySelectorAll('[data-act]')) el.addEventListener('click', e => { e.stopPropagation(); Act(el.dataset.act); });
+  $('clock').hidden = state.look === 'today';
+  pill.querySelector('.grow').style.width = '';
+  pill.dataset.full = pill.querySelector('.grow').scrollWidth;
+  pill.dataset.reset = pill.querySelector('.reset').offsetWidth;
+}
+function Act(act) {
+  if (act === 'clock') return SetOpen(!state.open);
+  if (act === 'earlier') state.offset -= 500;
+  if (act === 'later') state.offset += 500;
+  if (act === 'reset') state.offset = 0;
+  Render();
+}
+function SetOpen(open) {
+  state.open = open;
+  openness.To(open ? 1 : 0);
+  tint.To(open ? 1 : 0);
+  $('clock').setAttribute('aria-expanded', open);
+  HideTip();
+}
+$('clock').addEventListener('click', e => { e.stopPropagation(); SetOpen(!state.open); });
+$('lyrics').addEventListener('click', e => {
+  if (state.look === 'float' && state.open) return SetOpen(false);
+  const p = e.target.closest('p');
+  if (p) state.pos = Math.max(0, +p.dataset.time + state.offset);
+});
+
+function Active() {
+  const t = (state.pos - state.offset) % LOOP;
+  return t < 0 ? -1 : Math.floor(t / STEP);
+}
+function Render() {
+  const o = openness.v, look = state.look, grow = pill.querySelector('.grow'), full = +pill.dataset.full;
+  const extra = state.offset !== 0 ? 0 : +pill.dataset.reset;
+  pill.querySelector('.reset').hidden = state.offset === 0;
+  pill.querySelector('.val').textContent = Label(state.offset);
+  pill.querySelectorAll('.grow > *').forEach(el => { el.tabIndex = state.open ? 0 : -1; });
+  grow.setAttribute('aria-hidden', !state.open);
+  const content = full - extra;
+  if (look === 'today') {
+    grow.style.width = Px(Clamp(o, 0, 1.2) * content);
+    grow.style.opacity = Clamp(o).toFixed(3);
+    pill.style.background = M('pon', 6 + 6 * tint.v);
+    const clock = pill.querySelector('[data-act="clock"]');
+    clock.style.color = M('pon', state.open || state.offset ? 90 : 55);
+    clock.setAttribute('aria-expanded', state.open);
+    clock.setAttribute('aria-description', state.open ? 'Open' : Label(state.offset));
+  } else {
+    grow.style.width = '';
+    grow.style.opacity = 1;
+    pill.style.background = look === 'float' ? 'color-mix(in srgb, var(--pon) 14%, var(--surface))' : M('pon', 6);
+    const host = pill.parentElement;
+    if (look === 'row') {
+      host.style.height = Px(Math.max(0, o) * 56);
+      pill.style.opacity = Clamp(o * 1.5 - .3).toFixed(3);
+      pill.style.transform = `translateY(${Px((1 - Clamp(o)) * -12)})`;
+    } else {
+      host.hidden = o < .01 && !state.open;
+      host.style.opacity = Clamp(o * 2).toFixed(3);
+      host.style.transform = `scale(${(.8 + .2 * Clamp(o, 0, 1.1)).toFixed(4)})`;
+    }
+    $('clock').firstChild.style.background = M('pon', 12 * tint.v);
+    $('clock').style.color = M('pon', state.open || state.offset ? 90 : 55);
+    $('clock').setAttribute('aria-description', state.open ? 'Open' : Label(state.offset));
+  }
+  const active = Active(), lines = $('lines');
+  if (active !== lastActive) {
+    lines.querySelectorAll('p').forEach((p, i) => p.classList.toggle('now', i === active));
+    if (active <= 2) scroll.To(0);
+    else scroll.To(lines.children[active - 2].offsetTop - 24);
+    lastActive = active;
+  }
+  lines.style.transform = `translateY(${Px(-scroll.v)})`;
+}
+
+let last = 0;
+function Frame(now) {
+  const dt = last ? Math.min(now - last, 48) / 1000 : 0;
+  last = now;
+  Advance(dt);
+  requestAnimationFrame(Frame);
+}
+function Advance(dt) {
+  if (state.playing) state.pos = (state.pos + dt * 1000) % (LOOP + Math.max(0, state.offset));
+  for (const s of springs) s.Step(dt);
+  Render();
+}
+$('play').addEventListener('click', () => {
+  state.playing = !state.playing;
+  const label = state.playing ? 'Pause' : 'Play';
+  $('play').setAttribute('aria-label', label);
+  $('play').dataset.tip = label;
+  Icon($('play').firstChild, state.playing ? 'pause' : 'play_arrow');
+});
+
+const tip = $('tip');
+let tipFor = null, tipTimer = 0, pressTimer = 0;
+function ShowTip(el) {
+  clearTimeout(tipTimer);
+  tipFor = el;
+  tip.textContent = el.dataset.tip;
+  const p = phone.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight, below = r.top - p.top < 120;
+  tip.style.left = Px(Clamp(r.left - p.left + r.width / 2 - w / 2, 8, p.width - w - 8));
+  tip.style.top = Px(below ? r.bottom - p.top + 4 : r.top - p.top - 4 - h);
+  tip.classList.add('on');
+}
+function HideTip(el, delay = 0) {
+  if (el && el !== tipFor) return;
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { tip.classList.remove('on'); tipFor = null; }, delay);
+}
+function Tips(root) {
+  for (const el of root.querySelectorAll('[data-tip]')) {
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') ShowTip(el); });
+    el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') HideTip(el); clearTimeout(pressTimer); });
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse') return;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => { ShowTip(el); HideTip(el, 1500); }, 500);
+    });
+    el.addEventListener('pointerup', () => clearTimeout(pressTimer));
+    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) ShowTip(el); });
+    el.addEventListener('blur', () => HideTip(el));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+  }
+}
+
+function SetLook(look) {
+  state.look = look;
+  document.querySelector(`[name="look"][value="${look}"]`).checked = true;
+  Build();
+  openness.Snap(state.open ? 1 : 0);
+  tint.Snap(state.open ? 1 : 0);
+  Render();
+}
+function SetTheme(theme) {
+  phone.dataset.theme = theme;
+  document.querySelector(`[name="theme"][value="${theme}"]`).checked = true;
+}
+for (const input of document.querySelectorAll('[name="theme"]')) input.addEventListener('change', () => SetTheme(input.value));
+$('looks').innerHTML = Object.entries(LOOKS).map(([look, { name, text }]) =>
+  `<label class="opt"><input type="radio" name="look" value="${look}"><span><b>${name}</b><span>${text}</span></span></label>`).join('');
+for (const input of document.querySelectorAll('[name="look"]')) input.addEventListener('change', () => SetLook(input.value));
+
+function SelfTest() {
+  const Check = (ok, name) => { if (!ok) throw new Error('selftest failed: ' + name); };
+  const Rest = () => { for (let i = 0; i < 3000; i++) { Advance(.004); if (springs.every(s => s.idle)) return; } };
+  state.playing = false;
+  for (const look of Object.keys(LOOKS)) {
+    SetLook(look);
+    SetOpen(false);
+    Rest();
+    Check($('clock').hidden === (look === 'today'), look + ': clock placement');
+    if (look === 'row') Check(parseFloat($('rowSlot').style.height) === 0, 'row: closed row takes no space');
+    if (look === 'float') Check($('floatSlot').hidden, 'float: closed pill is hidden');
+    SetOpen(true);
+    Rest();
+    if (look === 'row') Check(parseFloat($('rowSlot').style.height) === 56, 'row: open row is 56dp');
+    if (look === 'float') Check(!$('floatSlot').hidden && $('floatSlot').getBoundingClientRect().top >= $('clock').getBoundingClientRect().bottom, 'float: pill drops below the clock');
+    const clock = look === 'today' ? pill.querySelector('[data-act="clock"]') : $('clock');
+    const r = clock.getBoundingClientRect(), play = $('play').getBoundingClientRect();
+    if (look !== 'today') Check(Math.abs(r.top - play.top) < 1 && r.right <= play.left, look + ': clock sits beside Play');
+    state.offset = 0;
+    state.pos = STEP * 3 + 100;
+    Render();
+    Check(Active() === 3 && pill.querySelector('.reset').hidden, look + ': no Reset at 0');
+    pill.querySelector('[data-act="later"]').click();
+    pill.querySelector('[data-act="later"]').click();
+    Check(state.offset === 1000 && Active() === 2 && pill.querySelector('.val').textContent === '+1.0 s' && !pill.querySelector('.reset').hidden, look + ': later shows the previous line');
+    pill.querySelector('[data-act="reset"]').click();
+    Check(state.offset === 0 && Active() === 3, look + ': reset');
+    SetOpen(false);
+    Rest();
+  }
+  SetLook('row');
+  state.playing = true;
+  document.title = 'selftest ok';
+}
+
+function Icon(svg, name) {
+  svg.dataset.icon = name;
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<path fill-rule="evenodd" d="${ICONS[name]}"/>`;
+}
+function Icons(root) { for (const svg of root.querySelectorAll('svg[data-icon]')) Icon(svg, svg.dataset.icon); }
+$('lines').innerHTML = LINES.map((text, i) => `<p data-time="${i * STEP}">${text}</p>`).join('');
+Icons(phone);
+Tips(phone);
+
+const hash = location.hash;
+const picked = /look=(\w+)/.exec(hash);
+SetLook(picked && LOOKS[picked[1]] ? picked[1] : 'row');
+if (hash.includes('light')) SetTheme('light');
+if (hash.includes('open')) { SetOpen(true); openness.Snap(1); tint.Snap(1); }
+if (hash.includes('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+requestAnimationFrame(Frame);
+})();
+</script>
+</html>
