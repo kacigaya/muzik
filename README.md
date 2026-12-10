@@ -81,7 +81,7 @@ The debug APK is in `app/build/outputs/apk/debug/`.
 - CI: `.github/workflows/ci.yml` runs tests, lint, and the debug build on each push to `main` and on pull requests. A failed run uploads reports and screenshot differences.
 - Release builds: set `MUZIK_KEYSTORE`, `MUZIK_KEYSTORE_PASSWORD`, `MUZIK_KEY_ALIAS`, and `MUZIK_KEY_PASSWORD` (or `muzik.keystore`, `muzik.keystorePassword`, `muzik.keyAlias`, `muzik.keyPassword` as Gradle properties; environment variables take priority). If any value is missing, the release APK stays unsigned. Keep keys outside the repository. A `vX.Y.Z` tag runs [release.yml](.github/workflows/release.yml): tests, lint, the signed build, a certificate check, and publishing with `SHA256SUMS.txt`. The tag must match `versionName`, and `CHANGELOG.md` must have a section for the version.
 - README images: `uv run tools/readme-art.py` builds the images in `assets/readme/`. Run it after a change to their texts.
-- Website: `web/` holds the documentation site. Its pages still describe the old self-hosted web app.
+- Website: `site/` holds the download page (Next.js, static export to GitHub Pages).
 
 </details>
 

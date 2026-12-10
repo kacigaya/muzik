@@ -2,7 +2,7 @@
 
 Muzik is a standalone Android app. It searches, streams, and downloads YouTube Music on the phone. No server is involved, so YouTube sees the listener's own IP address.
 
-`web/` is the landing page for the app (Next.js, static export to GitHub Pages). It has its own `AGENTS.md`. `.github/workflows/pages.yml` runs `scripts/audit_dependencies.mjs` from `web/`, so keep that script.
+`site/` is the landing page for the app (Next.js, static export to GitHub Pages). It has its own `AGENTS.md`. `.github/workflows/pages.yml` runs `tools/audit_dependencies.mjs` from `site/`, so keep that script.
 
 ## Toolchain
 
@@ -67,7 +67,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 - The script writes text as outlines of Google Sans Flex with uharfbuzz 0.57.0. The first run downloads the font from google/fonts at a fixed commit to `build/readme-art/` and checks its SHA-256.
 - Colors are the Material 3 baseline schemes, which the app shows without dynamic color. The banner uses the launcher background `#1C1917`.
 - Do not add screenshots to the README.
-- The script also writes `assets/og.svg`, the website's social preview image (1200 by 630). The script cannot write PNG files. Convert the SVG with `@resvg/resvg-js` 2.6.2 to `web/public/muzik-og.png`, and commit both files.
+- The script also writes `assets/og.svg`, the website's social preview image (1200 by 630). The script cannot write PNG files. Convert the SVG with `@resvg/resvg-js` 2.6.2 to `site/public/muzik-og.png`, and commit both files.
 
 ## Releases
 

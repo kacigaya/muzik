@@ -8,7 +8,7 @@ updates:
       gradle:
         patterns: ["*"]
   - package-ecosystem: "npm"
-    directory: "/web"
+    directory: "/site"
     schedule:
       interval: "weekly"
   - package-ecosystem: "github-actions"

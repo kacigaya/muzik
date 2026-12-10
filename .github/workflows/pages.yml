@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-26.04
     defaults:
       run:
-        working-directory: web
+        working-directory: site
     env:
       NEXT_PUBLIC_BASE_PATH: /muzik
     steps:
@@ -29,11 +29,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: site/package-lock.json
       - name: Install dependencies
         run: npm ci
       - name: Audit dependencies
-        run: node ../scripts/audit_dependencies.mjs
+        run: node ../tools/audit_dependencies.mjs
       - name: Test
         run: npm test
       - name: Type check
@@ -45,9 +45,9 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.event_name != 'pull_request'
         with:
-          path: web/out
-          # v4 stopped bundling dotfiles. web/public/.nojekyll is exported to
-          # web/out/.nojekyll and would otherwise be dropped from the artifact.
+          path: site/out
+          # v4 stopped bundling dotfiles. site/public/.nojekyll is exported to
+          # site/out/.nojekyll and would otherwise be dropped from the artifact.
           include-hidden-files: true
   deploy:
     needs: build
