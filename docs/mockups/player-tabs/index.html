@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik player tabs</title>
+<style>
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 360px; width: 100%; max-width: 360px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+.compare { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; font-size: 14px; line-height: 20px; }
+.compare h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+
+.pal[data-theme="dark"] { --surface: #141218; --pc: #5B2E1C; --onpc: #FFDBCF; --p: #FFB59B; --onp: #55200B; --scrim: rgb(0 0 0 / .55); --pon: #FFFFFF; --isurf: #E6E0E9; --ion: #322F35; }
+.pal[data-theme="light"] { --surface: #FEF7FF; --pc: #FFDBCF; --onpc: #3A0B00; --p: #8F4C33; --onp: #FFFFFF; --scrim: rgb(255 255 255 / .6); --pon: #1D1B20; --isurf: #322F35; --ion: #F5EFF7; }
+.pal { position: relative; overflow: hidden; background: var(--surface); color: var(--pon); user-select: none; -webkit-user-select: none; }
+.pal::after { content: ""; position: absolute; inset: 0; background: var(--scrim); }
+.pal > .backdrop { position: absolute; inset: -40px; filter: blur(36px); }
+.pal > .front { position: relative; z-index: 1; }
+:where(.pal) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pal :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.pal svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.pal [hidden] { display: none !important; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.art { flex: none; background-color: #2B2930; background-image: linear-gradient(to bottom, transparent 70%, rgb(255 255 255 / .22) 70% 72%, transparent 72% 78%, rgb(255 255 255 / .22) 78% 80%, transparent 80% 86%, rgb(255 255 255 / .22) 86% 88%, transparent 88%), radial-gradient(circle at 62% 36%, var(--sun) 0 19%, transparent 20%), linear-gradient(160deg, var(--a1), var(--a2)); }
+.dawn { --sun: #FFE08A; --a1: #F0A04B; --a2: #C8553D; }
+.tide { --sun: #8DE4EC; --a1: #1F6E8C; --a2: #0E2A47; }
+.boats { --sun: #2F4B26; --a1: #E6DCA0; --a2: #B7C27A; }
+.lanterns { --sun: #FF7A59; --a1: #4A1D6B; --a2: #1D0B33; }
+
+#phone { width: 100%; height: 760px; border-radius: 32px; border: 1px solid var(--border, #8884); }
+#full { position: absolute; inset: 0; padding: 28px 0 20px; display: flex; flex-direction: column; align-items: center; }
+#handle { width: 64px; height: 48px; margin: 4px 0; display: grid; place-items: center; flex: none; }
+#handle i { width: 32px; height: 4px; border-radius: 2px; background: currentColor; opacity: .4; }
+#view { position: relative; flex: 1; min-height: 0; width: 100%; }
+.vw { position: absolute; inset: 0; padding: 8px 24px; }
+#vwCover { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+#vwCover .art { width: 296px; height: 296px; border-radius: 28px; }
+#vwLyrics p { margin: 0 0 16px; font-size: 24px; line-height: 32px; font-weight: 700; opacity: .45; }
+#vwLyrics p.now { opacity: 1; }
+#vwQueue h4 { margin: 8px 0; font-size: 14px; line-height: 20px; font-weight: 500; opacity: .8; }
+.prow { display: flex; align-items: center; gap: 16px; height: 64px; }
+.prow .art { width: 48px; height: 48px; border-radius: 12px; }
+.prow > div { min-width: 0; flex: 1; }
+.prow b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.prow span { font-size: 14px; line-height: 20px; opacity: .8; }
+.meta { width: 100%; padding: 0 16px 0 24px; display: flex; align-items: center; gap: 4px; flex: none; }
+.meta > div { flex: 1; min-width: 0; }
+.meta b { font-size: 24px; line-height: 32px; font-weight: 700; }
+.meta span { font-size: 16px; line-height: 24px; opacity: .8; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; color: var(--p); }
+.seek { width: 100%; padding: 12px 24px 0; flex: none; }
+.seek .line { position: relative; height: 16px; }
+.seek .line::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--p) 30%, transparent); }
+.seek .line::after { content: ""; position: absolute; left: 0; width: 38%; top: 3px; height: 10px; border-radius: 5px; background: var(--p); }
+.times { display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.controls { display: flex; align-items: center; gap: 8px; height: 112px; flex: none; }
+.skip { width: 72px; height: 72px; border-radius: 24px; background: color-mix(in srgb, var(--p) 16%, transparent); color: var(--p); display: grid; place-items: center; }
+.skip svg { width: 32px; height: 32px; }
+#play { width: 112px; height: 96px; border-radius: 28px; background: var(--p); color: var(--onp); display: grid; place-items: center; }
+#play svg { width: 36px; height: 36px; }
+
+.bottom { width: 100%; padding: 0 12px; display: flex; justify-content: space-between; align-items: center; flex: none; height: 56px; }
+.tg { width: 48px; height: 48px; display: grid; place-items: center; position: relative; }
+.tg i { position: absolute; left: 4px; top: 4px; width: 40px; height: 40px; border-radius: 20px; }
+.tg svg { position: relative; }
+.tabs { display: flex; align-items: center; }
+.ptab { position: relative; height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.ptab i { position: absolute; left: 0; right: 0; top: 4px; bottom: 4px; }
+.ptab svg, .ptab span { position: relative; }
+.ptab svg { width: 20px; height: 20px; }
+.ttab { position: relative; height: 48px; padding: 0 12px; display: grid; place-items: center; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.ttab i { position: absolute; inset: 4px 0; border-radius: 20px; }
+.ttab span { position: relative; }
+.ttab u { position: absolute; left: 16px; right: 16px; bottom: 6px; height: 3px; border-radius: 2px; background: var(--p); }
+
+.card { border-radius: 20px; border: 1px solid var(--border, #8884); }
+.card .front { padding: 4px 0; }
+.card small { display: block; padding: 4px 16px 0; font-size: 12px; opacity: .8; }
+
+#tip { position: absolute; z-index: 9; padding: 4px 8px; border-radius: 4px; background: var(--isurf); color: var(--ion); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s linear; }
+#tip.on { opacity: 1; }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground, GrayText); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground, GrayText); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg span { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; color: var(--foreground, CanvasText); border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); border-color: var(--foreground, CanvasText); }
+.seg input:focus-visible + span, .opt input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.opt { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border, #8886); cursor: pointer; align-items: flex-start; }
+.opt input { flex: none; margin: 3px 0 0; accent-color: var(--primary, #6750A4); }
+.opt b { display: block; font-weight: 600; }
+.opt span span { display: block; color: var(--muted-foreground, GrayText); }
+.opt code { display: block; margin-top: 2px; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--muted-foreground, GrayText); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { #tip { transition: none; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <section id="phone" class="pal" data-theme="dark" aria-label="Player">
+      <div class="backdrop art dawn"></div>
+      <div id="full" class="front">
+        <button id="handle" aria-label="Close player"><i></i></button>
+        <div id="view">
+          <div class="vw" id="vwCover"><div class="art dawn"></div></div>
+          <div class="vw" id="vwLyrics" hidden><p>The harbor wakes in amber light</p><p class="now">and every boat remembers night</p><p>we hold the rope, we let it go</p><p>the morning knows, the morning knows</p></div>
+          <div class="vw" id="vwQueue" hidden><h4>Now playing</h4><div data-rows="dawn"></div><h4>Up next</h4><div data-rows="tide,boats,lanterns"></div></div>
+        </div>
+        <div class="meta">
+          <div><b class="clip">Morning Light</b><span class="clip">The Harbor Lights</span></div>
+          <button class="ib" aria-label="Like" data-tip="Like"><svg data-icon="favorite_outline"></svg></button>
+          <button class="ib" aria-label="More options" data-tip="More options"><svg data-icon="more_vert"></svg></button>
+        </div>
+        <div class="seek"><div class="line"></div><div class="times"><span>1:24</span><span>3:41</span></div></div>
+        <div class="controls">
+          <button class="skip" aria-label="Previous" data-tip="Previous"><svg data-icon="skip_previous"></svg></button>
+          <button id="play" aria-label="Pause" data-tip="Pause"><svg data-icon="pause"></svg></button>
+          <button class="skip" aria-label="Next" data-tip="Next"><svg data-icon="skip_next"></svg></button>
+        </div>
+        <div class="bottom" id="bottom"></div>
+      </div>
+      <div id="tip" aria-hidden="true"></div>
+    </section>
+  </div>
+
+  <div class="panel">
+    <p class="hint">Pick a proposal. On the phone, tap Lyrics or Queue, and tap the selected one again to return to the cover. Shuffle and Repeat stay as they are. The cards below show each proposal with no view selected and with Lyrics open.</p>
+    <div class="bar">
+      <div class="pair"><span id="themeLabel">Phone</span>
+      <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+        <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </div></div>
+    </div>
+    <div role="radiogroup" aria-label="Proposal" id="looks"></div>
+    <p class="hint">Limits: the player colors are fixed for one cover. Song changes, the shared cover motion, and Back are not shown.</p>
+  </div>
+
+  <div class="compare" id="compare" aria-label="All proposals"></div>
+</div>
+
+<script>
+(() => {
+const SPECS = { fastSpatial: [.6, 800], defaultSpatial: [.8, 380], fastEffects: [1, 3800], defaultEffects: [1, 1600] };
+const ICONS = {
+  shuffle: 'M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z',
+  repeat: 'M4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+  repeat_one: 'M10.17 11.37c-0.26-0.46-0.1-1.04 0.36-1.3l1.6-0.9c0.29-0.17 0.65-0.16 0.95 0.01 0.29 0.17 0.47 0.48 0.47 0.82v4c0 0.52-0.43 0.95-0.95 0.95-0.52 0-0.95-0.43-0.95-0.95l0-2.38-0.18 0.11c-0.46 0.26-1.04 0.1-1.3-0.36zM4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+  lyrics: 'M5 17.86c-1.45-0.43-2.5-1.77-2.5-3.36v-8.5c0-1.93 1.57-3.5 3.5-3.5h12c1.93 0 3.5 1.57 3.5 3.5v8.5c0 1.93-1.57 3.5-3.5 3.5h-9.18l-2.48 2.27c-0.23 0.21-0.57 0.27-0.86 0.14-0.29-0.13-0.48-0.42-0.48-0.73zM10.6 11.13c-1.36 0-2.46 1.1-2.46 2.47 0 1.36 1.1 2.46 2.46 2.46 1.05 0 1.95-0.66 2.3-1.58 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.13z',
+  queue_music: 'M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  arrow_back: 'M20.7 12c0 0.66-0.54 1.2-1.2 1.2h-12.1l4.45 4.45c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-6.5-6.5c-0.47-0.47-0.47-1.23 0-1.7l6.5-6.5c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.45 4.45h12.1c0.66 0 1.2 0.54 1.2 1.2z',
+  play_arrow: 'M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z',
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+  skip_next: 'M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  skip_previous: 'M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  favorite_outline: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92zM17.21 5.97l-0.62-0.19-0.73-0.07-0.72 0.03-0.44 0.09-0.3 0.14-0.49 0.4c-0.04 0.03-0.07 0.06-0.12 0.09-0.04 0.03-0.08 0.06-0.12 0.08l-0.17 0.12c-0.11 0.07-0.22 0.14-0.34 0.19-0.12 0.05-0.24 0.1-0.37 0.13l-0.12 0.03c-0.16 0.05-0.32 0.08-0.49 0.09-0.17 0.01-0.33 0-0.5-0.02l-0.12-0.02c-0.14-0.02-0.27-0.04-0.4-0.09-0.13-0.04-0.26-0.1-0.38-0.16l-0.16-0.07c-0.06-0.03-0.12-0.06-0.17-0.1-0.06-0.03-0.11-0.07-0.17-0.11l-0.58-0.41-0.45-0.23-0.5-0.13-0.64-0.05-0.7 0.07-0.62 0.19-0.56 0.31-0.49 0.4-0.41 0.5-0.31 0.56-0.19 0.62-0.07 0.67 0.07 0.67 0.2 0.63 0.31 0.57 0.48 0.58 6.18 6.18 6.2-6.19 0.47-0.58 0.31-0.57 0.19-0.61 0.07-0.67-0.07-0.68-0.19-0.62-0.31-0.56-0.41-0.5-0.49-0.4z',
+  more_vert: 'M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z',
+};
+const LOOKS = {
+  today: {
+    kind: 'pair', name: 'Today',
+    text: 'Connected toggle buttons from #102. Both sit on a 16% primary container, and the selected one fills with solid primary. Next to the transparent Shuffle and Repeat, the pair is the loudest thing under the Play button.',
+    code: 'ToggleButtonDefaults.colors(containerColor = primary.copy(alpha = 0.16f), checkedContainerColor = primary, checkedContentColor = onPrimary)',
+  },
+  softer: {
+    kind: 'pair', name: 'A · Softer pair',
+    text: 'Keeps the connected shape, icons, and labels. The unselected container is a neutral 8% instead of the cover color. The selected one gets a 24% primary tint and keeps the white or near-black text, so only the transport buttons use solid primary.',
+    code: 'ToggleButtonDefaults.colors(containerColor = content.copy(alpha = 0.08f), contentColor = content, checkedContainerColor = primary.copy(alpha = 0.24f), checkedContentColor = content)',
+  },
+  ghost: {
+    kind: 'pair', name: 'B · Ghost pair',
+    text: 'No container until selected, like Shuffle and Repeat. The labels show at 72% and come to full strength on a 12% neutral pill when selected. The connected inner corners show only on press and selection.',
+    code: 'ToggleButtonDefaults.colors(containerColor = Color.Transparent, contentColor = content.copy(alpha = 0.72f), checkedContainerColor = content.copy(alpha = 0.12f), checkedContentColor = content)',
+  },
+  icons: {
+    kind: 'icons', name: 'C · Icons only',
+    text: 'Lyrics and Queue become icon toggle buttons with the size and press morph of Shuffle and Repeat, so the row reads as four equal controls. The selected one gets a 20% primary square instead of solid primary. Tooltips and TalkBack keep the names.',
+    code: 'ToggleIcon(tab == 1, "Lyrics", …) with checkedContainerColor = primary.copy(alpha = 0.2f), checkedContentColor = primary',
+  },
+  text: {
+    kind: 'text', name: 'D · Text tabs',
+    text: 'Two text labels without icons or containers. The selected label is at full strength with a 3dp primary line under it; the other is at 64%. Reads like tabs, which matches what the buttons do.',
+    code: 'TextButton(colors = textButtonColors(contentColor = content.copy(alpha = if (selected) 1f else 0.64f))) + Box(Modifier.height(3.dp).background(primary, CircleShape))',
+  },
+};
+const SONGS = { dawn: ['Morning Light', 'The Harbor Lights'], tide: ['Slow Tide', 'The Harbor Lights'], boats: ['Paper Boats', 'Mira Vale'], lanterns: ['Lanterns', 'Mira Vale'] };
+const TABS = [['Lyrics', 'lyrics'], ['Queue', 'queue_music']];
+const $ = id => document.getElementById(id);
+const Clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const Lerp = (a, b, t) => a + (b - a) * t;
+const Px = v => v.toFixed(2) + 'px';
+const M = (c, pct) => `color-mix(in srgb, var(--${c}) ${Clamp(pct, 0, 100).toFixed(1)}%, transparent)`;
+const Blend = (a, b, t) => `color-mix(in srgb, ${b} ${(Clamp(t) * 100).toFixed(1)}%, ${a})`;
+
+const springs = [];
+let raf = 0, last = 0;
+class spring {
+  constructor(value, spec, eps = .01) {
+    Object.assign(this, { v: value, t: value, vel: 0, spec: SPECS[spec], eps, idle: true });
+    springs.push(this);
+  }
+  To(target) {
+    if (target === this.t && this.idle) return;
+    this.t = target;
+    this.idle = false;
+    Kick();
+  }
+  Snap(value) {
+    this.v = this.t = value;
+    this.vel = 0;
+    this.idle = true;
+    Kick();
+  }
+  Step(dt) {
+    if (this.idle) return;
+    const [zeta, k] = this.spec, c = 2 * zeta * Math.sqrt(k);
+    for (let left = dt; left > 0; left -= .001) {
+      const h = Math.min(left, .001);
+      this.vel += (-k * (this.v - this.t) - c * this.vel) * h;
+      this.v += this.vel * h;
+    }
+    if (Math.abs(this.v - this.t) < this.eps && Math.abs(this.vel) < this.eps * 20) {
+      this.v = this.t;
+      this.vel = 0;
+      this.idle = true;
+    }
+  }
+}
+
+function BottomHtml(kind) {
+  const toggle = (id, label, icon, attr = '') => `<button class="tg" ${attr} aria-label="${label}" data-tip="${label}"><i></i><svg data-icon="${icon}"></svg></button>`;
+  const tab = ([label, icon], i) =>
+    kind === 'icons' ? toggle('', label, icon, `data-tab="${i}"`)
+    : kind === 'text' ? `<button class="ttab" data-tab="${i}"><i></i><span>${label}</span><u></u></button>`
+    : `<button class="ptab" data-tab="${i}"><i></i><svg data-icon="${icon}"></svg><span>${label}</span></button>`;
+  const middle = TABS.map(tab).join('');
+  return toggle('', 'Shuffle', 'shuffle', 'data-act="shuffle"') + (kind === 'icons' ? middle : `<div class="tabs">${middle}</div>`) + toggle('', 'Repeat', 'repeat', 'data-act="repeat"');
+}
+function TabShape(kind, selected, pressed) {
+  if (kind === 'pair') return selected ? 20 : pressed ? 4 : 8;
+  if (kind === 'icons') return pressed ? 8 : selected ? 12 : 20;
+  return 20;
+}
+function TabColors(look, t) {
+  switch (look) {
+    case 'today': return [Blend(M('p', 16), M('p', 100), t), Blend('var(--pon)', 'var(--onp)', t)];
+    case 'softer': return [Blend(M('pon', 8), M('p', 24), t), 'var(--pon)'];
+    case 'ghost': return [M('pon', 12 * t), Blend(M('pon', 72), 'var(--pon)', t)];
+    case 'icons': return [M('p', 20 * t), Blend('var(--pon)', 'var(--p)', t)];
+    default: return ['transparent', Blend(M('pon', 64), 'var(--pon)', t)];
+  }
+}
+function StyleTab(el, look, i, { t, press, shape, pop }) {
+  const kind = LOOKS[look].kind, bg = el.firstElementChild, [fill, fg] = TabColors(look, t);
+  bg.style.background = fill;
+  bg.style.boxShadow = `inset 0 0 0 48px ${M('pon', 10 * press)}`;
+  bg.style.borderRadius = kind !== 'pair' ? Px(shape) : i === 0 ? `20px ${Px(shape)} ${Px(shape)} 20px` : `${Px(shape)} 20px 20px ${Px(shape)}`;
+  el.style.color = fg;
+  el.style.fontWeight = kind !== 'icons' && t > .5 ? 700 : 500;
+  el.setAttribute('aria-pressed', t > .5);
+  const icon = el.querySelector('svg');
+  if (icon) icon.style.transform = `scale(${pop.toFixed(4)})`;
+  const line = el.querySelector('u');
+  if (line) line.style.transform = `scaleX(${Clamp(t).toFixed(4)})`;
+}
+
+const phone = $('phone'), bottom = $('bottom');
+const state = { look: 'today', view: 0, shuffle: false, repeat: 0, pressed: null, playing: true };
+const tabs = TABS.map(() => ({ on: new spring(0, 'fastEffects'), press: new spring(0, 'fastEffects'), shape: new spring(8, 'fastSpatial'), pop: new spring(1, 'fastSpatial') }));
+const toggles = { shuffle: { on: new spring(0, 'fastEffects'), corner: new spring(20, 'defaultSpatial') }, repeat: { on: new spring(0, 'fastEffects'), corner: new spring(20, 'defaultSpatial') } };
+const views = [$('vwCover'), $('vwLyrics'), $('vwQueue')];
+const viewFade = new spring(1, 'defaultEffects');
+let viewFrom = -1;
+
+function Sync() {
+  const kind = LOOKS[state.look].kind;
+  tabs.forEach((tab, i) => {
+    tab.shape.To(TabShape(kind, state.view === i + 1, state.pressed === 'tab' + i));
+    tab.press.To(state.pressed === 'tab' + i ? 1 : 0);
+  });
+  for (const id of ['shuffle', 'repeat']) {
+    const on = id === 'shuffle' ? state.shuffle : state.repeat !== 0;
+    toggles[id].corner.To(state.pressed === id ? 8 : on ? 12 : 20);
+    toggles[id].on.To(on ? 1 : 0);
+  }
+}
+function SetView(view) {
+  if (view === state.view) return;
+  viewFrom = state.view;
+  state.view = view;
+  viewFade.Snap(0);
+  viewFade.To(1);
+  tabs.forEach((tab, i) => {
+    const on = view === i + 1;
+    tab.on.To(on ? 1 : 0);
+    if (on) { tab.pop.Snap(.72); tab.pop.To(1); }
+  });
+  Sync();
+}
+function Press(el, key) {
+  el.addEventListener('pointerdown', () => { state.pressed = key; Sync(); });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(type, () => {
+    if (state.pressed !== key) return;
+    state.pressed = null;
+    Sync();
+  });
+}
+function BuildPhone() {
+  bottom.innerHTML = BottomHtml(LOOKS[state.look].kind);
+  Icons(bottom);
+  for (const el of bottom.querySelectorAll('[data-tab]')) {
+    const i = +el.dataset.tab;
+    el.addEventListener('click', () => SetView(state.view === i + 1 ? 0 : i + 1));
+    Press(el, 'tab' + i);
+  }
+  const [shuffle, repeat] = bottom.querySelectorAll('[data-act]');
+  shuffle.addEventListener('click', () => { state.shuffle = !state.shuffle; Sync(); });
+  repeat.addEventListener('click', () => { state.repeat = (state.repeat + 1) % 3; Sync(); });
+  Press(shuffle, 'shuffle');
+  Press(repeat, 'repeat');
+  Tips(bottom);
+  tabs.forEach(tab => tab.shape.Snap(tab.shape.t));
+  Sync();
+  tabs.forEach(tab => tab.shape.Snap(tab.shape.t));
+}
+function StyleToggle(el, t, corner) {
+  el.firstChild.style.borderRadius = Px(corner);
+  el.firstChild.style.background = M('p', 100 * t);
+  el.style.color = Blend('var(--pon)', 'var(--onp)', t);
+}
+function Render() {
+  bottom.querySelectorAll('[data-tab]').forEach(el => {
+    const tab = tabs[+el.dataset.tab];
+    StyleTab(el, state.look, +el.dataset.tab, { t: tab.on.v, press: tab.press.v, shape: tab.shape.v, pop: tab.pop.v });
+  });
+  for (const el of bottom.querySelectorAll('[data-act]')) {
+    const id = el.dataset.act;
+    StyleToggle(el, Clamp(toggles[id].on.v), toggles[id].corner.v);
+    el.setAttribute('role', 'switch');
+    el.setAttribute('aria-checked', id === 'shuffle' ? state.shuffle : state.repeat !== 0);
+  }
+  const rIcon = bottom.querySelector('[data-act="repeat"] svg');
+  if (rIcon && rIcon.dataset.icon !== (state.repeat === 2 ? 'repeat_one' : 'repeat')) Icon(rIcon, state.repeat === 2 ? 'repeat_one' : 'repeat');
+  const moving = viewFrom >= 0 && !viewFade.idle;
+  if (!moving) viewFrom = -1;
+  views.forEach((el, i) => {
+    const role = i === state.view ? 'in' : i === viewFrom ? 'out' : null;
+    el.hidden = !role;
+    el.style.opacity = !moving ? 1 : role === 'in' ? Clamp(viewFade.v).toFixed(3) : (1 - Clamp(viewFade.v * 2)).toFixed(3);
+  });
+}
+
+function BuildCompare() {
+  $('compare').innerHTML = Object.entries(LOOKS).map(([look, { name }]) =>
+    `<div><h3>${name}</h3><div class="card pal" data-look="${look}" data-theme="${phone.dataset.theme}"><div class="backdrop art dawn"></div><div class="front">` +
+    [0, 1].map(view => `<small>${view ? 'Lyrics open' : 'Cover'}</small><div class="bottom" data-view="${view}" inert>${BottomHtml(LOOKS[look].kind)}</div>`).join('') +
+    `</div></div></div>`).join('');
+  Icons($('compare'));
+  for (const row of $('compare').querySelectorAll('.bottom')) {
+    const look = row.closest('[data-look]').dataset.look, kind = LOOKS[look].kind, view = +row.dataset.view;
+    row.querySelectorAll('[data-tab]').forEach(el => {
+      const i = +el.dataset.tab, selected = view === i + 1;
+      StyleTab(el, look, i, { t: selected ? 1 : 0, press: 0, shape: TabShape(kind, selected, false), pop: 1 });
+    });
+    for (const el of row.querySelectorAll('[data-act]')) StyleToggle(el, 0, 20);
+  }
+}
+
+function BuildLooks() {
+  $('looks').innerHTML = Object.entries(LOOKS).map(([look, { name, text, code }]) =>
+    `<label class="opt"><input type="radio" name="look" value="${look}"${look === state.look ? ' checked' : ''}><span><b>${name}</b><span>${text}</span><code>${code}</code></span></label>`).join('');
+  for (const input of document.querySelectorAll('[name="look"]')) input.addEventListener('change', () => SetLook(input.value));
+}
+function SetLook(look) {
+  state.look = look;
+  document.querySelector(`[name="look"][value="${look}"]`).checked = true;
+  HideTip();
+  BuildPhone();
+  Render();
+}
+function SetTheme(theme) {
+  phone.dataset.theme = theme;
+  for (const card of document.querySelectorAll('.card')) card.dataset.theme = theme;
+  document.querySelector(`[name="theme"][value="${theme}"]`).checked = true;
+}
+for (const input of document.querySelectorAll('[name="theme"]')) input.addEventListener('change', () => SetTheme(input.value));
+$('play').addEventListener('click', () => {
+  state.playing = !state.playing;
+  const label = state.playing ? 'Pause' : 'Play';
+  $('play').setAttribute('aria-label', label);
+  $('play').dataset.tip = label;
+  Icon($('play').firstChild, state.playing ? 'pause' : 'play_arrow');
+});
+$('handle').addEventListener('click', () => SetView(0));
+
+const tip = $('tip');
+let tipFor = null, tipTimer = 0, pressTimer = 0;
+function ShowTip(el) {
+  clearTimeout(tipTimer);
+  tipFor = el;
+  tip.textContent = el.dataset.tip;
+  const p = phone.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Px(Clamp(r.left - p.left + r.width / 2 - w / 2, 8, p.width - w - 8));
+  tip.style.top = Px(r.top - p.top - 4 - h);
+  tip.classList.add('on');
+}
+function HideTip(el, delay = 0) {
+  if (el && el !== tipFor) return;
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { tip.classList.remove('on'); tipFor = null; }, delay);
+}
+function Tips(root) {
+  for (const el of root.querySelectorAll('[data-tip]')) {
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') ShowTip(el); });
+    el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') HideTip(el); clearTimeout(pressTimer); });
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse') return;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => { ShowTip(el); HideTip(el, 1500); }, 500);
+    });
+    el.addEventListener('pointerup', () => clearTimeout(pressTimer));
+    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) ShowTip(el); });
+    el.addEventListener('blur', () => HideTip(el));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+  }
+}
+
+function Kick() {
+  if (!raf) {
+    last = 0;
+    raf = requestAnimationFrame(Frame);
+  }
+}
+function Frame(now) {
+  const dt = last ? Math.min(now - last, 48) / 1000 : 0;
+  last = now;
+  Advance(dt);
+  raf = springs.some(s => !s.idle) ? requestAnimationFrame(Frame) : 0;
+}
+function Advance(dt) {
+  for (const s of springs) s.Step(dt);
+  Render();
+}
+
+function SelfTest() {
+  const Check = (ok, name) => { if (!ok) throw new Error('selftest failed: ' + name); };
+  const Rest = () => { for (let i = 0; i < 3000; i++) { Advance(.004); if (springs.every(s => s.idle)) return; } };
+  const Tab = i => bottom.querySelector(`[data-tab="${i}"]`);
+  const Corners = el => el.firstElementChild.style.borderRadius.split(' ').map(parseFloat);
+
+  for (const look of Object.keys(LOOKS)) {
+    SetLook(look);
+    SetView(1);
+    Rest();
+    Check(!views[1].hidden && views[0].hidden && Tab(0).getAttribute('aria-pressed') === 'true', look + ': Lyrics opens');
+    Tab(1).click();
+    Rest();
+    Check(!views[2].hidden && Tab(1).getAttribute('aria-pressed') === 'true' && Tab(0).getAttribute('aria-pressed') === 'false', look + ': Queue replaces Lyrics');
+    Tab(1).click();
+    Rest();
+    Check(!views[0].hidden && views[2].hidden, look + ': tapping the selected tab returns to the cover');
+  }
+  SetLook('today');
+  SetView(1);
+  Rest();
+  Check(Corners(Tab(0)).every(c => Math.abs(c - 20) < .1) && Math.abs(Corners(Tab(1))[0] - 8) < .1, 'today keeps the connected shapes');
+  SetLook('ghost');
+  SetView(0);
+  Rest();
+  Check(/ 0\.0%/.test(Tab(0).firstElementChild.style.background), 'ghost has no container at rest');
+  SetLook('icons');
+  Check(bottom.querySelectorAll(':scope > .tg').length === 4 && Tab(0).getAttribute('aria-label') === 'Lyrics' && Tab(1).dataset.tip === 'Queue', 'icons: four equal buttons with names');
+  SetView(1);
+  Rest();
+  Check(Math.abs(parseFloat(Tab(0).firstElementChild.style.borderRadius) - 12) < .1, 'icons: selected is a 12dp square');
+  SetLook('text');
+  Rest();
+  const Scale = el => parseFloat(/scaleX\(([^)]+)\)/.exec(el.querySelector('u').style.transform)[1]);
+  Check(Scale(Tab(0)) === 1 && Scale(Tab(1)) === 0 && !Tab(0).querySelector('svg'), 'text: line under the selected label only');
+  SetView(0);
+  Rest();
+  Check($('compare').querySelectorAll('.card').length === Object.keys(LOOKS).length, 'compare shows every proposal');
+  SetLook('today');
+  document.title = 'selftest ok';
+}
+
+function Icon(svg, name) {
+  svg.dataset.icon = name;
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<path fill-rule="evenodd" d="${ICONS[name]}"/>`;
+}
+function Icons(root) { for (const svg of root.querySelectorAll('svg[data-icon]')) Icon(svg, svg.dataset.icon); }
+const Row = id => `<div class="prow"><span class="art ${id}"></span><div><b class="clip">${SONGS[id][0]}</b><span class="clip">${SONGS[id][1]}</span></div></div>`;
+for (const el of document.querySelectorAll('[data-rows]')) el.innerHTML = el.dataset.rows.split(',').map(Row).join('');
+Icons(phone);
+Tips(phone);
+
+const hash = location.hash;
+BuildLooks();
+BuildCompare();
+const picked = /look=(\w+)/.exec(hash);
+SetLook(picked && LOOKS[picked[1]] ? picked[1] : 'today');
+if (hash.includes('light')) SetTheme('light');
+if (hash.includes('lyrics')) SetView(1);
+if (hash.includes('queue')) SetView(2);
+if (hash.includes('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+})();
+</script>
+</html>

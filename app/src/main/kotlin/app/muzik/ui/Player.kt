@@ -998,16 +998,16 @@ private fun FullPlayer(
 
 @Composable
 private fun PlayerTab(label: String, icon: Int, selected: Boolean, shapes: ToggleButtonShapes, onCheckedChange: (Boolean) -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
+    val content = LocalContentColor.current
     ToggleButton(
         selected,
         onCheckedChange,
         shapes = shapes,
         colors = ToggleButtonDefaults.colors(
-            containerColor = accent.copy(alpha = 0.16f),
-            contentColor = LocalContentColor.current,
-            checkedContainerColor = accent,
-            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = Color.Transparent,
+            contentColor = content.copy(alpha = 0.72f),
+            checkedContainerColor = content.copy(alpha = 0.12f),
+            checkedContentColor = content,
         ),
     ) {
         val pop by popScale(selected)
