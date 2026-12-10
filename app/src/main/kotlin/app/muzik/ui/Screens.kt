@@ -156,6 +156,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
@@ -591,14 +592,16 @@ internal fun Screen(
     leading: @Composable () -> Unit = {},
     large: Boolean = false,
     flexible: Boolean = false,
+    contentScroll: TopAppBarScrollBehavior? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
-    val scroll = if (flexible) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scroll = contentScroll
+        ?: if (flexible) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.enterAlwaysScrollBehavior()
     val navigation: @Composable () -> Unit = {
         if (onBack != null) WithTooltip("Back", below = true) { IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") } }
     }
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        modifier = if (contentScroll == null) Modifier.nestedScroll(scroll.nestedScrollConnection) else Modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             if (flexible) {
@@ -1311,6 +1314,7 @@ private fun HomeScreen(
     val historyLoaded by model.historyLoaded.collectAsStateWithLifecycle()
     val refreshing by model.refreshing.collectAsStateWithLifecycle()
     val pull = rememberPullToRefreshState()
+    val bar = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val recentRow = rememberLazyListState()
     LaunchedEffect(recent.firstOrNull()?.id) {
         model.loadSuggestions(recent)
@@ -1318,7 +1322,7 @@ private fun HomeScreen(
     }
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    Screen("", null, leading = { Logo() }) { modifier ->
+    Screen("", null, leading = { Logo() }, contentScroll = bar) { modifier ->
         if (!historyLoaded) {
             Box(modifier.padding(listPadding()), contentAlignment = Alignment.Center) { Loading() }
             return@Screen
@@ -1331,7 +1335,7 @@ private fun HomeScreen(
             enabled = recent.isNotEmpty(),
             indicator = { PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter)) },
         ) {
-            LazyVerticalGrid(GRID, Modifier.fillMaxSize(), contentPadding = listPadding()) {
+            LazyVerticalGrid(GRID, Modifier.fillMaxSize().nestedScroll(bar.nestedScrollConnection), contentPadding = listPadding()) {
                 if (recent.isEmpty()) {
                     full("empty") { FirstStart(onSearch, onImport, onRestore) }
                     return@LazyVerticalGrid

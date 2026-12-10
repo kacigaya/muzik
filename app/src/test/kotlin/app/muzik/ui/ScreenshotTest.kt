@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.hasClickAction
@@ -584,6 +586,27 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         awaitRoom { model.mostPlayed.value.isNotEmpty() && model.suggestions.value is Loadable.Ready }
         capture("home")
+    }
+
+    @Test
+    fun pullToRefreshLeavesTheTopBarAlone() {
+        runBlocking { app.dao.recordPlay(tracks[0], 1) }
+        show()
+        awaitRoom { model.suggestions.value is Loadable.Ready }
+        fun barColor() = compose.onRoot().captureToImage().asAndroidBitmap().let { it.getPixel(it.width - 20, 20) }
+        val logoTop = compose.onNodeWithContentDescription("Muzik").getUnclippedBoundsInRoot().top
+        val color = barColor()
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, 900f))
+            repeat(10) { moveBy(Offset(0f, 40f)) }
+            repeat(10) { moveBy(Offset(0f, -30f)) }
+            repeat(10) { moveBy(Offset(0f, 30f)) }
+            up()
+        }
+        awaitRoom { !model.refreshing.value }
+        compose.waitForIdle()
+        assertEquals(logoTop, compose.onNodeWithContentDescription("Muzik").getUnclippedBoundsInRoot().top)
+        assertEquals(color, barColor())
     }
 
     @Test
