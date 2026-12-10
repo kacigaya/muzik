@@ -23,9 +23,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import app.muzik.BuildConfig
 import app.muzik.MuzikApp
-import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
 import app.muzik.data.CHANNEL_ID
@@ -39,7 +37,6 @@ import app.muzik.data.Mix
 import app.muzik.data.MusicCollection
 import app.muzik.data.NEW_ARTISTS
 import app.muzik.data.Playlist
-import app.muzik.data.PlaylistLink
 import app.muzik.data.PreparedExport
 import app.muzik.data.RECOMMENDATION_PREFS
 import app.muzik.data.Recommendations
@@ -47,21 +44,12 @@ import app.muzik.data.SearchResults
 import app.muzik.data.Seed
 import app.muzik.data.Track
 import app.muzik.data.TrackStats
-import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.data.decodeBackup
 import app.muzik.data.encode
 import app.muzik.data.exportFilename
-import app.muzik.data.matchImport
-import app.muzik.data.ImportProgress
-import app.muzik.data.matches
-import app.muzik.data.parsePlaylistLink
 import app.muzik.data.prepareExport
 import app.muzik.data.publishExport
-import app.muzik.data.readPlaylistCsv
-import app.muzik.data.readSpotifyPlaylist
-import app.muzik.data.recentSearchHistory
-import app.muzik.data.recentSearchText
 import app.muzik.data.recommend
 import app.muzik.data.recommendationSeeds
 import app.muzik.data.toHidden
@@ -80,10 +68,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -91,8 +77,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import java.io.File
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 
@@ -103,14 +87,6 @@ sealed interface Loadable<out T> {
     data class Failed(val message: String) : Loadable<Nothing>
 }
 
-sealed interface UpdateState {
-    data object None : UpdateState
-    data class Available(val update: AppUpdate) : UpdateState
-    data class Downloading(val update: AppUpdate, val progress: Float) : UpdateState
-    data class Failed(val update: AppUpdate) : UpdateState
-}
-
-private const val UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000L
 private const val SUGGESTIONS_MAX_AGE_MS = 60 * 60 * 1000L
 private val ARTIST_WHITESPACE = Regex("[\\p{Z}\\s]+")
 private val ARTIST_CREDIT_SEPARATOR = Regex(", | & | x | feat\\. | ft\\. ", RegexOption.IGNORE_CASE)
@@ -136,7 +112,7 @@ data class PlayerState(
 
 data class PlaybackPosition(val trackId: String = "", val ms: Long = 0)
 
-private suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
+internal suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
     Loadable.Ready(block())
 } catch (cause: CancellationException) {
     throw cause
@@ -178,7 +154,7 @@ fun restoreOrder(current: List<String>, original: List<String>): List<Int> {
     return current.indices.sortedBy { keys[it] }
 }
 
-private val UI_ONLY = SharingStarted.WhileSubscribed(5_000)
+internal val UI_ONLY = SharingStarted.WhileSubscribed(5_000)
 
 class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as MuzikApp
@@ -190,20 +166,6 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val player: StateFlow<PlayerState> = _player.asStateFlow()
     private val _position = MutableStateFlow(PlaybackPosition())
     val position: StateFlow<PlaybackPosition> = _position.asStateFlow()
-
-    private val _search = MutableStateFlow<Loadable<SearchResults>>(Loadable.Idle)
-    val search: StateFlow<Loadable<SearchResults>> = _search.asStateFlow()
-    private var searchJob: Job? = null
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-    private val searchPreferences = app.getSharedPreferences("search", Context.MODE_PRIVATE)
-    private val _recentSearches = MutableStateFlow(recentSearchHistory(runCatching {
-        Json.decodeFromString<List<String>>(searchPreferences.getString("recent", null) ?: "[]")
-    }.getOrDefault(emptyList())))
-    val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
-    private val _searchPreview = MutableStateFlow(SearchPreviewState())
-    internal val searchPreview = _searchPreview.asStateFlow()
-    private var suggestJob: Job? = null
 
     private val _collection = MutableStateFlow<Loadable<List<Track>>>(Loadable.Idle)
     val collection: StateFlow<Loadable<List<Track>>> = _collection.asStateFlow()
@@ -271,10 +233,17 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val downloads = dao.downloads().map { rows -> rows.associate { it.trackId to it.state } }
         .stateIn(viewModelScope, UI_ONLY, emptyMap<String, DownloadState>())
     val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, UI_ONLY, emptyList())
-    val downloadMatches: StateFlow<List<Track>> = combine(_search, _searchQuery, downloadedTracks) { search, query, tracks ->
-        if (search !is Loadable.Failed || query.isBlank()) emptyList() else tracks.filter { it.matches(query) }
-    }.stateIn(viewModelScope, UI_ONLY, emptyList())
     val follows = dao.follows().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    internal val search = SearchModel(
+        viewModelScope, dao, app.getSharedPreferences("search", Context.MODE_PRIVATE), downloadedTracks,
+        searchMusic = { searchMusic(it) },
+        searchSongs = { searchSongs(it) },
+        searchAlbums = { searchAlbums(it) },
+        findArtists = { findArtists(it) },
+        suggestSearch = { suggestSearch(it) },
+    )
+    internal val imports = PlaylistImportModel(viewModelScope, app, importYouTube = { importYouTube(it) }, searchSongs = { searchSongs(it) })
+    internal val updates = UpdateModel(viewModelScope, app)
     private val _backup = MutableStateFlow<Loadable<String>>(Loadable.Idle)
     val backup = _backup.asStateFlow()
 
@@ -403,94 +372,6 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             step = step,
         )
         _position.value = PlaybackPosition(queue.getOrNull(index)?.id.orEmpty(), player.currentPosition)
-    }
-
-    fun search(query: String) {
-        val text = query.trim()
-        if (text.isEmpty()) return
-        val complete = _search.value is Loadable.Ready && _searchQuery.value == text
-        suggest("")
-        saveRecentSearches(recentSearchHistory(listOf(text) + _recentSearches.value))
-        if (complete) return
-        searchJob?.cancel()
-        _search.value = Loadable.Loading
-        _searchQuery.value = text
-        searchJob = viewModelScope.launch {
-            val result = load { searchMusic(text) }
-            ensureActive()
-            _search.value = result
-        }
-    }
-
-    fun clearSearch() {
-        suggest("")
-        searchJob?.cancel()
-        _searchQuery.value = ""
-        _search.value = Loadable.Idle
-    }
-
-    fun removeRecentSearch(query: String) {
-        val text = query.recentSearchText()
-        saveRecentSearches(_recentSearches.value.filterNot { it.equals(text, ignoreCase = true) })
-    }
-
-    fun clearRecentSearches() {
-        saveRecentSearches(emptyList())
-    }
-
-    private fun saveRecentSearches(queries: List<String>) {
-        if (queries.isNotEmpty() && queries == _recentSearches.value) return
-        searchPreferences.edit {
-            if (queries.isEmpty()) remove("recent") else putString("recent", Json.encodeToString(queries))
-        }
-        _recentSearches.value = queries
-    }
-
-    fun suggest(query: String) {
-        val text = query.recentSearchText()
-        if (_searchPreview.value.query == text) return
-        suggestJob?.cancel()
-        if (text.isEmpty()) {
-            _searchPreview.value = SearchPreviewState()
-            return
-        }
-        val complete = (_search.value as? Loadable.Ready)?.value?.takeIf { _searchQuery.value == text }
-        _searchPreview.value = SearchPreviewState(
-            query = text,
-            library = Loadable.Loading,
-            songs = complete?.let { Loadable.Ready(it.songs) } ?: Loadable.Loading,
-            albums = complete?.let { Loadable.Ready(it.albums) } ?: Loadable.Loading,
-            artists = complete?.let { Loadable.Ready(it.artists) } ?: Loadable.Loading,
-            terms = Loadable.Loading,
-        )
-        suggestJob = viewModelScope.launch {
-            launch {
-                val library = load { dao.searchLibrary(text).take(3) }
-                ensureActive()
-                _searchPreview.update { it.copy(library = library) }
-            }
-            delay(250)
-            if (complete == null) {
-                launch {
-                    val songs = load { searchSongs(text) }
-                    ensureActive()
-                    _searchPreview.update { it.copy(songs = songs) }
-                }
-                launch {
-                    val albums = load { searchAlbums(text) }
-                    ensureActive()
-                    _searchPreview.update { it.copy(albums = albums) }
-                }
-                launch {
-                    val artists = load { findArtists(text) }
-                    ensureActive()
-                    _searchPreview.update { it.copy(artists = artists) }
-                }
-            }
-            val terms = load { suggestSearch(text) }
-            ensureActive()
-            _searchPreview.update { it.copy(terms = terms) }
-        }
     }
 
     fun openCollection(collection: MusicCollection) {
@@ -761,86 +642,6 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         if (name.isNotBlank()) dao.savePlaylist(id, name.trim().take(100), tracks.map { it.id })
     }
 
-    private val _playlistImport = MutableStateFlow<Loadable<ImportReview>>(Loadable.Idle)
-    internal val playlistImport = _playlistImport.asStateFlow()
-    private val _importSave = MutableStateFlow<Loadable<Long>>(Loadable.Idle)
-    internal val importSave = _importSave.asStateFlow()
-    private val _importProgress = MutableStateFlow<ImportProgress?>(null)
-    internal val importProgress = _importProgress.asStateFlow()
-    private var importJob: Job? = null
-
-    internal fun resetPlaylistImport() {
-        if (_importSave.value == Loadable.Loading) return
-        importJob?.cancel()
-        _playlistImport.value = Loadable.Idle
-        _importProgress.value = null
-        _importSave.value = Loadable.Idle
-    }
-
-    internal fun loadPlaylistLink(link: String) {
-        when (val source = parsePlaylistLink(link)) {
-            null -> {
-                importJob?.cancel()
-                _playlistImport.value = Loadable.Failed("Use a YouTube or public Spotify playlist link.")
-            }
-            is PlaylistLink.YouTube -> loadImport("Could not load this YouTube playlist.") { importYouTube(source.id) }
-            is PlaylistLink.Spotify -> loadImport("Could not read this public Spotify playlist.") {
-                matchImport(readSpotifyPlaylist(app.http, source.id), ::showImportProgress, YouTube::searchSongs)
-            }
-        }
-    }
-
-    internal fun loadPlaylistCsv(uri: Uri) = loadImport("Could not read this CSV file. Check that it has title and artist columns.") {
-        val source = withContext(Dispatchers.IO) {
-            require(uri.scheme == ContentResolver.SCHEME_CONTENT)
-            checkNotNull(app.contentResolver.openInputStream(uri)).readPlaylistCsv()
-        }
-        matchImport(source, ::showImportProgress, YouTube::searchSongs)
-    }
-
-    private fun showImportProgress(progress: ImportProgress) {
-        _importProgress.value = progress
-    }
-
-    private fun loadImport(error: String, block: suspend () -> ImportReview) {
-        importJob?.cancel()
-        _importProgress.value = null
-        _playlistImport.value = Loadable.Loading
-        importJob = viewModelScope.launch {
-            _playlistImport.value = try {
-                Loadable.Ready(block())
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (_: Exception) {
-                Loadable.Failed(error)
-            }
-        }
-    }
-
-    internal suspend fun findSongs(query: String): Loadable<List<Track>> = load { searchSongs(query.trim().take(200)) }
-
-    internal fun setImportMatch(index: Int, track: Track) {
-        val review = (_playlistImport.value as? Loadable.Ready)?.value ?: return
-        if (index !in review.matches.indices || !VIDEO_ID.matches(track.id)) return
-        val matches = review.matches.toMutableList()
-        matches[index] = matches[index].copy(track = track, searchFailed = false)
-        _playlistImport.value = Loadable.Ready(review.copy(matches = matches))
-    }
-
-    internal fun saveImportedPlaylist(name: String, tracks: List<Track>) {
-        if (_importSave.value == Loadable.Loading) return
-        _importSave.value = Loadable.Loading
-        viewModelScope.launch {
-            _importSave.value = try {
-                Loadable.Ready(dao.createImportedPlaylist(name.trim().take(100), tracks))
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (_: Exception) {
-                Loadable.Failed("Could not save the playlist.")
-            }
-        }
-    }
-
     fun download(tracks: List<Track>) = viewModelScope.launch { app.queueDownloads(tracks) }
     fun removeDownload(track: Track) = viewModelScope.launch { app.removeDownload(track.id) }
     fun removeDownloads(tracks: List<Track>) = viewModelScope.launch { tracks.forEach { app.removeDownload(it.id) } }
@@ -896,74 +697,6 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     internal fun clearExportStatus() {
         if (_exportStatus.value != Loadable.Loading) _exportStatus.value = Loadable.Idle
-    }
-
-    private val _update = MutableStateFlow<UpdateState>(UpdateState.None)
-    val update: StateFlow<UpdateState> = _update.asStateFlow()
-    private var updateJob: Job? = null
-    private val updatePreferences = app.getSharedPreferences("updates", Context.MODE_PRIVATE)
-    @VisibleForTesting internal var latestUpdate: suspend () -> AppUpdate? = { app.updates.latest(BuildConfig.VERSION_NAME) }
-    @VisibleForTesting internal var downloadUpdate: suspend (AppUpdate, suspend (Float) -> Unit) -> File = app.updates::download
-
-    private val _updateCheck = MutableStateFlow<Loadable<Long>>(
-        updatePreferences.getLong("succeeded", 0).let { if (it > 0) Loadable.Ready(it) else Loadable.Idle },
-    )
-    val updateCheck: StateFlow<Loadable<Long>> = _updateCheck.asStateFlow()
-
-    fun checkForUpdate(now: Long = System.currentTimeMillis(), force: Boolean = false) {
-        if (_updateCheck.value == Loadable.Loading) return
-        if (!force && now - updatePreferences.getLong("checked", 0) in 0 until UPDATE_CHECK_INTERVAL_MS) return
-        updatePreferences.edit { putLong("checked", now) }
-        _updateCheck.value = Loadable.Loading
-        viewModelScope.launch {
-            when (val result = load { latestUpdate() }) {
-                is Loadable.Ready -> {
-                    updatePreferences.edit { putLong("succeeded", now) }
-                    _updateCheck.value = Loadable.Ready(now)
-                    val update = result.value
-                    if (update != null && _update.value == UpdateState.None) _update.value = UpdateState.Available(update)
-                }
-                else -> _updateCheck.value = Loadable.Failed("Could not check for updates.")
-            }
-        }
-    }
-
-    fun installUpdate() {
-        val update = when (val state = _update.value) {
-            is UpdateState.Available -> state.update
-            is UpdateState.Failed -> state.update
-            else -> return
-        }
-        _update.value = UpdateState.Downloading(update, 0f)
-        updateJob = viewModelScope.launch {
-            var pending: File? = null
-            try {
-                val file = downloadUpdate(update) { progress ->
-                    withContext(Dispatchers.Main.immediate) {
-                        this@launch.ensureActive()
-                        _update.value = UpdateState.Downloading(update, progress)
-                    }
-                }
-                pending = file
-                ensureActive()
-                app.updates.install(file)
-                pending = null
-                _update.value = UpdateState.None
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (cause: Exception) {
-                ensureActive()
-                Log.w("MuzikUpdate", cause.javaClass.name)
-                _update.value = UpdateState.Failed(update)
-            } finally {
-                pending?.delete()
-            }
-        }
-    }
-
-    fun dismissUpdate() {
-        updateJob?.cancel()
-        _update.value = UpdateState.None
     }
 
     fun toggleFollow(collection: MusicCollection) = viewModelScope.launch {

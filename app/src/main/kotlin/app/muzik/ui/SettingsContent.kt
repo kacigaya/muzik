@@ -46,7 +46,7 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
     val newArtists by model.newArtists.collectAsStateWithLifecycle()
     val hidden by model.hidden.collectAsStateWithLifecycle()
     val backup by model.backup.collectAsStateWithLifecycle()
-    val updateCheck by model.updateCheck.collectAsStateWithLifecycle()
+    val updateCheck by model.updates.lastCheck.collectAsStateWithLifecycle()
     val busy = backup == Loadable.Loading
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
         if (it != null) model.saveBackup(it)
@@ -98,7 +98,7 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
                     if (updateCheck == Loadable.Loading) {
                         CheckingIndicator()
                     } else {
-                        SmallTonalButton("Check", R.drawable.ic_download, "Check for updates") { model.checkForUpdate(force = true) }
+                        SmallTonalButton("Check", R.drawable.ic_download, "Check for updates") { model.updates.check(force = true) }
                     }
                 }
             }

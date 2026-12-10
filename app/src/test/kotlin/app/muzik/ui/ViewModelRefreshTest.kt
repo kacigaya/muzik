@@ -241,18 +241,18 @@ class ViewModelRefreshTest {
             findArtists = { listOf(artist) }
             suggestSearch = { emptyList() }
         }
-        model.suggest("song")
-        await { model.searchPreview.value.songs == Loadable.Ready(songs.take(1)) }
-        await { model.searchPreview.value.artists == Loadable.Ready(listOf(artist)) }
+        model.search.suggest("song")
+        await { model.search.preview.value.songs == Loadable.Ready(songs.take(1)) }
+        await { model.search.preview.value.artists == Loadable.Ready(listOf(artist)) }
         assertEquals(0, fullSearches)
-        model.search("song")
-        await { model.search.value == Loadable.Ready(results) }
-        assertEquals(SearchPreviewState(), model.searchPreview.value)
-        model.suggest("song")
-        assertEquals(Loadable.Ready(songs), model.searchPreview.value.songs)
-        assertEquals(Loadable.Ready(listOf(artist)), model.searchPreview.value.artists)
-        model.search("song")
-        await { model.search.value == Loadable.Ready(results) }
+        model.search.submit("song")
+        await { model.search.results.value == Loadable.Ready(results) }
+        assertEquals(SearchPreviewState(), model.search.preview.value)
+        model.search.suggest("song")
+        assertEquals(Loadable.Ready(songs), model.search.preview.value.songs)
+        assertEquals(Loadable.Ready(listOf(artist)), model.search.preview.value.artists)
+        model.search.submit("song")
+        await { model.search.results.value == Loadable.Ready(results) }
         assertEquals(1, fullSearches)
         assertEquals(1, songSearches)
     }
@@ -266,17 +266,17 @@ class ViewModelRefreshTest {
             findArtists = { throw IOException("offline") }
             suggestSearch = { listOf("song live") }
         }
-        model.suggest("song")
+        model.search.suggest("song")
         await {
-            val preview = model.searchPreview.value
+            val preview = model.search.preview.value
             preview.songs == Loadable.Ready(songs) && preview.terms == Loadable.Ready(listOf("song live")) &&
                 preview.artists is Loadable.Failed
         }
-        assertEquals(Loadable.Loading, model.searchPreview.value.albums)
+        assertEquals(Loadable.Loading, model.search.preview.value.albums)
         albumFinished.complete(Unit)
-        await { model.searchPreview.value.albums is Loadable.Failed }
-        assertEquals(Loadable.Ready(songs), model.searchPreview.value.songs)
-        assertEquals(listOf("song live"), model.searchPreview.value.suggestions(emptyList()))
+        await { model.search.preview.value.albums is Loadable.Failed }
+        assertEquals(Loadable.Ready(songs), model.search.preview.value.songs)
+        assertEquals(listOf("song live"), model.search.preview.value.suggestions(emptyList()))
     }
 
     @Test
@@ -298,19 +298,19 @@ class ViewModelRefreshTest {
             findArtists = { emptyList() }
             suggestSearch = { emptyList() }
         }
-        model.suggest("song")
+        model.search.suggest("song")
         await { attempts == 1 }
-        model.suggest("another")
-        assertEquals(Loadable.Loading, model.searchPreview.value.songs)
-        model.suggest("")
-        assertEquals(SearchPreviewState(), model.searchPreview.value)
-        model.suggest("song")
+        model.search.suggest("another")
+        assertEquals(Loadable.Loading, model.search.preview.value.songs)
+        model.search.suggest("")
+        assertEquals(SearchPreviewState(), model.search.preview.value)
+        model.search.suggest("song")
         await { attempts == 2 }
         stale.complete(Unit)
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
-        assertEquals(Loadable.Loading, model.searchPreview.value.songs)
+        assertEquals(Loadable.Loading, model.search.preview.value.songs)
         newer.complete(Unit)
-        await { model.searchPreview.value.songs == Loadable.Ready(songs.drop(1)) }
+        await { model.search.preview.value.songs == Loadable.Ready(songs.drop(1)) }
     }
 
     @Test
@@ -320,8 +320,8 @@ class ViewModelRefreshTest {
         val finish = CompletableDeferred<Unit>()
         val finished = CompletableDeferred<Unit>()
         val model = MuzikViewModel(app).apply {
-            latestUpdate = { update }
-            downloadUpdate = { _, progress ->
+            updates.latestUpdate = { update }
+            updates.downloadUpdate = { _, progress ->
                 try {
                     withContext(NonCancellable) {
                         started.complete(Unit)
@@ -334,42 +334,42 @@ class ViewModelRefreshTest {
                 }
             }
         }
-        model.checkForUpdate()
-        await { model.update.value == UpdateState.Available(update) }
-        model.installUpdate()
+        model.updates.check()
+        await { model.updates.state.value == UpdateState.Available(update) }
+        model.updates.install()
         await { started.isCompleted }
-        model.dismissUpdate()
+        model.updates.dismiss()
         finish.complete(Unit)
         await { finished.isCompleted }
         ShadowLooper.idleMainLooper()
-        assertEquals(UpdateState.None, model.update.value)
+        assertEquals(UpdateState.None, model.updates.state.value)
     }
 
     @Test
     fun checksForUpdatesAtMostTwiceADay() {
         var checks = 0
-        val model = MuzikViewModel(app).apply { latestUpdate = { checks++; null } }
+        val model = MuzikViewModel(app).apply { updates.latestUpdate = { checks++; null } }
         val start = 1_000_000_000L
-        model.checkForUpdate(start)
-        model.checkForUpdate(start + TimeUnit.HOURS.toMillis(11))
+        model.updates.check(start)
+        model.updates.check(start + TimeUnit.HOURS.toMillis(11))
         await { checks == 1 }
-        model.checkForUpdate(start + TimeUnit.HOURS.toMillis(12))
+        model.updates.check(start + TimeUnit.HOURS.toMillis(12))
         await { checks == 2 }
-        assertEquals(UpdateState.None, model.update.value)
+        assertEquals(UpdateState.None, model.updates.state.value)
     }
 
     @Test
     fun manualUpdateCheckSkipsTheIntervalAndReportsTheResult() {
         var fail = false
-        val model = MuzikViewModel(app).apply { latestUpdate = { if (fail) throw IOException("offline") else null } }
+        val model = MuzikViewModel(app).apply { updates.latestUpdate = { if (fail) throw IOException("offline") else null } }
         val start = 1_000_000_000L
-        model.checkForUpdate(start)
-        await { model.updateCheck.value == Loadable.Ready(start) }
+        model.updates.check(start)
+        await { model.updates.lastCheck.value == Loadable.Ready(start) }
         fail = true
-        model.checkForUpdate(start + 1_000, force = true)
-        await { model.updateCheck.value is Loadable.Failed }
-        assertEquals(UpdateState.None, model.update.value)
-        assertEquals(Loadable.Ready(start), MuzikViewModel(app).updateCheck.value)
+        model.updates.check(start + 1_000, force = true)
+        await { model.updates.lastCheck.value is Loadable.Failed }
+        assertEquals(UpdateState.None, model.updates.state.value)
+        assertEquals(Loadable.Ready(start), MuzikViewModel(app).updates.lastCheck.value)
     }
 }
 

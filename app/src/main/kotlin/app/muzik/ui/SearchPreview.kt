@@ -78,7 +78,7 @@ internal fun SearchPreview(
     hideKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val loaded by model.searchPreview.collectAsStateWithLifecycle()
+    val loaded by model.search.preview.collectAsStateWithLifecycle()
     val preview = loaded.takeIf { it.query == query } ?: SearchPreviewState(
         query, library = Loadable.Loading, songs = Loadable.Loading, albums = Loadable.Loading, artists = Loadable.Loading,
     )
@@ -185,7 +185,7 @@ internal fun SearchPreview(
                 SearchTermRow(
                     term, typed, past,
                     onClick = { submit(term) },
-                    onRemove = if (past) ({ model.removeRecentSearch(term) }) else null,
+                    onRemove = if (past) ({ model.search.removeRecent(term) }) else null,
                     onEdit = if (past) null else ({ edit(term) }),
                     compact = true,
                 )

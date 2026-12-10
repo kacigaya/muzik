@@ -34,7 +34,7 @@ internal fun releaseNotes(markdown: String): String = markdown.lines()
 
 @Composable
 internal fun UpdateDialog(model: MuzikViewModel) {
-    val state by model.update.collectAsStateWithLifecycle()
+    val state by model.updates.state.collectAsStateWithLifecycle()
     val update = when (val current = state) {
         UpdateState.None -> return
         is UpdateState.Available -> current.update
@@ -43,7 +43,7 @@ internal fun UpdateDialog(model: MuzikViewModel) {
     }
     val downloading = state as? UpdateState.Downloading
     AlertDialog(
-        onDismissRequest = { if (downloading == null) model.dismissUpdate() },
+        onDismissRequest = { if (downloading == null) model.updates.dismiss() },
         icon = { Icon(painterResource(R.drawable.ic_download), null) },
         title = { Text("Muzik ${update.version} is ready") },
         text = {
@@ -70,12 +70,12 @@ internal fun UpdateDialog(model: MuzikViewModel) {
             }
         },
         confirmButton = {
-            Button(model::installUpdate, enabled = downloading == null, shapes = ButtonDefaults.shapes()) {
+            Button(model.updates::install, enabled = downloading == null, shapes = ButtonDefaults.shapes()) {
                 Text(if (state is UpdateState.Failed) "Try again" else "Update")
             }
         },
         dismissButton = {
-            TextButton(model::dismissUpdate) { Text(if (downloading != null) "Cancel" else "Later") }
+            TextButton(model.updates::dismiss) { Text(if (downloading != null) "Cancel" else "Later") }
         },
     )
 }

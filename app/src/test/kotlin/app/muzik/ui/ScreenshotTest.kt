@@ -200,7 +200,7 @@ abstract class ScreenshotCase {
             performTextInput(query)
             performImeAction()
         }
-        compose.waitUntil(5_000) { model.search.value is Loadable.Ready }
+        compose.waitUntil(5_000) { model.search.results.value is Loadable.Ready }
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
     }
 
@@ -325,37 +325,37 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().performTextReplacement("harbor")
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
         awaitRoom {
-            val preview = model.searchPreview.value
+            val preview = model.search.preview.value
             preview.terms is Loadable.Ready && preview.library is Loadable.Ready
         }
         compose.onNodeWithText("Liked · The Harbor Lights").assertExists()
         val term = compose.onNodeWithText("harbor lights")
         val before = term.fetchSemanticsNode().boundsInRoot
         compose.runOnIdle { albumResult.complete(listOf(album)) }
-        awaitRoom { model.searchPreview.value.albums == Loadable.Ready(listOf(album)) }
+        awaitRoom { model.search.preview.value.albums == Loadable.Ready(listOf(album)) }
         val albumPreview = compose.onNodeWithText("Album · ${album.subtitle}")
         albumPreview.assertExists()
         assertEquals(before, term.fetchSemanticsNode().boundsInRoot)
         compose.runOnIdle { artistResult.complete(listOf(artist)) }
-        awaitRoom { model.searchPreview.value.artists == Loadable.Ready(listOf(artist)) }
+        awaitRoom { model.search.preview.value.artists == Loadable.Ready(listOf(artist)) }
         val artistPreview = compose.onNodeWithText("Artist")
         artistPreview.assertExists()
         assertEquals(before, term.fetchSemanticsNode().boundsInRoot)
         capture("search_suggestions", wholeScreen = true)
         albumPreview.performClick()
         compose.waitUntil(5_000) { model.collection.value is Loadable.Ready }
-        assertEquals("paper boats", model.searchQuery.value)
+        assertEquals("paper boats", model.search.query.value)
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasSetTextAction() and hasText("harbor")).performTouchInput { click() }
-        awaitRoom { model.searchPreview.value.artists is Loadable.Ready }
+        awaitRoom { model.search.preview.value.artists is Loadable.Ready }
         artistPreview.performClick()
         awaitRoom { model.artist.value is Loadable.Ready }
-        assertEquals("paper boats", model.searchQuery.value)
+        assertEquals("paper boats", model.search.query.value)
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasSetTextAction() and hasText("harbor")).performTouchInput { click() }
-        awaitRoom { model.searchPreview.value.terms is Loadable.Ready }
+        awaitRoom { model.search.preview.value.terms is Loadable.Ready }
         term.performClick()
-        compose.waitUntil(5_000) { model.search.value is Loadable.Ready }
+        compose.waitUntil(5_000) { model.search.results.value is Loadable.Ready }
         compose.onNodeWithText("harbor nights live").assertDoesNotExist()
     }
 
@@ -470,11 +470,11 @@ class ScreenshotTest : ScreenshotCase() {
             performTextInput("harbor")
             performImeAction()
         }
-        awaitRoom { model.search.value is Loadable.Failed && model.downloadMatches.value.isNotEmpty() }
-        assertEquals(listOf(tracks[1]), model.downloadMatches.value)
+        awaitRoom { model.search.results.value is Loadable.Failed && model.search.downloadMatches.value.isNotEmpty() }
+        assertEquals(listOf(tracks[1]), model.search.downloadMatches.value)
         capture("search_failed")
         runBlocking { dao.removeDownload(tracks[1].id) }
-        awaitRoom { model.downloadMatches.value.isEmpty() }
+        awaitRoom { model.search.downloadMatches.value.isEmpty() }
         compose.onNodeWithText("Downloads that match").assertDoesNotExist()
     }
 
@@ -487,10 +487,10 @@ class ScreenshotTest : ScreenshotCase() {
         Espresso.pressBack()
         compose.waitForIdle()
         compose.onNodeWithText("Play all").assertDoesNotExist()
-        assertTrue(model.search.value is Loadable.Ready)
+        assertTrue(model.search.results.value is Loadable.Ready)
         Espresso.pressBack()
         compose.waitForIdle()
-        assertTrue(model.search.value is Loadable.Idle)
+        assertTrue(model.search.results.value is Loadable.Idle)
         compose.onNodeWithText("Moods and genres").assertExists()
         capture("search_browse")
     }
@@ -653,7 +653,7 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun updateDialog() {
-        model.latestUpdate = {
+        model.updates.latestUpdate = {
             AppUpdate(
                 "1.5.3",
                 "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-1.5.3.apk` over the previous version.",
@@ -661,20 +661,20 @@ class ScreenshotTest : ScreenshotCase() {
                 "https://github.com/kacigaya/muzik/releases/download/v1.5.3/SHA256SUMS.txt",
             )
         }
-        model.downloadUpdate = { _, progress ->
+        model.updates.downloadUpdate = { _, progress ->
             progress(0.42f)
             awaitCancellation()
         }
-        model.checkForUpdate()
+        model.updates.check()
         show()
-        compose.waitUntil(5_000) { model.update.value is UpdateState.Available }
+        compose.waitUntil(5_000) { model.updates.state.value is UpdateState.Available }
         capture("update", wholeScreen = true)
         compose.onNodeWithText("Update").performClick()
-        compose.waitUntil(5_000) { (model.update.value as? UpdateState.Downloading)?.progress == 0.42f }
+        compose.waitUntil(5_000) { (model.updates.state.value as? UpdateState.Downloading)?.progress == 0.42f }
         capture("update_downloading", wholeScreen = true)
         compose.onNodeWithText("Cancel").performClick()
         compose.waitForIdle()
-        assertEquals(UpdateState.None, model.update.value)
+        assertEquals(UpdateState.None, model.updates.state.value)
     }
 
     @Test
@@ -811,8 +811,8 @@ class ScreenshotTest : ScreenshotCase() {
         openTab("Library")
         compose.onNodeWithContentDescription("Import playlist").performClick()
         capture("import_playlist")
-        model.loadPlaylistLink("https://www.youtube.com/playlist?list=PLplaylist000001")
-        compose.waitUntil(5_000) { model.playlistImport.value is Loadable.Ready }
+        model.imports.loadLink("https://www.youtube.com/playlist?list=PLplaylist000001")
+        compose.waitUntil(5_000) { model.imports.review.value is Loadable.Ready }
         capture("import_review")
         compose.onNodeWithContentDescription("Find After Dark").performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Lanterns")).fetchSemanticsNodes().isNotEmpty() }

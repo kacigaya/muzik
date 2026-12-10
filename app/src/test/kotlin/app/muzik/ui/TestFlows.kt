@@ -6,6 +6,6 @@ import kotlinx.coroutines.launch
 
 internal fun MuzikViewModel.keepFlowsActive() = apply {
     viewModelScope.launch {
-        merge(likes, playlists, followStatuses, downloads, downloadedTracks, downloadMatches, mostPlayed, playedArtists, hidden).collect {}
+        merge(likes, playlists, followStatuses, downloads, downloadedTracks, search.downloadMatches, mostPlayed, playedArtists, hidden).collect {}
     }
 }

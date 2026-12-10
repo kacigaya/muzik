@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        model.checkForUpdate()
+        model.updates.check()
         setContent {
             MuzikTheme {
                 MuzikRoot(model)

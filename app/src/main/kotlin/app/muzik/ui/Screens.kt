@@ -280,7 +280,7 @@ fun MuzikRoot(model: MuzikViewModel) {
         if (key != HomeKey) backStack.add(key)
     }
     LaunchedEffect(currentScreen) {
-        if (currentScreen != ImportPlaylistKey) model.resetPlaylistImport()
+        if (currentScreen != ImportPlaylistKey) model.imports.reset()
     }
     val player by model.player.collectAsStateWithLifecycle()
     val playlists by model.playlists.collectAsStateWithLifecycle()
@@ -375,7 +375,7 @@ fun MuzikRoot(model: MuzikViewModel) {
     val paneColor = MaterialTheme.colorScheme.surfaceContainer
     var miniSlot by remember { mutableStateOf<Rect?>(null) }
     var searchTaps by rememberSaveable { mutableIntStateOf(0) }
-    val submittedQuery by model.searchQuery.collectAsStateWithLifecycle()
+    val submittedQuery by model.search.query.collectAsStateWithLifecycle()
     val searchDraft = rememberTextFieldState(submittedQuery)
     val openSearch = {
         if (currentTab != SearchKey) searchDraft.setTextAndPlaceCursorAtEnd(submittedQuery)
@@ -451,7 +451,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                                     selectedMix = (currentScreen as? MixKey)?.seed?.track?.id?.takeIf { twoPane },
                                     openMix = { openDetail(MixKey(it)) },
                                     onSearch = openSearch,
-                                    onImport = { model.resetPlaylistImport(); openDetail(ImportPlaylistKey) },
+                                    onImport = { model.imports.reset(); openDetail(ImportPlaylistKey) },
                                     onRestore = { model.clearBackupStatus(); openDetail(SettingsKey) },
                                 )
                             }
@@ -716,8 +716,8 @@ private fun SearchScreen(
     var fieldFocused by remember { mutableStateOf(false) }
     var previewFocused by remember { mutableStateOf(false) }
     val focused = fieldFocused || previewFocused
-    val search by model.search.collectAsStateWithLifecycle()
-    val recent by model.recentSearches.collectAsStateWithLifecycle()
+    val search by model.search.results.collectAsStateWithLifecycle()
+    val recent by model.search.recent.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
     val idle = search is Loadable.Idle
     val typed = if (focused) text.text.toString() else ""
@@ -729,10 +729,10 @@ private fun SearchScreen(
         Modifier
     }
     DisposableEffect(model) {
-        onDispose { model.suggest("") }
+        onDispose { model.search.suggest("") }
     }
     LaunchedEffect(text) {
-        snapshotFlow { if (fieldFocused || previewFocused) text.text.toString().recentSearchText() else "" }.collect(model::suggest)
+        snapshotFlow { if (fieldFocused || previewFocused) text.text.toString().recentSearchText() else "" }.collect(model.search::suggest)
     }
     var handledTaps by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(taps) {
@@ -749,7 +749,7 @@ private fun SearchScreen(
             keyboard?.hide()
             focusManager.clearFocus()
             filter = SearchFilter.All
-            model.search(clean)
+            model.search.submit(clean)
         }
     }
     val back = rememberNavigationEventState(NavigationEventInfo.None)
@@ -762,7 +762,7 @@ private fun SearchScreen(
                 filter != SearchFilter.All -> filter = SearchFilter.All
                 else -> {
                     text.clearText()
-                    model.clearSearch()
+                    model.search.clear()
                 }
             }
         },
@@ -836,7 +836,7 @@ private fun SearchScreen(
                 val closePreview = {
                     keyboard?.hide()
                     focusManager.clearFocus()
-                    model.suggest("")
+                    model.search.suggest("")
                 }
                 key(previewQuery) {
                     SearchPreview(
@@ -877,7 +877,7 @@ private fun SearchResultList(
 ) {
     val liked by model.likedIds.collectAsStateWithLifecycle()
     val downloads by model.downloads.collectAsStateWithLifecycle()
-    val downloadMatches by model.downloadMatches.collectAsStateWithLifecycle()
+    val downloadMatches by model.search.downloadMatches.collectAsStateWithLifecycle()
     val player by model.player.collectAsStateWithLifecycle()
     val current = player.current?.id
     val paused = !player.playing
@@ -886,7 +886,7 @@ private fun SearchResultList(
             Loadable.Idle -> Unit
             Loadable.Loading -> full("loading") { TrackSkeleton(6, Modifier.padding(top = 8.dp)) }
             is Loadable.Failed -> {
-                full("failed") { SearchFailed(search.message) { model.search(query) } }
+                full("failed") { SearchFailed(search.message) { model.search.submit(query) } }
                 if (downloadMatches.isNotEmpty()) {
                     sectionTitle("Downloads that match")
                     itemsIndexed(downloadMatches, key = { _, track -> "download-${track.id}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, track ->
@@ -1080,11 +1080,11 @@ private fun SearchBrowse(model: MuzikViewModel, recent: List<String>, onSearch: 
             item(key = 0) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Recent searches", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
-                    TextButton(model::clearRecentSearches) { Text("Clear all") }
+                    TextButton(model.search::clearRecent) { Text("Clear all") }
                 }
             }
             items(recent, key = { "term-$it" }) { item ->
-                SearchTermRow(item, "", past = true, onClick = { onSearch(item) }, onRemove = { model.removeRecentSearch(item) }, onEdit = null)
+                SearchTermRow(item, "", past = true, onClick = { onSearch(item) }, onRemove = { model.search.removeRecent(item) }, onEdit = null)
             }
         }
         if (artists.isNotEmpty()) {
@@ -1870,7 +1870,7 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
     val follows by model.follows.collectAsStateWithLifecycle()
     val statuses by model.followStatuses.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
-    val import = { model.resetPlaylistImport(); open(ImportPlaylistKey) }
+    val import = { model.imports.reset(); open(ImportPlaylistKey) }
     Screen("Library", null, large = true, actions = {
         IconButton({ open(SettingsKey) }) { Icon(painterResource(R.drawable.ic_settings), "Settings") }
     }) { modifier ->

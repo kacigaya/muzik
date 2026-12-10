@@ -86,9 +86,9 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, onSaved: (Long) -> Unit) {
-    val state by model.playlistImport.collectAsStateWithLifecycle()
-    val progress by model.importProgress.collectAsStateWithLifecycle()
-    val saveState by model.importSave.collectAsStateWithLifecycle()
+    val state by model.imports.review.collectAsStateWithLifecycle()
+    val progress by model.imports.progress.collectAsStateWithLifecycle()
+    val saveState by model.imports.saved.collectAsStateWithLifecycle()
     val saving = saveState == Loadable.Loading
     val review = (state as? Loadable.Ready)?.value
     var name by rememberSaveable(review?.name) { mutableStateOf(review?.name.orEmpty().take(100)) }
@@ -97,11 +97,11 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
     var finding by rememberSaveable { mutableStateOf<Int?>(null) }
     var link by rememberSaveable { mutableStateOf("") }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        if (it != null) model.loadPlaylistCsv(it)
+        if (it != null) model.imports.loadCsv(it)
     }
     LaunchedEffect(saveState) {
         (saveState as? Loadable.Ready)?.let {
-            model.resetPlaylistImport()
+            model.imports.reset()
             onSaved(it.value)
         }
     }
@@ -114,7 +114,7 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
     val findMatch = review?.matches?.getOrNull(findIndex ?: -1)
     if (findIndex != null && findMatch != null) {
         FindSongSheet(model, findMatch.song, onDismiss = { finding = null }) { track ->
-            model.setImportMatch(findIndex, track)
+            model.imports.setMatch(findIndex, track)
             excluded = ArrayList(excluded - findIndex)
             finding = null
         }
@@ -127,7 +127,7 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
                 LoadingIndicator(Modifier.padding(end = 8.dp).size(40.dp))
             } else {
                 Button(
-                    onClick = { model.saveImportedPlaylist(name, chosen) },
+                    onClick = { model.imports.save(name, chosen) },
                     enabled = name.isNotBlank() && chosen.isNotEmpty(),
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.padding(end = 8.dp),
@@ -142,12 +142,12 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
                         link = link,
                         onLinkChange = { link = it.take(2048) },
                         error = (value as? Loadable.Failed)?.message,
-                        onLoad = { if (link.isNotBlank()) model.loadPlaylistLink(link) },
+                        onLoad = { if (link.isNotBlank()) model.imports.loadLink(link) },
                         onChooseFile = { csv.launch(arrayOf("text/*", "application/octet-stream")) },
                     )
                 }
                 Loadable.Loading -> {
-                    item { ImportProgressCard(progress, model::resetPlaylistImport) }
+                    item { ImportProgressCard(progress, model.imports::reset) }
                     val found = progress?.found.orEmpty()
                     if (found.isNotEmpty()) {
                         item { ImportSection("Found so far") }
@@ -214,7 +214,7 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
                     }
                     item {
                         ImportSection("Found · ${found.size}") {
-                            TextButton(onClick = model::resetPlaylistImport, enabled = !saving) { Text("Start over") }
+                            TextButton(onClick = model.imports::reset, enabled = !saving) { Text("Start over") }
                         }
                     }
                     itemsIndexed(found, key = { _, index -> "found-$index" }) { position, index ->
@@ -410,7 +410,7 @@ private fun FindSongSheet(model: MuzikViewModel, song: SongQuery, onDismiss: () 
     var attempt by rememberSaveable { mutableIntStateOf(0) }
     val results by produceState<Loadable<List<Track>>>(Loadable.Loading, submitted, attempt) {
         value = Loadable.Loading
-        value = if (submitted.isBlank()) Loadable.Ready(emptyList()) else model.findSongs(submitted)
+        value = if (submitted.isBlank()) Loadable.Ready(emptyList()) else model.imports.findSongs(submitted)
     }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismiss, sheetState = sheet) {
