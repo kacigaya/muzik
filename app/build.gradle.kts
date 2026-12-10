@@ -27,8 +27,8 @@ android {
         applicationId = "app.muzik"
         minSdk = 26
         targetSdk = 37
-        versionCode = 26
-        versionName = "1.5.3"
+        versionCode = 27
+        versionName = "1.6.0"
     }
 
     signingConfigs {

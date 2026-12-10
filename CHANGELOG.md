@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0
+
+- Pull down on Home to load new mixes and suggestions at once.
+- Shuffle and Repeat change shape when you press them, and TalkBack reads Shuffle as on or off.
+- Lyrics and Queue in the player are one pair of joined buttons. Tap the selected one to go back to the cover.
+- Settings and Suggestions open with a large title that shrinks to the top bar when you scroll.
+- Icon buttons show their name when you hold them, point at them with a mouse, or reach them with a keyboard.
+- Updated libraries, including Jetpack Compose and Kotlin.
+
+Requires Android 8.0 or later. Install `muzik-1.6.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.5.3
 
 - A download stops at the 300 MB limit even when YouTube sends the whole file at once, so it cannot fill the phone's storage first.

@@ -4,7 +4,7 @@ Muzik is a standalone Android app. It searches, streams, and downloads YouTube M
 
 ## Toolchain
 
-- Gradle wrapper 9.9.2, AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, JDK 21. Verified on OpenJDK 21.0.13.1, aarch64 Linux (2026-11-26).
+- Gradle wrapper 9.9.3, AGP 9.5.3 (built-in Kotlin), Kotlin 2.5.0, JDK 21. Verified on OpenJDK 21.0.13.1, aarch64 Linux (2026-12-10).
 - Android SDK: `/home/ubuntu/android-sdk`, set in `local.properties` (not committed). Set `ANDROID_HOME=/home/ubuntu/android-sdk` in worktrees without `local.properties`. The app compiles against `android-37.2`. Min SDK 26.
 - The host is aarch64 Linux. `~/.gradle/gradle.properties` overrides aapt2 with a native arm64 build.
 - NewPipeExtractor comes from JitPack only. `settings.gradle.kts` limits JitPack to the `com.github.teamnewpipe` and `com.github.TeamNewPipe` groups.
@@ -97,7 +97,7 @@ CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pul
 
 ### Screenshot tests
 
-- `ScreenshotTest` and `LargeScreenshotTest` (`app/src/test/kotlin/app/muzik/ui/`) use Robolectric 4.18.1 with native graphics and Roborazzi 1.79.0. They render `MuzikRoot` on SDK 35, US English, at 411dp by 891dp (xxhdpi) and 1280dp by 800dp (xhdpi), in light and dark.
+- `ScreenshotTest` and `LargeScreenshotTest` (`app/src/test/kotlin/app/muzik/ui/`) use Robolectric 4.18.1 with native graphics and Roborazzi 1.81.0. They render `MuzikRoot` on SDK 35, US English, at 411dp by 891dp (xxhdpi) and 1280dp by 800dp (xhdpi), in light and dark.
 - They compare against `app/src/test/screenshots/`. Differences go to `app/build/outputs/roborazzi/`. Each capture also checks that every clickable node has a name.
 - Test data is fixed. The view model's `searchMusic`, `searchSongs`, `searchAlbums`, `findArtists`, `suggestSearch`, `collectionTracks`, `artistPage`, `relatedTracks`, `findLyrics`, and `importYouTube` seams replace YouTube and LRCLIB, so tests never use the network. Room data comes from the test.
 - `TestCovers.kt` draws the test covers as PNG files and installs a Coil loader that decodes on the main thread. It also sets `artworkColorContext`, so cover colors are ready before each capture.
