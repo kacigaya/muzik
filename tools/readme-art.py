@@ -4,7 +4,7 @@
 # dependencies = ["uharfbuzz==0.57.0"]
 # ///
 """Builds the README images in assets/readme/light/ and assets/readme/dark/, and the website's social
-image assets/og.svg (convert it to web/public/muzik-og.png).
+image assets/og.svg (convert it to site/public/muzik-og.png).
 
 GitHub shows README SVGs as images, and an SVG image cannot load a font. So the script shapes
 each text with HarfBuzz and writes it as outlines of Google Sans Flex (round terminals). The first
