@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.3
+
+- A download stops at the 300 MB limit even when YouTube sends the whole file at once, so it cannot fill the phone's storage first.
+- When a mix cannot load, Muzik now logs the real cause, which makes the problem easier to find.
+
+Requires Android 8.0 or later. Install `muzik-1.5.3.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.5.2
 
 - Muzik uses less battery in the background. It lets go of the player when you leave the app, and it closes itself after music stays paused for 15 minutes.
