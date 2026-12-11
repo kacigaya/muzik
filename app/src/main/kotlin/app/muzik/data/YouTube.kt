@@ -61,13 +61,14 @@ data class AudioSource(val url: String, val expiresAt: Long, val itag: Int, val 
 
 private const val MAX_COLLECTION_TRACKS = 1000
 private const val MAX_CACHED_COVERS = 512
+internal val ARTIST_AFFIX = Regex("^Official |(?: - (?:Topic|Official|Officiel)| (?:Official|Officiel|Music)|VEVO)+$", RegexOption.IGNORE_CASE)
 private const val MAX_ALTERNATE_TRIES = 6
 private const val MAX_CACHED_ALTERNATES = 256
 
 /** Whole albums can be YouTube Music Premium only; play a matching public upload instead. */
 private val ALTERNATE_REJECTS = setOf(
     "slowed", "reverb", "nightcore", "sped", "hour", "hours", "live", "cover", "covers",
-    "remix", "instrumental", "karaoke", "reaction",
+    "remix", "instrumental", "karaoke", "reaction", "concert", "festival", "tour", "fancam",
 )
 private const val MAX_ALTERNATE_DRIFT = 60L
 
@@ -282,13 +283,17 @@ internal fun alternatePicks(track: Track, items: List<StreamInfoItem>): List<Str
     val artist = track.artist.takeUnless { it.isBlank() || it == "Unknown artist" }?.let(::normalizedWords)
     val rejects = ALTERNATE_REJECTS - words - (artist ?: emptySet())
     val wanted = track.durationSeconds
-    data class Pick(val id: String, val fromArtist: Boolean, val diff: Long)
+    data class Pick(val id: String, val verifiedArtist: Boolean, val fromArtist: Boolean, val version: Int, val diff: Long)
     return items.mapNotNull item@{ item ->
         if (item.streamType == StreamType.LIVE_STREAM) return@item null
         val id = item.url?.toHttpUrlOrNull()?.queryParameter("v")?.takeIf { VIDEO_ID.matches(it) } ?: return@item null
+        if (id == track.id) return@item null
         val name = normalizedWords(item.name)
-        val uploader = normalizedWords(item.uploaderName.orEmpty())
-        if (words.any { it !in name } || artist?.any { it !in name && it !in uploader } == true) return@item null
+        val channel = item.uploaderName.orEmpty()
+        val uploader = normalizedWords(channel)
+        val fromArtist = artist != null && (artist == uploader || artist == normalizedWords(channel.replace(ARTIST_AFFIX, "")))
+        if (words.any { it !in name }) return@item null
+        if (!fromArtist && artist?.any { it !in name && it !in uploader } == true) return@item null
         if ((name + uploader).any { it in rejects }) return@item null
         val duration = item.duration.coerceAtLeast(0)
         val diff = if (wanted > 0 && duration > 0) {
@@ -298,8 +303,15 @@ internal fun alternatePicks(track: Track, items: List<StreamInfoItem>): List<Str
         } else {
             Long.MAX_VALUE
         }
-        Pick(id, artist?.all { it in uploader } == true, diff)
-    }.sortedWith(compareBy({ !it.fromArtist }, { it.diff })).take(MAX_ALTERNATE_TRIES).map { it.id }
+        val version = when {
+            "audio" in name -> 0
+            "lyric" in name || "lyrics" in name -> 1
+            "paroles" in name -> 2
+            else -> 3
+        }
+        Pick(id, fromArtist && item.isUploaderVerified, fromArtist, version, diff)
+    }.sortedWith(compareBy({ !it.verifiedArtist }, { !it.fromArtist }, { it.version }, { it.diff }))
+        .take(MAX_ALTERNATE_TRIES).map { it.id }
 }
 
 private fun normalizedWords(value: String): Set<String> = Normalizer.normalize(value, Normalizer.Form.NFD)

@@ -24,6 +24,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.muzik.MuzikApp
+import app.muzik.data.ARTIST_AFFIX
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
 import app.muzik.data.CHANNEL_ID
@@ -90,7 +91,6 @@ sealed interface Loadable<out T> {
 private const val SUGGESTIONS_MAX_AGE_MS = 60 * 60 * 1000L
 private val ARTIST_WHITESPACE = Regex("[\\p{Z}\\s]+")
 private val ARTIST_CREDIT_SEPARATOR = Regex(", | & | x | feat\\. | ft\\. ", RegexOption.IGNORE_CASE)
-private val ARTIST_AFFIX = Regex("^Official |(?: - (?:Topic|Official|Officiel)| Official|VEVO)+$", RegexOption.IGNORE_CASE)
 
 private fun String.artistName() = replace(ARTIST_WHITESPACE, " ").trim()
 
