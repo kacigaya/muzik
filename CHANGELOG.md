@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+- More controls give a short vibration: Shuffle, Repeat, Follow, search filters, sort, the Lyrics and Queue buttons, the seek bar ends, lyric timing, and the sleep timer.
+- When you swipe a song, the mini player, or Home, the phone tells you when letting go will act.
+- Artist pages show albums that search used to miss, and album subtitles keep the artist name.
+- Lyric timing moved to a clock next to Play in the lyrics header.
+- Lyrics and Queue in the player are quieter until you select one.
+- The like and more buttons line up with the song title.
+- The top bar on Home stays still while you pull to refresh.
+
+Requires Android 8.0 or later. Install `muzik-1.7.0.apk` over the previous version. The release includes `SHA256SUMS.txt` so you can check the file.
+
 ## 1.6.0
 
 - Pull down on Home to load new mixes and suggestions at once.
