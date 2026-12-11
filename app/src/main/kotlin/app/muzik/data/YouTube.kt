@@ -82,7 +82,7 @@ object YouTube {
         val songs = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
         val albums = async {
             try {
-                artistAlbums(browseArtist(artist.id))
+                browseAlbums(artist)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -99,7 +99,7 @@ object YouTube {
         )
     }
 
-    private suspend fun browseArtist(id: String): String = withContext(Dispatchers.IO) {
+    private suspend fun browseAlbums(artist: Artist): List<MusicCollection> = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
@@ -108,15 +108,16 @@ object YouTube {
                     put("hl", "en")
                 }
             }
-            put("browseId", id)
+            put("browseId", artist.id)
         }
-        YoutubeParsingHelper.getValidJsonResponseBody(
+        val json = YoutubeParsingHelper.getValidJsonResponseBody(
             NewPipe.getDownloader().postWithContentTypeJson(
                 "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false",
                 YoutubeParsingHelper.getYoutubeMusicHeaders(),
                 body.toString().toByteArray(),
             ),
         )
+        artistAlbums(json, artist.name)
     }
 
     suspend fun tracks(collection: MusicCollection): List<Track> = withContext(Dispatchers.IO) {
@@ -303,7 +304,7 @@ private fun queryParam(url: String, name: String): String? = url.toUri().getQuer
 fun channelId(url: String?): String? =
     url?.substringAfter("/channel/", "")?.substringBefore('/')?.substringBefore('?')?.takeIf { CHANNEL_ID.matches(it) }
 
-internal fun artistAlbums(json: String): List<MusicCollection> {
+internal fun artistAlbums(json: String, artist: String): List<MusicCollection> {
     val items = mutableListOf<JsonObject>()
     fun collect(element: JsonElement) {
         when (element) {
@@ -322,7 +323,7 @@ internal fun artistAlbums(json: String): List<MusicCollection> {
         val title = item.runs("title").ifBlank { return@mapNotNull null }
         val cover = (item.path("thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails") as? JsonArray)
             ?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
-        MusicCollection(id, CollectionKind.ALBUM, title, item.runs("subtitle").replace(" • ", " · "), trustedArtworkUrl(cover))
+        MusicCollection(id, CollectionKind.ALBUM, title, listOf(artist, item.runs("subtitle").replace(" • ", " · ")).filter { it.isNotBlank() }.joinToString(" · "), trustedArtworkUrl(cover))
     }.distinctBy { it.id }
 }
 

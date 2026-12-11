@@ -270,10 +270,10 @@ class MuzikTest {
             ${item("OLAK5uy_../../etc", "Bad ID", "2020")}]}}]}"""
         assertEquals(
             listOf(
-                MusicCollection(album, CollectionKind.ALBUM, "Les étoiles vagabondes : expansion", "2019", "https://yt3.googleusercontent.com/a=w544-h544-l90-rj"),
-                MusicCollection("OLAK5uy_kumOBZQ3HNKqlUtEOaz9DFye9hOKq-5to", CollectionKind.ALBUM, "Paradis Artificiel", "Single · 2022", "https://yt3.googleusercontent.com/a=w544-h544-l90-rj"),
+                MusicCollection(album, CollectionKind.ALBUM, "Les étoiles vagabondes : expansion", "Nekfeu · 2019", "https://yt3.googleusercontent.com/a=w544-h544-l90-rj"),
+                MusicCollection("OLAK5uy_kumOBZQ3HNKqlUtEOaz9DFye9hOKq-5to", CollectionKind.ALBUM, "Paradis Artificiel", "Nekfeu · Single · 2022", "https://yt3.googleusercontent.com/a=w544-h544-l90-rj"),
             ),
-            artistAlbums(json),
+            artistAlbums(json, "Nekfeu"),
         )
     }
 
