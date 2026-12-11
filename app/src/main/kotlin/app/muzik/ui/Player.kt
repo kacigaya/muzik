@@ -624,6 +624,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
     val pull = remember { Animatable(0f) }
     var width by remember { mutableIntStateOf(1) }
     var dragged by remember { mutableFloatStateOf(0f) }
+    var swiping by remember { mutableStateOf(false) }
     val fling = with(LocalDensity.current) { 500.dp.toPx() }
     val haptics = LocalHapticFeedback.current
     val positionMs = positionOf(model, state)
@@ -695,17 +696,20 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
     CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
         Row(
             modifier.fillMaxWidth().height(MINI_PLAYER_HEIGHT)
+                .thresholdHaptics { swiping && incoming != null && page.value > MINI_SWIPE_COMMIT }
                 .draggable(
                     drag,
                     Orientation.Horizontal,
                     onDragStarted = {
                         dragged = 0f
                         settle()
+                        swiping = true
                     },
                     onDragStopped = { velocity ->
+                        swiping = false
                         launch { pull.animateTo(0f, spring) }
                         val target = incoming
-                        if (target != null && (page.value > 0.3f || -velocity * direction > fling)) {
+                        if (target != null && (page.value > MINI_SWIPE_COMMIT || -velocity * direction > fling)) {
                             haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
                             if (direction == 1) model.next() else model.previousSong()
                             delay(1_000)
@@ -1006,9 +1010,13 @@ private fun FullPlayer(
 @Composable
 private fun PlayerTab(label: String, icon: Int, selected: Boolean, shapes: ToggleButtonShapes, onCheckedChange: (Boolean) -> Unit) {
     val content = LocalContentColor.current
+    val haptics = LocalHapticFeedback.current
     ToggleButton(
         selected,
-        onCheckedChange,
+        {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onCheckedChange(it)
+        },
         shapes = shapes,
         colors = ToggleButtonDefaults.colors(
             containerColor = Color.Transparent,
@@ -1208,6 +1216,8 @@ private fun Playing(
         LaunchedEffect(slider, positionMs) { if (!slider.isDragging) slider.value = positionMs.toFloat() }
         val shown = slider.value
         val seekInteraction = remember { MutableInteractionSource() }
+        val seekHaptics = LocalHapticFeedback.current
+        var seekEdge by remember { mutableStateOf<Float?>(null) }
         DisposableEffect(morph) { onDispose { morph.full.remove("seek") } }
         val seekHeard = remember { HeardPosition() }
         val drain = remember(track.id) { Animatable(if (seekHeard.id.isNotEmpty() && seekHeard.id != track.id) seekHeard.fraction else 0f) }
@@ -1222,8 +1232,16 @@ private fun Playing(
         Column(Modifier.padding(horizontal = 8.dp)) {
             Slider(
                 state = slider,
-                onValueChange = { slider.value = it },
-                onValueChangeFinished = { model.seek(slider.value.toLong()) },
+                onValueChange = {
+                    val edge = it.takeIf { value -> value == 0f || value == duration.toFloat() }
+                    if (edge != null && edge != seekEdge) seekHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    seekEdge = edge
+                    slider.value = it
+                },
+                onValueChangeFinished = {
+                    seekEdge = null
+                    model.seek(slider.value.toLong())
+                },
                 enabled = state.durationMs > 0,
                 colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
                 interactionSource = seekInteraction,
@@ -1311,7 +1329,18 @@ private fun RepeatButton(mode: Int, onClick: () -> Unit) {
     var first by remember { mutableStateOf(true) }
     LaunchedEffect(mode) { if (first) first = false else turns++ }
     val spin by animateFloatAsState(turns * 360f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "repeat spin")
-    ToggleIcon(mode != Player.REPEAT_MODE_OFF, "Repeat", onClick, Modifier.semantics { stateDescription = label }) {
+    val haptics = LocalHapticFeedback.current
+    val cycle = {
+        haptics.performHapticFeedback(
+            when (nextRepeatMode(mode)) {
+                Player.REPEAT_MODE_ALL -> HapticFeedbackType.ToggleOn
+                Player.REPEAT_MODE_ONE -> HapticFeedbackType.SegmentTick
+                else -> HapticFeedbackType.ToggleOff
+            },
+        )
+        onClick()
+    }
+    ToggleIcon(mode != Player.REPEAT_MODE_OFF, "Repeat", cycle, Modifier.semantics { stateDescription = label }) {
         Icon(painterResource(icon), "Repeat", Modifier.graphicsLayer { rotationZ = spin })
     }
 }
@@ -1346,7 +1375,11 @@ fun sleepLabel(sleep: Sleep, nowMs: Long): String? = when (sleep) {
 @Composable
 private fun ShuffleButton(on: Boolean, onClick: () -> Unit) {
     val pop by popScale(on)
-    ToggleIcon(on, "Shuffle", onClick) {
+    val haptics = LocalHapticFeedback.current
+    ToggleIcon(on, "Shuffle", {
+        haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+        onClick()
+    }) {
         Icon(painterResource(R.drawable.ic_shuffle), "Shuffle", Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
     }
 }
@@ -1354,17 +1387,22 @@ private fun ShuffleButton(on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SleepSheet(model: MuzikViewModel, onDismiss: () -> Unit) {
     val sleep by model.sleep.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
+    val pick = { value: Sleep ->
+        haptics.performHapticFeedback(if (value == Sleep.Off) HapticFeedbackType.ToggleOff else HapticFeedbackType.Confirm)
+        model.setSleep(value)
+    }
     ActionSheet(
         onDismiss = onDismiss,
         header = { SheetTitle("Sleep timer") },
         actions = buildList {
             for (minutes in SLEEP_MINUTES) {
                 add(SheetAction(if (minutes == 60) "1 hour" else "$minutes minutes", R.drawable.ic_timer) {
-                    model.setSleep(Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L))
+                    pick(Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L))
                 })
             }
-            add(SheetAction("End of song", R.drawable.ic_music_note) { model.setSleep(Sleep.EndOfTrack) })
-            if (sleep != Sleep.Off) add(SheetAction("Turn off timer", R.drawable.ic_close) { model.setSleep(Sleep.Off) })
+            add(SheetAction("End of song", R.drawable.ic_music_note) { pick(Sleep.EndOfTrack) })
+            if (sleep != Sleep.Off) add(SheetAction("Turn off timer", R.drawable.ic_close) { pick(Sleep.Off) })
         },
     )
 }
@@ -1480,6 +1518,11 @@ private fun LyricsClock(model: MuzikViewModel, open: Boolean, onToggle: () -> Un
 @Composable
 private fun LyricsTiming(offset: Long, model: MuzikViewModel) {
     val quiet = LocalContentColor.current.copy(alpha = 0.72f)
+    val haptics = LocalHapticFeedback.current
+    val shift = { deltaMs: Long ->
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        model.shiftLyrics(deltaMs)
+    }
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
         Row(
             Modifier.clip(CircleShape).background(LocalContentColor.current.copy(alpha = 0.06f))
@@ -1488,7 +1531,7 @@ private fun LyricsTiming(offset: Long, model: MuzikViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             WithTooltip("Show lines earlier") {
-                IconButton({ model.shiftLyrics(-500) }) {
+                IconButton({ shift(-500) }) {
                     Icon(painterResource(R.drawable.ic_remove), "Show lines earlier", Modifier.size(18.dp), tint = quiet)
                 }
             }
@@ -1500,11 +1543,14 @@ private fun LyricsTiming(offset: Long, model: MuzikViewModel) {
                 modifier = Modifier.widthIn(min = 48.dp).semantics { stateDescription = formatOffset(offset) },
             )
             WithTooltip("Show lines later") {
-                IconButton({ model.shiftLyrics(500) }) {
+                IconButton({ shift(500) }) {
                     Icon(painterResource(R.drawable.ic_add), "Show lines later", Modifier.size(18.dp), tint = quiet)
                 }
             }
-            if (offset != 0L) TextButton(model::resetLyricsOffset) { Text("Reset", style = MaterialTheme.typography.labelLarge, color = quiet) }
+            if (offset != 0L) TextButton({
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                model.resetLyricsOffset()
+            }) { Text("Reset", style = MaterialTheme.typography.labelLarge, color = quiet) }
         }
     }
 }
@@ -1708,7 +1754,8 @@ private fun QueueRow(
                 }
             }
         },
-        modifier = modifier.padding(horizontal = 8.dp).then(if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier),
+        modifier = modifier.padding(horizontal = 8.dp).then(if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier)
+            .thresholdHaptics { swipe.targetValue != SwipeToDismissBoxValue.Settled },
         enableDismissFromStartToEnd = false,
         onDismiss = {
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -1716,6 +1763,8 @@ private fun QueueRow(
         },
     ) { row(swipe.dismissDirection != SwipeToDismissBoxValue.Settled) }
 }
+
+private const val MINI_SWIPE_COMMIT = 0.3f
 
 fun queueTarget(from: Int, offset: Float, itemSize: Int, count: Int): Int =
     (from + (offset / itemSize.coerceAtLeast(1)).roundToInt()).coerceIn(0, count - 1)

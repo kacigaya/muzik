@@ -931,6 +931,7 @@ private fun SearchResultList(
                     return@LazyVerticalGrid
                 }
                 full("filters") {
+                    val haptics = LocalHapticFeedback.current
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -938,7 +939,10 @@ private fun SearchResultList(
                         SearchFilter.entries.filter { it == SearchFilter.All || (counts[it] ?: 0) > 0 }.forEach { option ->
                             ToggleButton(
                                 checked = filter == option,
-                                onCheckedChange = { onFilter(option) },
+                                onCheckedChange = {
+                                    if (filter != option) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    onFilter(option)
+                                },
                                 contentPadding = ButtonDefaults.SmallContentPadding,
                                 modifier = Modifier.height(40.dp),
                             ) { Text(option.label) }
@@ -1330,7 +1334,7 @@ private fun HomeScreen(
         PullToRefreshBox(
             refreshing,
             model::refreshSuggestions,
-            modifier,
+            modifier.thresholdHaptics { !refreshing && pull.distanceFraction >= 1f },
             state = pull,
             enabled = recent.isNotEmpty(),
             indicator = { PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter)) },
@@ -2168,6 +2172,7 @@ private fun TrackListScreen(
 
 @Composable
 private fun SortButtons(sort: SongSort, onSort: (SongSort) -> Unit) {
+    val haptics = LocalHapticFeedback.current
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -2175,7 +2180,10 @@ private fun SortButtons(sort: SongSort, onSort: (SongSort) -> Unit) {
         SongSort.entries.forEachIndexed { index, option ->
             ToggleButton(
                 checked = option == sort,
-                onCheckedChange = { onSort(option) },
+                onCheckedChange = {
+                    if (option != sort) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onSort(option)
+                },
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     SongSort.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
@@ -2248,6 +2256,7 @@ private fun CollectionScreen(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val tracks = (state as? Loadable.Ready)?.value.orEmpty()
     val followCorner by animateDpAsState(if (following) 12.dp else 20.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "follow shape")
+    val haptics = LocalHapticFeedback.current
     Screen("", onBack, actions = {
         WithTooltip("Add all to a playlist", below = true) {
             IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
@@ -2255,6 +2264,7 @@ private fun CollectionScreen(
         WithTooltip(if (following) "Stop following" else "Follow", below = true) {
             FilledIconButton(
                 {
+                    haptics.performHapticFeedback(if (following) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                     if (!following && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     model.toggleFollow(collection)
                 },
