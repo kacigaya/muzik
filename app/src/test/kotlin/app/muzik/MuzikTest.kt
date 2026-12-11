@@ -424,7 +424,7 @@ class MuzikTest {
     fun picksPublicUploadsForAPremiumTrack() {
         val track = Track("9XOy4j6yOA4", "Alunissons", "Nekfeu", "Les étoiles vagabondes : expansion", null, 279)
         assertEquals(
-            listOf("9WYztTUOh7g", "G2wFugf2MvQ", "ZDDGdq-hawI", "_YaN-EG2Dx8"),
+            listOf("_YaN-EG2Dx8", "G2wFugf2MvQ", "9WYztTUOh7g", "ZDDGdq-hawI"),
             alternatePicks(
                 track,
                 listOf(
@@ -474,7 +474,7 @@ class MuzikTest {
                 ),
             ),
         )
-        val untimed = track.copy(id = "aaaaaaaaaa1", title = "Les étoiles vagabondes", durationSeconds = 0)
+        val untimed = track.copy(title = "Les étoiles vagabondes", durationSeconds = 0)
         assertEquals(
             listOf("aaaaaaaaaa1"),
             alternatePicks(untimed, listOf(video("aaaaaaaaaa1", "Nekfeu - Les étoiles vagabondes", "JB Rap", 9999))),
@@ -516,7 +516,7 @@ class MuzikTest {
 
     @Test
     fun allowsRejectWordsThatAreInTheArtistName() {
-        val track = Track("aaaaaaaaaa1", "Selling the Drama", "Live", null, null, 222)
+        val track = Track("bbbbbbbbbb2", "Selling the Drama", "Live", null, null, 222)
         assertEquals(
             listOf("aaaaaaaaaa1"),
             alternatePicks(track, listOf(video("aaaaaaaaaa1", "Live - Selling the Drama (Audio)", "Live", 220))),
@@ -524,15 +524,42 @@ class MuzikTest {
     }
 
     @Test
-    fun prefersTheArtistsOwnUpload() {
+    fun rejectsConcertRecordingsEvenFromTheArtist() {
+        val track = Track("9XOy4j6yOA4", "Alunissons", "Nekfeu", null, null, 279)
+        val labels = listOf("Concert", "En concert", "Festival", "Tour", "Live session", "FANCAM")
+        val videos = labels.mapIndexed { index, label ->
+            video("aaaaaaaaaa$index", "Alunissons ($label)", "Nekfeu", 279)
+        }
+        assertEquals(emptyList<String>(), alternatePicks(track, videos))
+    }
+
+    @Test
+    fun skipsTheLockedVideoAndRecognizesArtistSuffixesAndLyricVideos() {
+        val track = Track("9XOy4j6yOA4", "Alunissons", "Nekfeu", null, null, 279)
+        val videos = listOf(
+            video(track.id, "Alunissons (Audio)", "Nekfeu - Topic", 279),
+            video("dddddddddd4", "Nekfeu - Alunissons (Paroles)", "Fans", 279),
+            video("cccccccccc3", "Nekfeu - Alunissons (Official Lyric Video)", "Fans", 278),
+            video("bbbbbbbbbb2", "Alunissons", "Nekfeu Music", 277),
+            video("aaaaaaaaaa1", "Alunissons", "Nekfeu Officiel", 278),
+        )
+        assertEquals(listOf("aaaaaaaaaa1", "bbbbbbbbbb2", "cccccccccc3", "dddddddddd4"), alternatePicks(track, videos))
+    }
+
+    @Test
+    fun prefersArtistThenAudioThenLyricsThenParolesBeforeDuration() {
         val track = Track("9XOy4j6yOA4", "Alunissons", "Nekfeu", null, null, 279)
         assertEquals(
-            listOf("aaaaaaaaaa1", "bbbbbbbbbb2"),
+            listOf("aaaaaaaaaa1", "bbbbbbbbbb2", "cccccccccc3", "dddddddddd4", "eeeeeeeeee5", "ffffffffff6"),
             alternatePicks(
                 track,
                 listOf(
-                    video("bbbbbbbbbb2", "Nekfeu - Alunissons - (AUDIO - LYRICS)", "KYLLAW LYRICS", 240),
-                    video("aaaaaaaaaa1", "Nekfeu - Alunissons (Audio)", "Nekfeu", 231),
+                    video("ffffffffff6", "Nekfeu - Alunissons", "Nekfeu Fans", 279),
+                    video("eeeeeeeeee5", "Nekfeu - Alunissons (Paroles)", "Life In Song", 278),
+                    video("dddddddddd4", "Nekfeu - Alunissons (Lyrics)", "JB Rap", 277),
+                    video("cccccccccc3", "Nekfeu - Alunissons (Audio)", "JB Rap", 276),
+                    video("bbbbbbbbbb2", "Alunissons", "Nekfeu", 275),
+                    video("aaaaaaaaaa1", "Alunissons", "NekfeuVEVO", 274).apply { isUploaderVerified = true },
                 ),
             ),
         )
