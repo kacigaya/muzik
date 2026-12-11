@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1
+
+- When a song requires YouTube Music Premium, Muzik prefers artist uploads and skips videos labeled as concert recordings. This applies to playback and downloads.
+
+Requires Android 8.0 or later. Install `muzik-1.8.1.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 1.8.0
 
 - If a song requires YouTube Music Premium, Muzik tries a matching public upload for playback and downloads.
