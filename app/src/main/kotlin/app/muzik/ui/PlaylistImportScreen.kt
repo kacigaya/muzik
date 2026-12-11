@@ -2,6 +2,8 @@
 
 package app.muzik.ui
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -383,9 +385,13 @@ private fun NoMatchRow(match: ImportMatch, position: Int, count: Int, enabled: B
 @Composable
 private fun FoundRow(match: ImportMatch, position: Int, count: Int, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val track = match.track ?: return
+    val haptics = LocalHapticFeedback.current
     SegmentedListItem(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = {
+            haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+            onCheckedChange(it)
+        },
         enabled = enabled,
         shapes = ListItemDefaults.segmentedShapes(position, count),
         colors = segmentColors(),

@@ -2,6 +2,14 @@ package app.muzik.ui
 
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -313,6 +321,27 @@ private fun WhyLine(icon: Int, text: String) {
 }
 
 @Composable
+fun Modifier.thresholdHaptics(past: () -> Boolean): Modifier {
+    val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
+    val crossed by rememberUpdatedState(past)
+    return pointerInput(haptics, view) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+            var last = crossed()
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Final)
+                if (event.changes.none { it.pressed }) break
+                val now = crossed()
+                if (now && !last) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                if (!now && last && Build.VERSION.SDK_INT >= 34) view.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE)
+                last = now
+            }
+        }
+    }
+}
+
+@Composable
 fun TrackRow(
     track: Track,
     liked: Boolean,
@@ -369,7 +398,8 @@ fun TrackRow(
         },
         modifier = modifier
             .padding(horizontal = if (shape != null) 16.dp else 0.dp)
-            .clip(shape ?: InsetRowShape(inset.coerceAtLeast(0.dp), corner.coerceAtLeast(0.dp))),
+            .clip(shape ?: InsetRowShape(inset.coerceAtLeast(0.dp), corner.coerceAtLeast(0.dp)))
+            .thresholdHaptics { swipe.targetValue != SwipeToDismissBoxValue.Settled },
         enableDismissFromEndToStart = false,
         onDismiss = {
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
