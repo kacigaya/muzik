@@ -436,7 +436,12 @@ fun TrackRow(
                 }
             },
             trailingContent = {
-                WithTooltip("More options") { IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") } }
+                WithTooltip("More options") {
+                    IconButton({
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        menu = true
+                    }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
+                }
             },
             colors = ListItemDefaults.colors(containerColor = container, headlineColor = headline, supportingColor = supporting, trailingIconColor = supporting),
             modifier = Modifier
@@ -466,8 +471,14 @@ fun TrackRow(
                 }
                 if (onRemove != null) add(SheetAction(removeLabel, R.drawable.ic_remove, destructive = true, onClick = onRemove))
                 if (pick != null) {
-                    add(SheetAction("Not interested", R.drawable.ic_remove, destructive = true) { actions.onNotInterested(track) })
-                    add(SheetAction("Suggest less from ${track.artist}", R.drawable.ic_close, destructive = true) { actions.onSuggestLess(track) })
+                    add(SheetAction("Not interested", R.drawable.ic_remove, destructive = true) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        actions.onNotInterested(track)
+                    })
+                    add(SheetAction("Suggest less from ${track.artist}", R.drawable.ic_close, destructive = true) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        actions.onSuggestLess(track)
+                    })
                 }
             },
         )

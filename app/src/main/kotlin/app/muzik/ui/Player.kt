@@ -10,6 +10,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.animation.core.AnimationEndReason
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.animation.Crossfade
 import androidx.compose.ui.semantics.heading
@@ -237,14 +239,20 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
     val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val progress = remember { Animatable(if (open) 1f else 0f) }
     val range = slot.top.coerceAtLeast(1f)
+    val haptics = LocalHapticFeedback.current
     fun moveBy(delta: Float) {
         val next = (progress.value - delta / range).coerceIn(0f, 1f)
+        if ((next == 0f || next == 1f) && next != progress.value) haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { progress.snapTo(next) }
         if (next == 0f || next == 1f) onOpenChange(next == 1f)
     }
     fun settle(velocity: Float) {
         val target = sheetTarget(progress.value, velocity / range)
-        scope.launch { progress.animateTo(target, spring, initialVelocity = -velocity / range) }
+        val lands = progress.value != target
+        scope.launch {
+            val end = progress.animateTo(target, spring, initialVelocity = -velocity / range)
+            if (lands && end.endReason == AnimationEndReason.Finished) haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+        }
         onOpenChange(target == 1f)
     }
     LaunchedEffect(open) {
@@ -331,6 +339,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                         shadowElevation = (1f - progress.value.coerceIn(0f, 1f)) * 6.dp.toPx()
                     }
                     .drawBehind { drawRect(scheme.primaryContainer) }
+                    .thresholdHaptics { sheetTarget(progress.value, 0f) == 1f }
                     .nestedScroll(scroll)
                     .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) })
                     .onPlaced { morph.sheet = it },
@@ -770,13 +779,13 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
             }
             val skip = IconButtonDefaults.iconButtonColors(contentColor = colors.primary)
             WithTooltip("Previous track") {
-                IconButton(model::previous, colors = skip) {
+                IconButton({ skipWith(haptics, model::previous) }, colors = skip) {
                     Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
                 }
             }
             PlayPause(state, model, Modifier.size(48.dp).morphSlot(morph, "play", mini = true), iconSize = 22.dp, playingCorner = 14.dp)
             WithTooltip("Next track") {
-                IconButton(model::next, enabled = state.hasNext, colors = skip) {
+                IconButton({ skipWith(haptics, model::next) }, enabled = state.hasNext, colors = skip) {
                     Icon(painterResource(R.drawable.ic_skip_next), "Next track")
                 }
             }
@@ -811,9 +820,13 @@ private fun PlayPause(
     press: State<Float>? = null,
 ) {
     val corner by animateDpAsState(if (state.playing) playingCorner else 48.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "play shape")
+    val haptics = LocalHapticFeedback.current
     WithTooltip(if (state.playing) "Pause" else "Play") {
         FilledIconButton(
-            model::toggle,
+            {
+                haptics.performHapticFeedback(if (state.playing) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                model.toggle()
+            },
             modifier.semantics {
                 contentDescription = if (state.playing) "Pause" else "Play"
                 if (state.buffering) stateDescription = "Loading"
@@ -883,9 +896,10 @@ private fun popScale(key: Any?): State<Float> {
 
 @Composable
 private fun SkipButton(next: Boolean, enabled: Boolean, onClick: () -> Unit, colors: IconButtonColors, interaction: MutableInteractionSource, press: State<Float>, modifier: Modifier) {
+    val haptics = LocalHapticFeedback.current
     WithTooltip(if (next) "Next track" else "Previous track") {
         FilledIconButton(
-            onClick,
+            { skipWith(haptics, onClick) },
             modifier,
             enabled = enabled,
             shape = RoundedCornerShape(36.dp - 16.dp * press.value),
@@ -1202,7 +1216,10 @@ private fun Playing(
             }
             WithTooltip("More options") {
                 FilledIconButton(
-                    { menu = true },
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        menu = true
+                    },
                     Modifier.size(48.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = onContainer),
                 ) {
@@ -1617,6 +1634,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
     val current = state.index
     val upNext = state.queue.drop(current + 1)
     val first = current + 1
+    val haptics = LocalHapticFeedback.current
     LazyColumn(Modifier.fillMaxSize().fadeEdges(), contentPadding = PaddingValues(vertical = 16.dp)) {
         if (current > 0) {
             item(key = "label-played") { QueueLabel("Played") }
@@ -1630,7 +1648,10 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
         }
         item(key = "label-next") {
             QueueLabel(listOfNotNull("Up next", count(upNext.size, "song").takeIf { upNext.isNotEmpty() }, lengthLabel(upNext)).joinToString(" · ")) {
-                if (upNext.isNotEmpty()) TextButton(model::clearUpNext) { Text("Clear", color = MaterialTheme.colorScheme.primary) }
+                if (upNext.isNotEmpty()) TextButton({
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    model.clearUpNext()
+                }) { Text("Clear", color = MaterialTheme.colorScheme.primary) }
             }
         }
         if (upNext.isEmpty()) {
@@ -1646,7 +1667,6 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
         itemsIndexed(upNext, key = { local, track -> "${first + local}-${track.id}" }) { local, track ->
             val index = first + local
             val moving = dragged == index
-            val haptics = LocalHapticFeedback.current
             QueueRow(
                 model, track, index, playing = false, played = false, moving = moving,
                 modifier = Modifier
@@ -1765,6 +1785,11 @@ private fun QueueRow(
 }
 
 private const val MINI_SWIPE_COMMIT = 0.3f
+
+private fun skipWith(haptics: HapticFeedback, skip: () -> Unit) {
+    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+    skip()
+}
 
 fun queueTarget(from: Int, offset: Float, itemSize: Int, count: Int): Int =
     (from + (offset / itemSize.coerceAtLeast(1)).roundToInt()).coerceIn(0, count - 1)

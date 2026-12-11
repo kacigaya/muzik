@@ -112,6 +112,7 @@ h2 { margin: 16px 16px 8px; font-size: 16px; line-height: 24px; font-weight: 600
 #snack { position: absolute; left: 8px; right: 8px; bottom: 164px; min-height: 48px; padding: 14px 16px; border-radius: 4px; background: var(--isurf); color: var(--ion); z-index: 4; opacity: 0; transition: opacity .15s linear; pointer-events: none; }
 #snack.on { opacity: 1; }
 
+#vwCover { touch-action: none; }
 #player { z-index: 5; color: var(--on); background: var(--surface); padding: 20px 0 12px; align-items: center; transition: transform .35s cubic-bezier(.2, 1, .3, 1); }
 #player.closed { transform: translateY(100%); visibility: hidden; transition: transform .3s cubic-bezier(.3, 0, .8, .15), visibility 0s .3s; }
 #player::before { content: ""; position: absolute; inset: 0; background: var(--scrim); z-index: -1; }
@@ -132,6 +133,10 @@ h2 { margin: 16px 16px 8px; font-size: 16px; line-height: 24px; font-weight: 600
 .lyr p.now { opacity: 1; }
 #vwQueue { padding: 0 8px; }
 #vwQueue h4 { margin: 4px 16px; font-size: 14px; font-weight: 500; opacity: .8; }
+.qhead { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
+.clear { height: 40px; padding: 0 12px; border-radius: 20px; font-weight: 500; color: var(--p) !important; }
+#upnext { transition: opacity .2s linear; }
+#upnext.cleared { opacity: 0; }
 #vwQueue .fg { background: transparent; }
 #vwQueue .trow { touch-action: none; transition: transform .2s; }
 #vwQueue .trow.lift { z-index: 2; transition: none; }
@@ -277,12 +282,12 @@ dd { margin: 0; color: var(--muted-foreground, GrayText); }
 
       <div id="chrome">
         <div id="snack" role="status"></div>
-        <div id="mini" data-site="mini open">
+        <div id="mini" data-site="mini open sheet">
           <div id="miniRow">
             <span class="art dawn" data-cover></span>
             <div><b class="clip" data-title>Morning Light</b><span class="clip" data-artist>The Harbor Lights</span></div>
             <button class="ib" data-site="transport" data-play aria-label="Pause"><svg data-icon="pause"></svg></button>
-            <button class="ib" data-site="transport" data-none="Next" aria-label="Next"><svg data-icon="skip_next"></svg></button>
+            <button class="ib" data-site="skip" data-skip="1" aria-label="Next"><svg data-icon="skip_next"></svg></button>
           </div>
         </div>
         <nav id="nav" data-site="tabs" aria-label="Main"></nav>
@@ -292,7 +297,7 @@ dd { margin: 0; color: var(--muted-foreground, GrayText); }
         <div class="backdrop art dawn" data-cover></div>
         <button id="handle" data-site="open" aria-label="Close player"><i></i></button>
         <div id="view">
-          <div class="vw" id="vwCover"><div class="art dawn" data-cover></div></div>
+          <div class="vw" id="vwCover" data-site="sheet"><div class="art dawn" data-cover></div></div>
           <div class="vw" id="vwLyrics" hidden>
             <div class="lhead"><b>Lyrics</b><button class="ib" id="clock" aria-label="Lyric timing" aria-expanded="false"><svg data-icon="timer"></svg></button></div>
             <div class="timing" id="timing" data-site="timing" hidden>
@@ -303,21 +308,21 @@ dd { margin: 0; color: var(--muted-foreground, GrayText); }
             </div>
             <div class="lyr"><p>The harbor wakes in amber light</p><p class="now">and every boat remembers night</p><p>we hold the rope, we let it go</p><p>the morning knows</p></div>
           </div>
-          <div class="vw" id="vwQueue" hidden><h4>Now playing</h4><div data-rows="dawn" data-kind="now"></div><h4>Up next</h4><div id="upnext" data-rows="tide,boats,lanterns" data-kind="queue"></div></div>
+          <div class="vw" id="vwQueue" hidden><h4>Now playing</h4><div data-rows="dawn" data-kind="now"></div><div class="qhead"><h4>Up next</h4><button class="clear" id="clear" data-site="confirm">Clear</button></div><div id="upnext" data-rows="tide,boats,lanterns" data-kind="queue"></div></div>
         </div>
         <div class="meta">
           <div><b class="clip" data-title>Morning Light</b><span class="clip" data-artist>The Harbor Lights</span></div>
           <button class="ib" id="like" data-site="like" aria-pressed="false" aria-label="Like"><svg data-icon="favorite_outline"></svg></button>
-          <button class="ib" id="more" data-site="buttons sleep" aria-label="More options"><svg data-icon="more_vert"></svg></button>
+          <button class="ib" id="more" data-site="menu sleep" aria-label="More options"><svg data-icon="more_vert"></svg></button>
         </div>
         <div id="seek" data-site="seek">
           <div id="seekLine" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="221" aria-valuenow="84"><div id="seekFill"></div><div id="seekThumb"></div></div>
           <div class="times"><span id="tNow">1:24</span><span>3:41</span></div>
         </div>
         <div class="controls">
-          <button class="skip" data-site="transport" data-none="Previous" aria-label="Previous"><svg data-icon="skip_previous"></svg></button>
+          <button class="skip" data-site="skip" data-skip="-1" aria-label="Previous"><svg data-icon="skip_previous"></svg></button>
           <button id="play" data-site="transport" data-play aria-label="Pause"><svg data-icon="pause"></svg></button>
-          <button class="skip" data-site="transport" data-none="Next" aria-label="Next"><svg data-icon="skip_next"></svg></button>
+          <button class="skip" data-site="skip" data-skip="1" aria-label="Next"><svg data-icon="skip_next"></svg></button>
         </div>
         <div class="bottom">
           <button class="tg" id="shuffle" data-site="shuffle" aria-pressed="false" aria-label="Shuffle"><svg data-icon="shuffle"></svg></button>
@@ -395,6 +400,7 @@ const T = {
   GestureThresholdActivate: [[10], .7, 'A drag passed the point where release acts.'],
   GestureThresholdDeactivate: [[5], .35, 'A drag went back before that point.'],
   GestureEnd: [[12], .6, 'A drag ended and its action ran.'],
+  ContextClick: [[6], .45, 'A button opened a menu.'],
 };
 const GTA = 'GestureThresholdActivate', GTD = 'GestureThresholdDeactivate';
 const SONGS = { dawn: ['Morning Light', 'The Harbor Lights'], tide: ['Slow Tide', 'The Harbor Lights'], boats: ['Paper Boats', 'Mira Vale'], lanterns: ['Lanterns', 'Mira Vale'] };
@@ -415,32 +421,32 @@ const SITES = [
     h: [['SegmentTick', 'Tap another tab', 1]], note: 'The selected tab gives none.',
     expect: ['SegmentTick', 'SegmentTick'],
     demo: async () => { await Tap(Tab('library')); await Tap(Tab('library')); await Tap(Tab('home')); } },
-  { group: 'Choices', id: 'filters', label: 'Search filters', scene: 'search', code: 'Screens.kt:939',
+  { group: 'Choices', id: 'filters', label: 'Search filters', scene: 'search', code: 'Screens.kt:943',
     h: [['SegmentTick', 'Tap another filter', 0]],
     expect: ['SegmentTick', 'SegmentTick'],
     demo: async () => { SetFilter(0); await Tap(Q('[data-site=filters] :nth-child(2)')); await Tap(Q('[data-site=filters] :nth-child(2)')); await Tap(Q('[data-site=filters] :nth-child(1)')); } },
-  { group: 'Choices', id: 'sort', label: 'Sort in Liked songs and Downloads', scene: 'library', code: 'Screens.kt:2176',
+  { group: 'Choices', id: 'sort', label: 'Sort in Liked songs and Downloads', scene: 'library', code: 'Screens.kt:2184',
     h: [['SegmentTick', 'Tap another order', 0]],
     expect: ['SegmentTick', 'SegmentTick'],
     demo: async () => { SetSort(0); await Tap(Q('[data-site=sort] :nth-child(2)')); await Tap(Q('[data-site=sort] :nth-child(1)')); } },
-  { group: 'Choices', id: 'views', label: 'Lyrics and Queue in the player', scene: 'player', code: 'Player.kt:1009',
+  { group: 'Choices', id: 'views', label: 'Lyrics and Queue in the player', scene: 'player', code: 'Player.kt:1031',
     h: [['SegmentTick', 'Each view change', 0]],
     expect: ['SegmentTick', 'SegmentTick', 'SegmentTick'],
     demo: async () => { await Tap(Q('[data-view="1"]')); await Tap(Q('[data-view="2"]')); await Tap(Q('[data-view="2"]')); } },
 
-  { group: 'Toggles', id: 'like', label: 'Like in the player', scene: 'player', code: 'Player.kt:1149',
+  { group: 'Toggles', id: 'like', label: 'Like in the player', scene: 'player', code: 'Player.kt:1171',
     h: [['ToggleOn', 'Like', 1], ['ToggleOff', 'Unlike', 1]],
     expect: ['ToggleOn', 'ToggleOff'],
     demo: async () => { SetLike(false); await Tap($('like')); await Tap($('like')); } },
-  { group: 'Toggles', id: 'shuffle', label: 'Shuffle', scene: 'player', code: 'Player.kt:1322',
+  { group: 'Toggles', id: 'shuffle', label: 'Shuffle', scene: 'player', code: 'Player.kt:1396',
     h: [['ToggleOn', 'Turn on', 0], ['ToggleOff', 'Turn off', 0]],
     expect: ['ToggleOn', 'ToggleOff'],
     demo: async () => { SetPressed($('shuffle'), false); await Tap($('shuffle')); await Tap($('shuffle')); } },
-  { group: 'Toggles', id: 'repeat', label: 'Repeat', scene: 'player', code: 'Player.kt:1322',
+  { group: 'Toggles', id: 'repeat', label: 'Repeat', scene: 'player', code: 'Player.kt:1354',
     h: [['ToggleOn', 'Off to Repeat all', 0], ['SegmentTick', 'Repeat all to Repeat one', 0], ['ToggleOff', 'Repeat one to off', 0]],
     expect: ['ToggleOn', 'SegmentTick', 'ToggleOff'],
     demo: async () => { SetRepeat(0); for (let i = 0; i < 3; i++) await Tap($('repeat')); } },
-  { group: 'Toggles', id: 'follow', label: 'Follow an album or playlist', scene: 'album', code: 'Screens.kt:2255',
+  { group: 'Toggles', id: 'follow', label: 'Follow an album or playlist', scene: 'album', code: 'Screens.kt:2271',
     h: [['ToggleOn', 'Follow', 0], ['ToggleOff', 'Stop following', 0]],
     expect: ['ToggleOn', 'ToggleOff'],
     demo: async () => { SetFollow(false); await Tap($('follow')); await Tap($('follow')); } },
@@ -448,58 +454,77 @@ const SITES = [
     h: [['ToggleOn', 'Turn on', 1], ['ToggleOff', 'Turn off', 1]],
     expect: ['ToggleOff', 'ToggleOn'],
     demo: async () => { const b = Q('[data-site=switches] button'); SetChecked(b, true); await Tap(b); await Tap(b); } },
-  { group: 'Toggles', id: 'checks', label: 'Import review checkboxes', scene: 'settings', code: 'PlaylistImportScreen.kt:402',
+  { group: 'Toggles', id: 'checks', label: 'Import review checkboxes', scene: 'settings', code: 'PlaylistImportScreen.kt:392',
     h: [['ToggleOn', 'Check', 0], ['ToggleOff', 'Uncheck', 0]],
     expect: ['ToggleOff', 'ToggleOn'],
     demo: async () => { const b = Q('[data-site=checks] button'); SetChecked(b, true); await Tap(b); await Tap(b); } },
 
-  { group: 'Gestures', id: 'swipequeue', label: 'Swipe a song right to queue it', scene: 'search', code: 'Components.kt:375',
+  { group: 'Gestures', id: 'swipequeue', label: 'Swipe a song right to queue it', scene: 'search', code: 'Components.kt:405',
     h: [[GTA, 'Drag past the dismiss point', 0], [GTD, 'Drag back (Android 14 and later)', 0], ['Confirm', 'Release past that point', 1]],
     expect: [GTA, GTD, GTA, 'Confirm'],
     demo: async () => { await Gesture(Q('[data-scene=search] .trow'), [[230, 0], [140, 0], [230, 0]]); } },
-  { group: 'Gestures', id: 'swiperemove', label: 'Swipe a queue song left to remove it', scene: 'player:2', code: 'Player.kt:1714',
+  { group: 'Gestures', id: 'swiperemove', label: 'Swipe a queue song left to remove it', scene: 'player:2', code: 'Player.kt:1781',
     h: [[GTA, 'Drag past the dismiss point', 0], [GTD, 'Drag back (Android 14 and later)', 0], ['Confirm', 'Release past that point', 1]],
     expect: [GTA, 'Confirm'],
     demo: async () => { await Gesture(Q('#upnext .trow:last-child'), [[-240, 0]]); } },
-  { group: 'Gestures', id: 'mini', label: 'Swipe the mini player to change song', scene: 'home', code: 'Player.kt:709',
+  { group: 'Gestures', id: 'mini', label: 'Swipe the mini player to change song', scene: 'home', code: 'Player.kt:722',
     h: [[GTA, 'Drag past 30%', 0], [GTD, 'Drag back (Android 14 and later)', 0], ['GestureEnd', 'Release past 30%', 1]],
     expect: [GTA, GTD, GTA, 'GestureEnd'],
     demo: async () => { await Gesture($('mini'), [[-140, 0], [-60, 0], [-150, 0]], 0, .3); } },
-  { group: 'Gestures', id: 'reorder', label: 'Reorder the queue', scene: 'player:2', code: 'Player.kt:1611',
+  { group: 'Gestures', id: 'reorder', label: 'Reorder the queue', scene: 'player:2', code: 'Player.kt:1677',
     h: [['LongPress', 'Pick up', 1], ['SegmentFrequentTick', 'Each new slot', 1], ['GestureEnd', 'Drop', 1]],
     expect: ['LongPress', 'SegmentFrequentTick', 'SegmentFrequentTick', 'SegmentFrequentTick', 'GestureEnd'],
     demo: async () => { await Gesture(Q('#upnext .trow'), [[0, 70], [0, 140], [0, 64]], HOLD_MS + 60); } },
-  { group: 'Gestures', id: 'editorder', label: 'Reorder in Edit playlist', scene: 'player:2', code: 'Screens.kt:2379',
+  { group: 'Gestures', id: 'editorder', label: 'Reorder in Edit playlist', scene: 'player:2', code: 'Screens.kt:2393',
     h: [['LongPress', 'Pick up', 1], ['SegmentFrequentTick', 'Each new slot', 1], ['GestureEnd', 'Drop', 1]], note: 'Same gesture as the queue; shown there.',
     expect: ['LongPress', 'SegmentFrequentTick', 'GestureEnd'],
     demo: async () => { await Gesture(Q('#upnext .trow'), [[0, 70]], HOLD_MS + 60); } },
-  { group: 'Gestures', id: 'pull', label: 'Pull to refresh on Home', scene: 'home', code: 'Screens.kt:1330',
+  { group: 'Gestures', id: 'pull', label: 'Pull to refresh on Home', scene: 'home', code: 'Screens.kt:1337',
     h: [[GTA, 'Pull past the trigger', 0], [GTD, 'Push back above it (Android 14 and later)', 0]], note: 'Release starts the refresh with no extra haptic.',
     expect: [GTA, GTD, GTA],
     demo: async () => { await Gesture($('homeScroll'), [[0, 200], [0, 110], [0, 200]], 0, .5, .2); await Wait(1300); } },
-  { group: 'Gestures', id: 'seek', label: 'Seek bar', scene: 'player', code: 'Player.kt:1223',
+  { group: 'Gestures', id: 'sheet', label: 'Drag the player open or closed', scene: 'home', code: 'Player.kt:245',
+    h: [[GTA, 'Drag past halfway', 0], [GTD, 'Drag back (Android 14 and later)', 0], ['GestureEnd', 'Reach the top or the bottom', 0]],
+    note: 'Drag the mini player up, or the cover down. A tap or Back gives none.',
+    expect: [GTA, GTD, GTA, 'GestureEnd', GTD, 'GestureEnd'],
+    demo: async () => { await Gesture($('mini'), [[0, -450], [0, -200], [0, -800]], 0, .3); await Gesture($('vwCover'), [[0, 500]]); await Wait(320 * SPEED); } },
+  { group: 'Gestures', id: 'seek', label: 'Seek bar', scene: 'player', code: 'Player.kt:1254',
     h: [['SegmentTick', 'Thumb reaches the start or the end', 0]], note: 'Dragging between the ends stays silent.',
     expect: ['SegmentTick', 'SegmentTick'],
     demo: async () => { await Gesture($('seekLine'), [[-400, 0], [400, 0]], 0, .5); } },
 
-  { group: 'Steps and picks', id: 'timing', label: 'Lyric timing', scene: 'player:1', code: 'Player.kt:1491',
+  { group: 'Steps and picks', id: 'timing', label: 'Lyric timing', scene: 'player:1', code: 'Player.kt:1539',
     h: [['SegmentTick', 'Each − or + step', 0], ['Confirm', 'Reset', 0]],
     expect: ['SegmentTick', 'SegmentTick', 'SegmentTick', 'Confirm'],
     demo: async () => { OpenTiming(true); SetOffset(0); const [minus, plus] = QA('[data-step]'); await Tap(plus); await Tap(plus); await Tap(minus); await Tap($('reset')); } },
-  { group: 'Steps and picks', id: 'sleep', label: 'Sleep timer', scene: 'player', code: 'Player.kt:1367',
+  { group: 'Steps and picks', id: 'confirm', label: 'Clear Up next, Not interested, and Suggest less', scene: 'player:2', code: 'Player.kt:1652',
+    h: [['Confirm', 'Each action', 0]],
+    expect: ['Confirm', 'ContextClick', 'Confirm'],
+    demo: async () => { await Tap($('clear')); await Tap($('more')); await Tap(Q('[data-act=confirm]')); await Wait(900 * SPEED); } },
+  { group: 'Steps and picks', id: 'sleep', label: 'Sleep timer', scene: 'player', code: 'Player.kt:1408',
     h: [['Confirm', 'Pick a time', 0], ['ToggleOff', 'Turn off timer', 0]],
-    expect: ['Confirm', 'ToggleOff'],
+    expect: ['ContextClick', 'Confirm', 'ContextClick', 'ToggleOff'],
     demo: async () => {
       sleep = null;
       await Tap($('more')); await Tap(Q('[data-act=sleep]')); await Tap(Q('[data-sleep="30 min"]'));
       await Tap($('more')); await Tap(Q('[data-act=sleep]')); await Tap(Q('[data-sleep=off]'));
     } },
 
-  { group: 'No haptic', id: 'transport', label: 'Play, Pause, Previous, and Next', scene: 'player', h: [],
-    note: 'Pressed often; the sound and the play button morph are enough.',
-    expect: [], demo: async () => { await Tap($('play')); await Tap($('play')); await Tap(Q('.controls .skip:last-child')); } },
-  { group: 'No haptic', id: 'open', label: 'Open and close the player', scene: 'home', h: [],
-    note: 'The sheet motion is the feedback.',
+  { group: 'Player buttons', id: 'transport', label: 'Play and Pause', scene: 'player', code: 'Player.kt:827',
+    h: [['ToggleOn', 'Play', 0], ['ToggleOff', 'Pause', 0]], note: 'The full player and the mini player.',
+    expect: ['ToggleOff', 'ToggleOn'],
+    demo: async () => { SetPlaying(true); await Tap($('play')); await Tap($('play')); } },
+  { group: 'Player buttons', id: 'skip', label: 'Previous and Next', scene: 'player', code: 'Player.kt:902',
+    h: [['SegmentTick', 'Each press', 0]], note: 'The full player and the mini player.',
+    expect: ['SegmentTick', 'SegmentTick'],
+    demo: async () => { await Tap(Q('.controls .skip:last-child')); await Tap(Q('.controls .skip')); } },
+  { group: 'Player buttons', id: 'menu', label: 'More buttons', scene: 'player', code: 'Player.kt:1220',
+    h: [['ContextClick', 'Open a song or page menu', 0]], note: 'Song rows, the player, Downloads, and playlists. Items inside a menu stay silent.',
+    expect: ['ContextClick'],
+    demo: async () => { await Tap($('more')); CloseSheet(); await Wait(200 * SPEED); } },
+
+  { group: 'No haptic', id: 'open', label: 'Open the player with a tap, or close it with the handle or Back', scene: 'home', h: [],
+    note: 'The sheet motion is the feedback. Only a drag gives haptics.',
     expect: [], demo: async () => { await Gesture($('mini'), [], 0, .3); await Wait(300); await Tap($('handle')); } },
   { group: 'No haptic', id: 'buttons', label: 'Back, menu items, and page Play and Shuffle', scene: 'album', h: [],
     note: 'Plain buttons; Material components give none. Android plays its own Back feedback.',
@@ -717,12 +742,13 @@ Track($('homeScroll'), e => {
 
 Track($('mini'), e => {
   if (e.target.closest('button')) return null;
-  let axis = null, past = false;
+  let axis = null, past = false, sheetDrag = null;
   const w = $('mini').offsetWidth, row = $('miniRow');
   row.style.transition = 'none';
   return {
     move(dx, dy) {
       axis ??= Axis(dx, dy);
+      if (axis === 'y') return (sheetDrag ??= SheetDrag(0)).move(dy);
       if (axis !== 'x') return;
       row.style.transform = `translateX(${dx}px)`;
       row.style.opacity = 1 - Math.min(1, Math.abs(dx) / w);
@@ -731,6 +757,7 @@ Track($('mini'), e => {
     },
     up(dx, dy, cancel) {
       if (!axis) { if (!cancel) OpenPlayer(true); return; }
+      if (sheetDrag) return sheetDrag.up();
       row.style.transition = 'transform .3s cubic-bezier(.2, 1, .3, 1), opacity .2s linear';
       if (axis === 'x' && past && !cancel) {
         Haptic('mini', 'GestureEnd');
@@ -785,9 +812,47 @@ function OpenPlayer(log) {
 }
 function ClosePlayer() {
   Haptic('open', null);
+  SetClosed();
+}
+function SetClosed() {
   $('player').classList.add('closed');
   for (const el of QA('.scene:not(#player), #chrome')) el.inert = false;
 }
+function SheetDrag(from) {
+  const sheet = $('player'), h = phone.offsetHeight;
+  let p = from, past = from > .5;
+  sheet.classList.remove('closed');
+  sheet.style.transition = 'none';
+  const set = () => { sheet.style.transform = `translateY(${(1 - p) * 100}%)`; };
+  set();
+  return {
+    move(dy) {
+      const next = Clamp(from - dy / h);
+      if ((next === 0 || next === 1) && next !== p) Haptic('sheet', 'GestureEnd');
+      p = next;
+      set();
+      const now = p > .5;
+      if (now !== past) { past = now; Haptic('sheet', now ? GTA : GTD); }
+    },
+    up() {
+      const open = p > .5, lands = p !== (open ? 1 : 0);
+      sheet.style.transition = '';
+      sheet.style.transform = '';
+      if (open) OpenPlayer(false); else SetClosed();
+      if (lands) setTimeout(() => Haptic('sheet', 'GestureEnd'), 300 * SPEED);
+    },
+  };
+}
+Track($('vwCover'), () => {
+  let axis = null, drag = null;
+  return {
+    move(dx, dy) {
+      axis ??= Axis(dx, dy);
+      if (axis === 'y') (drag ??= SheetDrag(1)).move(dy);
+    },
+    up() { drag?.up(); },
+  };
+});
 function SetView(v) {
   view = v;
   ['vwCover', 'vwLyrics', 'vwQueue'].forEach((id, i) => $(id).hidden = i !== v);
@@ -845,7 +910,7 @@ function CloseSheet() {
 }
 const Act = (icon, label, attr, cls = '') => `<button class="act ${cls}" ${attr}><svg data-icon="${icon}"></svg>${label}</button>`;
 function Menu() {
-  Sheet(Act('library_music', 'Go to artist', 'data-act="menu"') + Act('playlist_add', 'Add to playlist', 'data-act="menu"') + Act('download', 'Download', 'data-act="menu"') + Act('bedtime', sleep ? `Sleep timer · ${sleep}` : 'Sleep timer', 'data-act="sleep"'));
+  Sheet(Act('library_music', 'Go to artist', 'data-act="menu"') + Act('playlist_add', 'Add to playlist', 'data-act="menu"') + Act('download', 'Download', 'data-act="menu"') + Act('bedtime', sleep ? `Sleep timer · ${sleep}` : 'Sleep timer', 'data-act="sleep"') + '<hr>' + Act('remove', 'Not interested', 'data-act="confirm"', 'danger') + Act('close', 'Suggest less from The Harbor Lights', 'data-act="confirm"', 'danger'));
 }
 function SleepMenu() {
   Sheet(['15 min', '30 min', '1 hour', 'End of song'].map(t => Act('timer', t, `data-sleep="${t}"`, sleep === t ? 'on' : '')).join('') + (sleep ? '<hr>' + Act('close', 'Turn off timer', 'data-sleep="off"', 'danger') : ''));
@@ -886,9 +951,10 @@ phone.addEventListener('click', e => {
   const group = t.closest('[data-site=filters], [data-site=sort]');
   if (group) return Choice(group, t);
   const play = t.closest('[data-play]');
-  if (play) { Haptic('transport', null); return SetPlaying(!playing); }
-  const none = t.closest('[data-none]');
-  if (none) { Haptic(none.dataset.site === 'transport' ? 'transport' : 'buttons', null); if (none.dataset.none === 'Next') SetSong(song + 1); if (none.dataset.none === 'Previous') SetSong(song - 1); return; }
+  if (play) { Haptic('transport', playing ? 'ToggleOff' : 'ToggleOn'); return SetPlaying(!playing); }
+  const skip = t.closest('[data-skip]');
+  if (skip) { Haptic('skip', 'SegmentTick'); return SetSong(song + +skip.dataset.skip); }
+  if (t.closest('[data-none]')) return Haptic('buttons', null);
   if (t.closest('#handle')) return ClosePlayer();
   const v = t.closest('[data-view]');
   if (v) { SetView(view === +v.dataset.view ? 0 : +v.dataset.view); return Haptic('views', 'SegmentTick'); }
@@ -902,10 +968,16 @@ phone.addEventListener('click', e => {
   const step = t.closest('[data-step]');
   if (step) { SetOffset(offset + +step.dataset.step); return Haptic('timing', 'SegmentTick'); }
   if (t.closest('#reset')) { SetOffset(0); return Haptic('timing', 'Confirm'); }
-  if (t.closest('#more')) return Menu();
+  if (t.closest('#more')) { Haptic('menu', 'ContextClick'); return Menu(); }
   if (t.closest('#sheetScrim')) return CloseSheet();
   const act = t.closest('[data-act]');
-  if (act) { if (act.dataset.act === 'sleep') return SleepMenu(); Haptic('buttons', null); return CloseSheet(); }
+  if (act) {
+    if (act.dataset.act === 'sleep') return SleepMenu();
+    if (act.dataset.act === 'confirm') { Haptic('confirm', 'Confirm'); CloseSheet(); return Snack('Hidden from your suggestions'); }
+    Haptic('buttons', null);
+    return CloseSheet();
+  }
+  if (t.closest('#clear')) { Haptic('confirm', 'Confirm'); $('upnext').classList.add('cleared'); return setTimeout(() => $('upnext').classList.remove('cleared'), 900 * SPEED + 10); }
   const sl = t.closest('[data-sleep]');
   if (sl) { const off = sl.dataset.sleep === 'off'; sleep = off ? null : sl.dataset.sleep; Haptic('sleep', off ? 'ToggleOff' : 'Confirm'); CloseSheet(); Snack(off ? 'Sleep timer off' : `Pauses in ${sleep}`); }
 });
