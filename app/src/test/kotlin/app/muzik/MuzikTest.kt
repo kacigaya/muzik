@@ -22,6 +22,7 @@ import app.muzik.data.trustedArtworkUrl
 import app.muzik.data.artworkUrl
 import app.muzik.data.bestAudio
 import app.muzik.data.channelId
+import app.muzik.data.artistAlbums
 import app.muzik.data.currentLine
 import app.muzik.data.parseLrc
 import app.muzik.download.FollowStatus
@@ -250,6 +251,30 @@ class MuzikTest {
         assertNull(channelId("https://www.youtube.com/channel/UC..%2F..%2Fetc000000000000"))
         assertNull(channelId("https://www.youtube.com/@daftpunk"))
         assertNull(channelId(null))
+    }
+
+    @Test
+    fun readsAlbumsFromArtistPage() {
+        fun item(id: String, title: String, subtitle: String) = """{"musicTwoRowItemRenderer":{
+            "title":{"runs":[{"text":"$title"}]},"subtitle":{"runs":[{"text":"$subtitle"}]},
+            "thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[
+                {"url":"https://yt3.googleusercontent.com/a=w226-h226-l90-rj"},{"url":"https://yt3.googleusercontent.com/a=w544-h544-l90-rj"}]}}},
+            "thumbnailOverlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{
+                "playNavigationEndpoint":{"watchPlaylistEndpoint":{"playlistId":"$id"}}}}}}}}"""
+        val album = "OLAK5uy_mHQiAK1MsFIu5U4sG29NauB_Jt86KaP6c"
+        val json = """{"contents":[{"musicCarouselShelfRenderer":{"contents":[
+            ${item(album, "Les étoiles vagabondes : expansion", "2019")},
+            ${item("OLAK5uy_kumOBZQ3HNKqlUtEOaz9DFye9hOKq-5to", "Paradis Artificiel", "Single • 2022")},
+            ${item(album, "Duplicate", "2019")},
+            ${item("RDCLAK5uy_lsgbsKWdu4Y3WNHzqWLlfsUAel-NRgco8", "Featured playlist", "Playlist")},
+            ${item("OLAK5uy_../../etc", "Bad ID", "2020")}]}}]}"""
+        assertEquals(
+            listOf(
+                MusicCollection(album, CollectionKind.ALBUM, "Les étoiles vagabondes : expansion", "2019", "https://yt3.googleusercontent.com/a=w544-h544-l90-rj"),
+                MusicCollection("OLAK5uy_kumOBZQ3HNKqlUtEOaz9DFye9hOKq-5to", CollectionKind.ALBUM, "Paradis Artificiel", "Single · 2022", "https://yt3.googleusercontent.com/a=w544-h544-l90-rj"),
+            ),
+            artistAlbums(json),
+        )
     }
 
     @Test

@@ -1,12 +1,23 @@
 package app.muzik.data
 
 import androidx.core.net.toUri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -69,12 +80,42 @@ object YouTube {
     suspend fun artist(artist: Artist): ArtistPage = coroutineScope {
         require(CHANNEL_ID.matches(artist.id)) { "Invalid artist." }
         val songs = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
-        val albums = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS) }
+        val albums = async {
+            try {
+                artistAlbums(browseArtist(artist.id))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }.ifEmpty {
+                searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).filterIsInstance<PlaylistInfoItem>()
+                    .filter { channelId(it.uploaderUrl) == artist.id }.mapNotNull { it.toCollection(CollectionKind.ALBUM) }
+            }
+        }
         ArtistPage(
             songs.await().filterIsInstance<StreamInfoItem>().filter { channelId(it.uploaderUrl) == artist.id }
                 .mapNotNull { it.toTrack(null) }.also(::rememberCovers),
-            albums.await().filterIsInstance<PlaylistInfoItem>().filter { channelId(it.uploaderUrl) == artist.id }
-                .mapNotNull { it.toCollection(CollectionKind.ALBUM) },
+            albums.await(),
+        )
+    }
+
+    private suspend fun browseArtist(id: String): String = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            putJsonObject("context") {
+                putJsonObject("client") {
+                    put("clientName", "WEB_REMIX")
+                    put("clientVersion", YoutubeParsingHelper.getYoutubeMusicClientVersion())
+                    put("hl", "en")
+                }
+            }
+            put("browseId", id)
+        }
+        YoutubeParsingHelper.getValidJsonResponseBody(
+            NewPipe.getDownloader().postWithContentTypeJson(
+                "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false",
+                YoutubeParsingHelper.getYoutubeMusicHeaders(),
+                body.toString().toByteArray(),
+            ),
         )
     }
 
@@ -261,6 +302,35 @@ private fun queryParam(url: String, name: String): String? = url.toUri().getQuer
 
 fun channelId(url: String?): String? =
     url?.substringAfter("/channel/", "")?.substringBefore('/')?.substringBefore('?')?.takeIf { CHANNEL_ID.matches(it) }
+
+internal fun artistAlbums(json: String): List<MusicCollection> {
+    val items = mutableListOf<JsonObject>()
+    fun collect(element: JsonElement) {
+        when (element) {
+            is JsonObject -> element.forEach { (key, value) ->
+                if (key == "musicTwoRowItemRenderer" && value is JsonObject) items += value else collect(value)
+            }
+            is JsonArray -> element.forEach(::collect)
+            else -> Unit
+        }
+    }
+    collect(Json.parseToJsonElement(json))
+    return items.mapNotNull { item ->
+        val id = item.path("thumbnailOverlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer",
+            "playNavigationEndpoint", "watchPlaylistEndpoint", "playlistId")?.jsonPrimitive?.contentOrNull
+        if (id == null || !id.startsWith("OLAK5uy_") || !LIST_ID.matches(id)) return@mapNotNull null
+        val title = item.runs("title").ifBlank { return@mapNotNull null }
+        val cover = (item.path("thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails") as? JsonArray)
+            ?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+        MusicCollection(id, CollectionKind.ALBUM, title, item.runs("subtitle").replace(" • ", " · "), trustedArtworkUrl(cover))
+    }.distinctBy { it.id }
+}
+
+private fun JsonObject.path(vararg keys: String): JsonElement? =
+    keys.fold<String, JsonElement?>(this) { element, key -> (element as? JsonObject)?.get(key) }
+
+private fun JsonObject.runs(key: String): String =
+    (path(key, "runs") as? JsonArray).orEmpty().joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
 
 private fun ChannelInfoItem.toArtist(): Artist? = channelId(url)?.let { Artist(it, name, bestImage(thumbnails)) }
 
