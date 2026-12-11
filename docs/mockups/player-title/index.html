@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik player title row</title>
+<style>
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 360px; width: 100%; max-width: 360px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+.pal[data-theme="dark"] { --surface: #141218; --p: #FFB59B; --onp: #55200B; --scrim: rgb(0 0 0 / .55); --pon: #FFFFFF; --isurf: #E6E0E9; --ion: #322F35; --guide: #7FE3FF; --warn: #FF8A80; }
+.pal[data-theme="light"] { --surface: #FEF7FF; --p: #8F4C33; --onp: #FFFFFF; --scrim: rgb(255 255 255 / .6); --pon: #1D1B20; --isurf: #322F35; --ion: #F5EFF7; --guide: #006A80; --warn: #BA1A1A; }
+.pal { position: relative; overflow: hidden; background: var(--surface); color: var(--pon); user-select: none; -webkit-user-select: none; }
+.pal::after { content: ""; position: absolute; inset: 0; background: var(--scrim); pointer-events: none; }
+.pal > .backdrop { position: absolute; inset: -40px; filter: blur(36px); }
+.pal > .front { position: relative; z-index: 1; }
+:where(.pal) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pal :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.pal svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.art { background-image: radial-gradient(circle at 62% 36%, #FFE08A 0 19%, transparent 20%), linear-gradient(160deg, #F0A04B, #C8553D); }
+
+#phone { --fs: 1; width: 100%; height: 760px; border-radius: 32px; border: 1px solid var(--border, #8884); }
+#full { position: absolute; inset: 0; padding: 28px 0 20px; display: flex; flex-direction: column; }
+#handle { width: 64px; height: 48px; margin: 4px auto; display: grid; place-items: center; flex: none; }
+#handle i { width: 32px; height: 4px; border-radius: 2px; background: currentColor; opacity: .4; }
+#body { flex: 1; min-height: 0; padding: 8px 16px; display: flex; flex-direction: column; gap: 16px; justify-content: center; }
+.coverBox { flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; }
+.coverBox .art { height: 100%; max-height: 328px; aspect-ratio: 1; max-width: 100%; border-radius: 32px; }
+#row { position: relative; padding: 0 8px; display: flex; align-items: center; gap: 8px; flex: none; }
+#text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#title { font-size: calc(28px * var(--fs)); line-height: calc(36px * var(--fs)); font-weight: 800; }
+#artist { position: relative; display: flex; align-items: center; min-height: 48px; text-align: left; }
+#artist span { font-size: calc(16px * var(--fs)); line-height: calc(24px * var(--fs)); opacity: .8; }
+#row[data-look="tight"] #artist { min-height: 0; }
+#row[data-look="tight"] #artist::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 48px; transform: translateY(-50%); }
+.btn { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--pon) 14%, transparent); color: var(--p); }
+#tap { position: absolute; pointer-events: none; border: 1.5px dashed var(--guide); background: color-mix(in srgb, var(--guide) 14%, transparent); border-radius: 4px; z-index: 3; }
+.guide { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--guide); pointer-events: none; z-index: 3; }
+.guide.b { border-top-color: var(--warn); }
+.key { display: inline-block; width: 20px; border-top: 2px dashed #1E9FBF; vertical-align: middle; margin-right: 4px; }
+.key.b { border-top-color: #D84A3F; }
+.seek { padding: 0 8px; flex: none; }
+.seek .line { position: relative; height: 28px; }
+.seek .line::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--pon) 22%, transparent); }
+.seek .line::after { content: ""; position: absolute; left: 0; width: 38%; top: 9px; height: 10px; border-radius: 5px; background: var(--p); }
+.times { display: flex; justify-content: space-between; font-size: calc(12px * var(--fs)); line-height: 16px; font-weight: 500; }
+.controls { display: flex; justify-content: center; align-items: center; gap: 8px; height: 112px; flex: none; }
+.skip { width: 72px; height: 72px; border-radius: 24px; background: color-mix(in srgb, var(--p) 16%, transparent); color: var(--p); display: grid; place-items: center; }
+#play { width: 112px; height: 96px; border-radius: 28px; background: var(--p); color: var(--onp); display: grid; place-items: center; }
+#toast { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 4; padding: 8px 16px; border-radius: 8px; background: var(--isurf); color: var(--ion); font-size: 14px; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
+#toast.on { opacity: 1; }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground, GrayText); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground, GrayText); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); border-color: var(--foreground, CanvasText); }
+.seg input:focus-visible + span, .opt input:focus-visible, .chk input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.chk { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+.chk input { accent-color: var(--primary, #6750A4); margin: 0; }
+.opt { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border, #8886); cursor: pointer; align-items: flex-start; }
+.opt input { flex: none; margin: 3px 0 0; accent-color: var(--primary, #6750A4); }
+.opt b { display: block; font-weight: 600; }
+.opt span span { display: block; color: var(--muted-foreground, GrayText); }
+.opt code { display: block; margin-top: 2px; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--muted-foreground, GrayText); overflow-wrap: anywhere; }
+#readout { font-variant-numeric: tabular-nums; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <section id="phone" class="pal" data-theme="dark" aria-label="Player">
+      <div class="backdrop art"></div>
+      <div id="full" class="front">
+        <button id="handle" aria-label="Close player"><i></i></button>
+        <div id="body">
+          <div class="coverBox"><div class="art"></div></div>
+          <div id="row" data-look="today">
+            <div id="text">
+              <b id="title" class="clip">Se Thelo</b>
+              <button id="artist" aria-label="Roller Sis, open artist"><span class="clip">Roller Sis</span></button>
+            </div>
+            <button class="btn" aria-label="Add to liked songs"><svg data-icon="favorite_outline"></svg></button>
+            <button class="btn" aria-label="More options"><svg data-icon="more_vert"></svg></button>
+          </div>
+          <div class="seek"><div class="line"></div><div class="times"><span>1:37</span><span>4:06</span></div></div>
+          <div class="controls">
+            <button class="skip" aria-label="Previous"><svg data-icon="skip_previous"></svg></button>
+            <button id="play" aria-label="Pause"><svg data-icon="pause"></svg></button>
+            <button class="skip" aria-label="Next"><svg data-icon="skip_next"></svg></button>
+          </div>
+        </div>
+      </div>
+      <div id="tap" hidden></div>
+      <div class="guide" id="gText" hidden></div>
+      <div class="guide b" id="gBtn" hidden></div>
+      <div id="toast" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div class="panel">
+    <p class="hint">The guides show the center of the title and artist text (<i class="key"></i>blue) and the center of the Like and More buttons (<i class="key b"></i>red). The dashed box is the artist tap area. Tap the artist name on the phone to try it. Raise the font size to see how each version holds up.</p>
+    <div class="bar">
+      <div class="pair"><span id="themeLabel">Phone</span>
+      <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+        <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </div></div>
+      <div class="pair"><span id="fsLabel">Font size</span>
+      <div class="seg" role="radiogroup" aria-labelledby="fsLabel">
+        <label><input type="radio" name="fs" value="1" checked><span>100%</span></label>
+        <label><input type="radio" name="fs" value="1.3"><span>130%</span></label>
+        <label><input type="radio" name="fs" value="2"><span>200%</span></label>
+      </div></div>
+    </div>
+    <div class="bar">
+      <label class="chk"><input type="checkbox" id="guides" checked>Guides</label>
+      <label class="chk"><input type="checkbox" id="tapArea" checked>Tap area</label>
+      <span>Buttons are <span id="readout"></span></span>
+    </div>
+    <div role="radiogroup" aria-label="Proposal" id="looks"></div>
+    <p class="hint">Limits: the font is the system sans, not Allo, so line heights match the app but glyph positions differ a little.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+const ICONS = {
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+  skip_next: 'M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  skip_previous: 'M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  favorite_outline: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92zM17.21 5.97l-0.62-0.19-0.73-0.07-0.72 0.03-0.44 0.09-0.3 0.14-0.49 0.4c-0.04 0.03-0.07 0.06-0.12 0.09-0.04 0.03-0.08 0.06-0.12 0.08l-0.17 0.12c-0.11 0.07-0.22 0.14-0.34 0.19-0.12 0.05-0.24 0.1-0.37 0.13l-0.12 0.03c-0.16 0.05-0.32 0.08-0.49 0.09-0.17 0.01-0.33 0-0.5-0.02l-0.12-0.02c-0.14-0.02-0.27-0.04-0.4-0.09-0.13-0.04-0.26-0.1-0.38-0.16l-0.16-0.07c-0.06-0.03-0.12-0.06-0.17-0.1-0.06-0.03-0.11-0.07-0.17-0.11l-0.58-0.41-0.45-0.23-0.5-0.13-0.64-0.05-0.7 0.07-0.62 0.19-0.56 0.31-0.49 0.4-0.41 0.5-0.31 0.56-0.19 0.62-0.07 0.67 0.07 0.67 0.2 0.63 0.31 0.57 0.48 0.58 6.18 6.18 6.2-6.19 0.47-0.58 0.31-0.57 0.19-0.61 0.07-0.67-0.07-0.68-0.19-0.62-0.31-0.56-0.41-0.5-0.49-0.4z',
+  more_vert: 'M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z',
+};
+const LOOKS = {
+  today: { name: 'Today', text: 'The artist line is at least 48dp tall so it is easy to tap. Its empty space under the name counts in the row, so the buttons center on the title plus that space and sit about 6dp low.', code: 'Box(Modifier.heightIn(min = 48.dp).clickable(…)) { MarqueeText(artist) }' },
+  lift: { name: 'A · Raise the buttons', text: 'Keeps the 48dp artist line and the layout. The Like and More buttons get bottom padding equal to the empty space under the artist, which moves their center up by half of it. At 200% font size the artist line fills 48dp and the padding drops to 0.', code: 'val lift = ((48.dp - bodyLarge.lineHeight.toDp()) / 2).coerceAtLeast(0.dp); Modifier.padding(bottom = lift).size(48.dp)' },
+  tight: { name: 'B · Drop the minimum height', text: 'The artist line is only as tall as its text, so the row centers on the visible text. The title and artist sit closer, and the row is 12dp shorter. Compose still extends the tap area to 48dp around the name, but Accessibility Scanner measures the smaller bounds.', code: 'Box(Modifier.clickable(…)) { MarqueeText(artist) }' },
+};
+const $ = id => document.getElementById(id);
+const phone = $('phone'), row = $('row');
+const state = { look: 'today' };
+let toastTimer = 0;
+
+function Lift() {
+  const fs = parseFloat(getComputedStyle(phone).getPropertyValue('--fs'));
+  return Math.max(0, (48 - 24 * fs) / 2);
+}
+function Apply() {
+  row.dataset.look = state.look;
+  const lift = state.look === 'lift' ? Lift() : 0;
+  for (const b of row.querySelectorAll('.btn')) b.style.marginBottom = lift + 'px';
+  Measure();
+}
+function Measure() {
+  const p = phone.getBoundingClientRect();
+  const title = $('title').getBoundingClientRect(), name = $('artist').firstChild.getBoundingClientRect(), btn = row.querySelector('.btn').getBoundingClientRect();
+  const textCenter = (title.top + name.bottom) / 2 - p.top, btnCenter = (btn.top + btn.bottom) / 2 - p.top;
+  const art = $('artist'), r = art.getBoundingClientRect();
+  const tapH = Math.max(48, r.height), tapTop = (r.top + r.bottom) / 2 - tapH / 2 - p.top;
+  Object.assign($('tap').style, { left: r.left - p.left + 'px', top: tapTop + 'px', width: r.width + 'px', height: tapH + 'px' });
+  $('tap').hidden = !$('tapArea').checked;
+  $('gText').style.top = textCenter + 'px';
+  $('gBtn').style.top = btnCenter + 'px';
+  $('gText').hidden = $('gBtn').hidden = !$('guides').checked;
+  const off = btnCenter - textCenter;
+  $('readout').textContent = Math.abs(off) < .5 ? 'centered on the text' : `${Math.abs(off).toFixed(1)}dp ${off > 0 ? 'low' : 'high'}`;
+  return { off, tapH };
+}
+
+$('artist').addEventListener('click', () => {
+  const t = $('toast');
+  t.textContent = 'Open artist: Roller Sis';
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 1200);
+});
+function SetLook(look) {
+  state.look = look;
+  document.querySelector(`[name="look"][value="${look}"]`).checked = true;
+  Apply();
+}
+function SetFs(fs) {
+  phone.style.setProperty('--fs', fs);
+  document.querySelector(`[name="fs"][value="${fs}"]`).checked = true;
+  Apply();
+}
+function SetTheme(theme) {
+  phone.dataset.theme = theme;
+  document.querySelector(`[name="theme"][value="${theme}"]`).checked = true;
+}
+$('looks').innerHTML = Object.entries(LOOKS).map(([look, { name, text, code }]) =>
+  `<label class="opt"><input type="radio" name="look" value="${look}"><span><b>${name}</b><span>${text}</span><code>${code}</code></span></label>`).join('');
+for (const input of document.querySelectorAll('[name="look"]')) input.addEventListener('change', () => SetLook(input.value));
+for (const input of document.querySelectorAll('[name="fs"]')) input.addEventListener('change', () => SetFs(input.value));
+for (const input of document.querySelectorAll('[name="theme"]')) input.addEventListener('change', () => SetTheme(input.value));
+for (const id of ['guides', 'tapArea']) $(id).addEventListener('change', Measure);
+addEventListener('resize', Measure);
+
+function SelfTest() {
+  const Check = (ok, name) => { if (!ok) throw new Error('selftest failed: ' + name); };
+  SetFs('1');
+  SetLook('today');
+  Check(Math.abs(Measure().off - 6) < .6, 'today: buttons 6dp low');
+  for (const fs of ['1', '1.3', '2']) {
+    SetFs(fs);
+    for (const look of ['lift', 'tight']) {
+      SetLook(look);
+      const { off, tapH } = Measure();
+      Check(Math.abs(off) < .6, `${look} at ${fs}: buttons centered (${off.toFixed(2)})`);
+      Check(tapH >= 48, `${look} at ${fs}: 48dp tap area`);
+    }
+  }
+  SetFs('2');
+  SetLook('today');
+  Check(Math.abs(Measure().off) < .6, 'today at 200%: artist fills 48dp');
+  SetFs('1');
+  SetLook('lift');
+  document.title = 'selftest ok';
+}
+
+function Icon(svg, name) {
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<path fill-rule="evenodd" d="${ICONS[name]}"/>`;
+}
+for (const svg of document.querySelectorAll('svg[data-icon]')) Icon(svg, svg.dataset.icon);
+
+const hash = location.hash;
+if (hash.includes('light')) SetTheme('light');
+const fs = /fs=([\d.]+)/.exec(hash);
+if (fs && ['1', '1.3', '2'].includes(fs[1])) SetFs(fs[1]);
+const picked = /look=(\w+)/.exec(hash);
+SetLook(picked && LOOKS[picked[1]] ? picked[1] : 'today');
+if (hash.includes('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+})();
+</script>
+</html>

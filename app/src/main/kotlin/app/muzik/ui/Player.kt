@@ -1129,11 +1129,7 @@ private fun Playing(
             AnimatedContent(current, Modifier.weight(1f), transitionSpec = { trackSlide(cover = false) }, contentKey = { it.track.id }, label = "title") { page ->
                 Column(Modifier.fillMaxWidth()) {
                     MarqueeText(page.track.title, MaterialTheme.typography.headlineMediumEmphasized)
-                    Box(
-                        Modifier.heightIn(min = 48.dp)
-                            .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Open artist") { openArtist(page.track) },
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
+                    Box(Modifier.clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Open artist") { openArtist(page.track) }) {
                         MarqueeText(page.track.artist, MaterialTheme.typography.bodyLarge, onContainer.copy(alpha = 0.8f))
                     }
                 }
