@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0
+
+- If a song requires YouTube Music Premium, Muzik tries a matching public upload for playback and downloads.
+- Player buttons give haptic feedback, and the player sheet gives feedback when a drag crosses the point where releasing opens or closes it.
+
+Requires Android 8.0 or later. Install `muzik-1.8.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 1.7.0
 
 - More controls give a short vibration: Shuffle, Repeat, Follow, search filters, sort, the Lyrics and Queue buttons, the seek bar ends, lyric timing, and the sleep timer.
