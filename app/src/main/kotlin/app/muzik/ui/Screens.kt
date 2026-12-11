@@ -2144,7 +2144,7 @@ private fun TrackListScreen(
             if (tracks.isEmpty()) full("empty") { Message(empty) } else {
                 full("actions") {
                     PlayButtons(onPlay = { model.play(sorted) }, onShuffle = { model.play(sorted.shuffled()) }) {
-                        if (downloads) PlayExtra(R.drawable.ic_more_vert, "More for downloads") { menu = true }
+                        if (downloads) PlayExtra(R.drawable.ic_more_vert, "More for downloads", menu = true) { menu = true }
                     }
                 }
                 full("sort") { SortButtons(sort) { sort = it } }
@@ -2230,9 +2230,13 @@ private fun PlayButtons(
 }
 
 @Composable
-private fun PlayExtra(icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun PlayExtra(icon: Int, label: String, enabled: Boolean = true, menu: Boolean = false, onClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
     WithTooltip(label) {
-        FilledTonalIconButton(onClick, modifier = Modifier.size(ButtonDefaults.MediumContainerHeight), enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+        FilledTonalIconButton({
+            if (menu) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        }, modifier = Modifier.size(ButtonDefaults.MediumContainerHeight), enabled = enabled, shapes = IconButtonDefaults.shapes()) {
             Icon(painterResource(icon), label)
         }
     }
@@ -2477,7 +2481,7 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
             }
             full("actions") {
                 PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
-                    PlayExtra(R.drawable.ic_more_vert, "More for $name") { menu = true }
+                    PlayExtra(R.drawable.ic_more_vert, "More for $name", menu = true) { menu = true }
                 }
             }
             if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") }
