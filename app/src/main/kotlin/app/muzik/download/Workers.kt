@@ -21,6 +21,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -67,10 +68,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val target = app.downloadFile(id)
         if (!target.exists()) {
             try {
-                withContext(Dispatchers.IO) { fetchInChunks(app.http, YouTube.audio(id, m4aOnly = true).url, target) }
+                withContext(Dispatchers.IO) { fetchInChunks(app.http, YouTube.audio(track, m4aOnly = true).url, target) }
             } catch (cause: CancellationException) {
                 discardIfRemoved(app, id, target)
                 throw cause
+            } catch (cause: ContentNotAvailableException) {
+                partialFile(target).delete()
+                app.dao.setDownloadState(id, DownloadState.FAILED)
+                return Result.failure()
             } catch (_: Exception) {
                 if (runAttemptCount < 2) return Result.retry()
                 partialFile(target).delete()

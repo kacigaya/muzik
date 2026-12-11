@@ -14,6 +14,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
@@ -180,6 +181,7 @@ suspend fun runSleepTimer(sleep: MutableStateFlow<Sleep>, now: () -> Long, pause
 
 private const val AUDIO_CACHE_BYTES = 256L * 1024 * 1024
 private const val ITAG_KEY = "muzik-itag"
+private const val VIDEO_KEY = "muzik-video"
 
 @OptIn(UnstableApi::class)
 fun openAudioCache(context: Context): Cache =
@@ -190,11 +192,20 @@ fun openAudioCache(context: Context): Cache =
 class AudioResolver(
     private val downloadFile: (String) -> File,
     openCache: () -> Cache,
-    private val lookup: (String) -> AudioSource = { YouTube.audio(it, m4aOnly = false) },
+    private val lookup: (String, Track?) -> AudioSource = { id, track ->
+        if (track == null) YouTube.audio(id, m4aOnly = false) else YouTube.audio(track, m4aOnly = false)
+    },
 ) {
     val cache by lazy(openCache)
     private val sources = ConcurrentHashMap<String, AudioSource>()
     private val pending = ConcurrentHashMap<String, Any>()
+    private val tracks = ConcurrentHashMap<String, Track>()
+
+    /** The service reports its queue, so the lookup can search for premium-only tracks by title. */
+    fun remember(tracks: List<Track>) {
+        this.tracks.keys.retainAll(tracks.map { it.id }.toHashSet())
+        for (track in tracks) this.tracks[track.id] = track
+    }
 
     fun resolve(spec: DataSpec): DataSpec {
         if (spec.uri.scheme != SCHEME) return spec
@@ -202,10 +213,13 @@ class AudioResolver(
         val file = downloadFile(id)
         if (file.exists()) return spec.withUri(Uri.fromFile(file))
         if (!cached(id, spec.position, spec.length)) {
-            val itag = source(id).itag.toLong()
-            if (cachedItag(id) != itag) {
+            val source = source(id)
+            if (cachedItag(id) != source.itag.toLong() || cachedVideo(id) != source.videoId) {
                 cache.removeResource(id)
-                cache.applyContentMetadataMutations(id, ContentMetadataMutations().set(ITAG_KEY, itag))
+                cache.applyContentMetadataMutations(
+                    id,
+                    ContentMetadataMutations().set(ITAG_KEY, source.itag.toLong()).set(VIDEO_KEY, source.videoId),
+                )
             }
         }
         return spec.buildUpon().setKey(id).build()
@@ -215,7 +229,9 @@ class AudioResolver(
         if (spec.uri.scheme != SCHEME) return spec
         val id = idOf(spec)
         val source = source(id)
-        if (cachedItag(id) != source.itag.toLong()) throw IOException("Cached audio has another format.")
+        if (cachedItag(id) != source.itag.toLong() || cachedVideo(id) != source.videoId) {
+            throw IOException("Cached audio is from another upload.")
+        }
         return spec.withUri(source.url.toUri())
     }
 
@@ -237,7 +253,7 @@ class AudioResolver(
             synchronized(lock) {
                 fresh(id)?.let { return it }
                 val source = try {
-                    lookup(id)
+                    lookup(id, tracks[id])
                 } catch (cause: Exception) {
                     throw IOException("Could not resolve audio.", cause)
                 }
@@ -252,6 +268,8 @@ class AudioResolver(
     private fun idOf(spec: DataSpec) = spec.uri.lastPathSegment?.takeIf { VIDEO_ID.matches(it) } ?: throw IllegalArgumentException("Invalid track.")
 
     private fun cachedItag(id: String) = cache.getContentMetadata(id).get(ITAG_KEY, C.INDEX_UNSET.toLong())
+
+    private fun cachedVideo(id: String) = cache.getContentMetadata(id).get(VIDEO_KEY, "")
 
     private fun cached(id: String, position: Long, length: Long): Boolean {
         val total = ContentMetadata.getContentLength(cache.getContentMetadata(id))
@@ -303,6 +321,13 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
 
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                val window = Timeline.Window()
+                val tracks = (0 until timeline.windowCount).map { timeline.getWindow(it, window).mediaItem.toTrack() }
+                queue.value = tracks
+                app.resolver.remember(tracks)
+            }
+
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && app.sleep.value == Sleep.EndOfTrack) {
                     app.sleep.value = Sleep.Off
@@ -324,9 +349,6 @@ class PlaybackService : MediaLibraryService() {
                         events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION),
                     )
                     if (track != null) scope.launch { app.dao.recordPlay(track) }
-                }
-                if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
-                    queue.value = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
                 }
                 if (player.isPlaying && events.containsAny(
                         Player.EVENT_IS_PLAYING_CHANGED,

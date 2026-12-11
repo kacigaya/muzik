@@ -31,7 +31,10 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
+import org.schabi.newpipe.extractor.exceptions.YoutubeMusicPremiumContentException
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.search.SearchInfo
@@ -42,6 +45,8 @@ import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+import java.text.Normalizer
 
 data class SearchResults(
     val songs: List<Track>,
@@ -52,15 +57,25 @@ data class SearchResults(
 
 data class ArtistPage(val songs: List<Track>, val albums: List<MusicCollection>)
 
-data class AudioSource(val url: String, val expiresAt: Long, val itag: Int)
+data class AudioSource(val url: String, val expiresAt: Long, val itag: Int, val videoId: String)
 
 private const val MAX_COLLECTION_TRACKS = 1000
 private const val MAX_CACHED_COVERS = 512
+private const val MAX_ALTERNATE_TRIES = 6
+private const val MAX_CACHED_ALTERNATES = 256
+
+/** Whole albums can be YouTube Music Premium only; play a matching public upload instead. */
+private val ALTERNATE_REJECTS = setOf(
+    "slowed", "reverb", "nightcore", "sped", "hour", "hours", "live", "cover", "covers",
+    "remix", "instrumental", "karaoke", "reaction",
+)
+private const val MAX_ALTERNATE_DRIFT = 60L
 
 object YouTube {
     const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
     val mediaUserAgent: String get() = YoutubeParsingHelper.getVisionOsUserAgent(null)
     private val covers = LinkedHashMap<String, String>()
+    private val alternates = LinkedHashMap<String, List<String>>()
 
     fun init(client: OkHttpClient) = NewPipe.init(OkHttpDownloader(client))
 
@@ -198,7 +213,45 @@ object YouTube {
         val stream = bestAudio(info.audioStreams, m4aOnly) ?: error("No playable audio.")
         val expire = stream.content.toUri().getQueryParameter("expire")?.toLongOrNull()
         val expiresAt = minOf(System.currentTimeMillis() + 60 * 60_000, (expire ?: Long.MAX_VALUE / 1000) * 1000 - 60_000)
-        return AudioSource(stream.content, expiresAt, stream.itag)
+        return AudioSource(stream.content, expiresAt, stream.itag, id)
+    }
+
+    fun audio(track: Track, m4aOnly: Boolean): AudioSource = try {
+        audio(track.id, m4aOnly)
+    } catch (cause: YoutubeMusicPremiumContentException) {
+        alternateAudio(track, m4aOnly, cause)
+    }
+
+    private fun alternateAudio(track: Track, m4aOnly: Boolean, cause: YoutubeMusicPremiumContentException): AudioSource {
+        val ids = alternateIds(track) ?: throw cause
+        for (id in ids) {
+            try {
+                val source = audio(id, m4aOnly)
+                synchronized(alternates) { alternates[track.id] = listOf(id) + ids.filterNot { it == id } }
+                return source
+            } catch (_: ContentNotAvailableException) {
+            } catch (_: IllegalStateException) {
+            }
+        }
+        throw cause
+    }
+
+    private fun alternateIds(track: Track): List<String>? {
+        synchronized(alternates) { alternates[track.id] }?.let { return it }
+        val picks = try {
+            alternatePicks(track, videoSearch(alternateQuery(track)))
+        } catch (cause: SignInConfirmNotBotException) {
+            throw cause
+        } catch (cause: ReCaptchaException) {
+            throw cause
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        synchronized(alternates) {
+            alternates[track.id] = picks
+            if (alternates.size > MAX_CACHED_ALTERNATES) alternates.remove(alternates.keys.first())
+        }
+        return picks
     }
 
     private suspend fun searchItems(query: String, filter: String) = withContext(Dispatchers.IO) {
@@ -212,6 +265,46 @@ fun bestAudio(streams: List<AudioStream>, m4aOnly: Boolean): AudioStream? = stre
     .filter { !m4aOnly || it.format == MediaFormat.M4A }
     .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
     .maxByOrNull { it.averageBitrate }
+
+private fun alternateQuery(track: Track): String =
+    listOf(track.artist.takeUnless { it.isBlank() || it == "Unknown artist" }, track.title)
+        .filterNotNull().joinToString(" ")
+
+private fun videoSearch(query: String): List<StreamInfoItem> {
+    val service = ServiceList.YouTube
+    return SearchInfo.getInfo(service, service.searchQHFactory.fromQuery(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), ""))
+        .relatedItems.filterIsInstance<StreamInfoItem>()
+}
+
+internal fun alternatePicks(track: Track, items: List<StreamInfoItem>): List<String> {
+    val words = normalizedWords(track.title)
+    if (words.isEmpty() || (words.size <= 2 && track.durationSeconds == 0L)) return emptyList()
+    val artist = track.artist.takeUnless { it.isBlank() || it == "Unknown artist" }?.let(::normalizedWords)
+    val rejects = ALTERNATE_REJECTS - words - (artist ?: emptySet())
+    val wanted = track.durationSeconds
+    data class Pick(val id: String, val fromArtist: Boolean, val diff: Long)
+    return items.mapNotNull item@{ item ->
+        if (item.streamType == StreamType.LIVE_STREAM) return@item null
+        val id = item.url?.toHttpUrlOrNull()?.queryParameter("v")?.takeIf { VIDEO_ID.matches(it) } ?: return@item null
+        val name = normalizedWords(item.name)
+        val uploader = normalizedWords(item.uploaderName.orEmpty())
+        if (words.any { it !in name } || artist?.any { it !in name && it !in uploader } == true) return@item null
+        if ((name + uploader).any { it in rejects }) return@item null
+        val duration = item.duration.coerceAtLeast(0)
+        val diff = if (wanted > 0 && duration > 0) {
+            val drift = kotlin.math.abs(duration - wanted)
+            if (drift > MAX_ALTERNATE_DRIFT || duration !in wanted * 7 / 10..wanted * 14 / 10) return@item null
+            drift
+        } else {
+            Long.MAX_VALUE
+        }
+        Pick(id, artist?.all { it in uploader } == true, diff)
+    }.sortedWith(compareBy({ !it.fromArtist }, { it.diff })).take(MAX_ALTERNATE_TRIES).map { it.id }
+}
+
+private fun normalizedWords(value: String): Set<String> = Normalizer.normalize(value, Normalizer.Form.NFD)
+    .replace(Regex("\\p{Mn}+"), "").lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
+    .filter { it.isNotBlank() }.toSet()
 
 private fun bestImage(images: List<Image>): String? =
     images.maxByOrNull { it.width * it.height }?.url?.takeIf { it.startsWith("https://") }
