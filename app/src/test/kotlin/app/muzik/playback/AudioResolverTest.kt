@@ -11,6 +11,7 @@ import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import app.muzik.data.AudioSource
+import app.muzik.data.Track
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -32,16 +33,19 @@ class AudioResolverTest {
     private lateinit var cache: SimpleCache
     private lateinit var downloads: File
     private val lookups = mutableListOf<String>()
+    private val seenTracks = mutableListOf<Track?>()
     private var itag = 251
+    private var upload: String? = null
     private lateinit var resolver: AudioResolver
 
     @Before
     fun setUp() {
         cache = SimpleCache(folder.newFolder("audio"), NoOpCacheEvictor(), StandaloneDatabaseProvider(RuntimeEnvironment.getApplication()))
         downloads = folder.newFolder("downloads")
-        resolver = AudioResolver({ File(downloads, "$it.m4a") }, { cache }) {
-            lookups += it
-            AudioSource("https://rr1.googlevideo.com/videoplayback?id=$it&itag=$itag", System.currentTimeMillis() + 60_000, itag)
+        resolver = AudioResolver({ File(downloads, "$it.m4a") }, { cache }) { id, track ->
+            lookups += id
+            seenTracks += track
+            AudioSource("https://rr1.googlevideo.com/videoplayback?id=$id&itag=$itag", System.currentTimeMillis() + 60_000, itag, upload ?: id)
         }
     }
 
@@ -79,6 +83,17 @@ class AudioResolverTest {
     }
 
     @Test
+    fun dropsCachedBytesOfAnotherUpload() {
+        resolver.resolve(spec(ID))
+        cacheBytes(4_096)
+        upload = OTHER_ID
+        resolver.forget()
+        resolver.resolve(spec(ID, position = 8_192))
+        assertEquals(0, cache.getCachedBytes(ID, 0, 4_096))
+        assertEquals("https://rr1.googlevideo.com/videoplayback?id=$ID&itag=251", resolver.resolveStream(spec(ID)).uri.toString())
+    }
+
+    @Test
     fun refusesMissingSpanOfAnotherFormat() {
         cacheBytes(4_096)
         val resolved = resolver.resolve(spec(ID))
@@ -101,6 +116,22 @@ class AudioResolverTest {
         assertEquals(emptyList<String>(), lookups)
     }
 
+    @Test
+    fun passesRememberedTrackToLookup() {
+        val track = Track(ID, "Alunissons", "Nekfeu", null, null, 279)
+        resolver.remember(listOf(track, track.copy(id = OTHER_ID)))
+        resolver.resolve(spec(ID))
+        assertEquals(listOf(track), seenTracks)
+    }
+
+    @Test
+    fun forgetsTracksOutsideTheQueue() {
+        resolver.remember(listOf(Track(ID, "Alunissons", "Nekfeu", null, null, 279)))
+        resolver.remember(listOf(Track(OTHER_ID, "Cheum", "Nekfeu", null, null, 197)))
+        resolver.resolve(spec(ID))
+        assertEquals(listOf<Track?>(null), seenTracks)
+    }
+
     private fun cacheBytes(size: Int, length: Long = C.LENGTH_UNSET.toLong()) {
         cache.applyContentMetadataMutations(ID, ContentMetadataMutations().set("muzik-itag", 251L))
         val bytes = ByteArray(size) { it.toByte() }
@@ -111,5 +142,6 @@ class AudioResolverTest {
 
     private companion object {
         const val ID = "dQw4w9WgXcQ"
+        const val OTHER_ID = "9XOy4j6yOA4"
     }
 }

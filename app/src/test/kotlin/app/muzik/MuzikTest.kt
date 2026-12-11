@@ -23,9 +23,12 @@ import app.muzik.data.artworkUrl
 import app.muzik.data.bestAudio
 import app.muzik.data.channelId
 import app.muzik.data.artistAlbums
+import app.muzik.data.alternatePicks
 import app.muzik.data.currentLine
 import app.muzik.data.parseLrc
 import app.muzik.download.FollowStatus
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 import app.muzik.download.contentRangeTotal
 import app.muzik.download.followStatus
 import app.muzik.download.fetchInChunks
@@ -409,5 +412,129 @@ class MuzikTest {
         assertEquals(true, isDarkBand(IntArray(100) { 0xFF050505.toInt() }))
         assertEquals(false, isDarkBand(IntArray(100) { if (it < 50) 0xFF000000.toInt() else 0xFF8899AA.toInt() }))
         assertEquals(true, isDarkBand(IntArray(0)))
+    }
+
+    private fun video(id: String, title: String, uploader: String, duration: Long) =
+        StreamInfoItem(0, "https://www.youtube.com/watch?v=$id", title, StreamType.VIDEO_STREAM).apply {
+            uploaderName = uploader
+            this.duration = duration
+        }
+
+    @Test
+    fun picksPublicUploadsForAPremiumTrack() {
+        val track = Track("9XOy4j6yOA4", "Alunissons", "Nekfeu", "Les étoiles vagabondes : expansion", null, 279)
+        assertEquals(
+            listOf("9WYztTUOh7g", "G2wFugf2MvQ", "ZDDGdq-hawI", "_YaN-EG2Dx8"),
+            alternatePicks(
+                track,
+                listOf(
+                    video("9WYztTUOh7g", "Nekfeu  Alunissons (AMV)", "Optical Melody", 260),
+                    video("G2wFugf2MvQ", "Nekfeu - Alunissons ( Clip + Paroles )", "Life In Song", 240),
+                    video("ZDDGdq-hawI", "Nekfeu-Alunissons", "JB Rap", 237),
+                    video("_YaN-EG2Dx8", "Nekfeu - Alunissons - (AUDIO - LYRICS)", "KYLLAW LYRICS", 231),
+                    video("PbVux2MhHF0", "Nekfeu-Alunissons-[Slowed Down and Reverb]", "BZ Flex", 256),
+                    video("7mK7-f2uMag", "Nekfeu - Alunissons 1h | 1 hour", "1 hour", 3682),
+                    video("o3eVlSlYnqU", "Nekfeu - Alunissons (Clip non officiel)", "YUJYZE ツ", 127),
+                    video("2GTtx0UOLII", "Nekfeu - Programmé", "Nekfeu", 217),
+                    video("short", "Nekfeu - Alunissons", "JB Rap", 237),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun matchesAlternateTitlesWithoutAccentsAndCase() {
+        val track = Track("xj_cC1hcVMk", "L'air du temps", "Nekfeu", null, null, 172)
+        assertEquals(
+            listOf("aaaaaaaaaa1"),
+            alternatePicks(
+                track,
+                listOf(
+                    video("aaaaaaaaaa1", "NEKFEU - L'AIR DU TEMPS (Audio)", "Nekfeu", 168),
+                    video("bbbbbbbbbb2", "L'air du temps", "S-Crew Officiel", 170),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun keepsAlternateDurationsCloseToTheTrack() {
+        val track = Track("u_Q9zIwC0uA", "Cheum", "Nekfeu", null, null, 197)
+        assertEquals(
+            listOf("aaaaaaaaaa1", "eeeeeeeeee5", "bbbbbbbbbb2"),
+            alternatePicks(
+                track,
+                listOf(
+                    video("aaaaaaaaaa1", "Nekfeu - Cheum (Audio)", "Nekfeu", 150),
+                    video("eeeeeeeeee5", "Nekfeu - Cheum", "JB Rap", 250),
+                    video("bbbbbbbbbb2", "Nekfeu - Cheum", "JB Rap", 0),
+                    video("cccccccccc3", "Nekfeu - Cheum", "JB Rap", 300),
+                    video("dddddddddd4", "Nekfeu - Cheum", "JB Rap", 117),
+                    video("ffffffffff6", "Nekfeu - Cheum", "JB Rap", 260),
+                ),
+            ),
+        )
+        val untimed = track.copy(id = "aaaaaaaaaa1", title = "Les étoiles vagabondes", durationSeconds = 0)
+        assertEquals(
+            listOf("aaaaaaaaaa1"),
+            alternatePicks(untimed, listOf(video("aaaaaaaaaa1", "Nekfeu - Les étoiles vagabondes", "JB Rap", 9999))),
+        )
+    }
+
+    @Test
+    fun rejectsLiveStreamsAndShortTitlesWithoutADuration() {
+        assertEquals(
+            emptyList<String>(),
+            alternatePicks(
+                Track("9XOy4j6yOA4", "Alunissons", "Nekfeu", null, null, 279),
+                listOf(
+                    StreamInfoItem(0, "https://www.youtube.com/watch?v=9WYztTUOh7g", "Nekfeu - Alunissons (Live)", StreamType.LIVE_STREAM)
+                        .apply { uploaderName = "Nekfeu"; duration = 280 },
+                ),
+            ),
+        )
+        assertEquals(
+            emptyList<String>(),
+            alternatePicks(Track("K65a_7gSBug", "Intro", "Nekfeu", null, null, 0), listOf(video("9WYztTUOh7g", "Nekfeu - Intro", "Nekfeu", 222))),
+        )
+    }
+
+    @Test
+    fun allowsRejectWordsThatAreInTheTrackTitle() {
+        val track = Track("X79IUVicoqM", "Écrire (Live)", "Nekfeu", null, null, 222)
+        assertEquals(
+            listOf("aaaaaaaaaa1"),
+            alternatePicks(
+                track,
+                listOf(
+                    video("aaaaaaaaaa1", "Nekfeu - Écrire (Live) (Audio)", "Nekfeu", 210),
+                    video("bbbbbbbbbb2", "Nekfeu - Écrire (cover)", "JB Rap", 210),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun allowsRejectWordsThatAreInTheArtistName() {
+        val track = Track("aaaaaaaaaa1", "Selling the Drama", "Live", null, null, 222)
+        assertEquals(
+            listOf("aaaaaaaaaa1"),
+            alternatePicks(track, listOf(video("aaaaaaaaaa1", "Live - Selling the Drama (Audio)", "Live", 220))),
+        )
+    }
+
+    @Test
+    fun prefersTheArtistsOwnUpload() {
+        val track = Track("9XOy4j6yOA4", "Alunissons", "Nekfeu", null, null, 279)
+        assertEquals(
+            listOf("aaaaaaaaaa1", "bbbbbbbbbb2"),
+            alternatePicks(
+                track,
+                listOf(
+                    video("bbbbbbbbbb2", "Nekfeu - Alunissons - (AUDIO - LYRICS)", "KYLLAW LYRICS", 240),
+                    video("aaaaaaaaaa1", "Nekfeu - Alunissons (Audio)", "Nekfeu", 231),
+                ),
+            ),
+        )
     }
 }

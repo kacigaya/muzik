@@ -39,6 +39,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -76,7 +77,10 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
         YouTube.init(http)
         database = Room.databaseBuilder(this, MuzikDatabase::class.java, "muzik.db").build()
         lyrics = LyricsRepository(http, "Muzik/${BuildConfig.VERSION_NAME} ( https://github.com/kacigaya/muzik )", downloadsDir)
-        resolver = AudioResolver(::downloadFile, { openAudioCache(this) })
+        resolver = AudioResolver(::downloadFile, { openAudioCache(this) }) { id, track ->
+            val known = track ?: runBlocking { dao.track(id) }
+            if (known == null) YouTube.audio(id, m4aOnly = false) else YouTube.audio(known, m4aOnly = false)
+        }
         updates = Updates(this, http, "Muzik/${BuildConfig.VERSION_NAME}")
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(RELEASES_CHANNEL, "New tracks", NotificationManager.IMPORTANCE_DEFAULT),
