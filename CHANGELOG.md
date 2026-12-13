@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+
+- The mini player shows the color of the song's cover again. The blurred cover appears as you open the player.
+- When the player opens, Previous, Next, the song title, and the artist move into place with the cover and the Play button.
+
+Requires Android 8.0 or later. Install `muzik-1.9.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 1.8.1
 
 - When a song requires YouTube Music Premium, Muzik prefers artist uploads and skips videos labeled as concert recordings. This applies to playback and downloads.
