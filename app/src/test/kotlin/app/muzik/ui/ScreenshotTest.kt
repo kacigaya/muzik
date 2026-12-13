@@ -745,9 +745,9 @@ class ScreenshotTest : ScreenshotCase() {
         runBlocking { dao.addToPlaylist(dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
         show()
         openTab("Library")
-        compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
+        awaitRoom { compose.onAllNodes(hasText("4 songs · 14 min")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Road trip").performClick()
-        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        awaitRoom { compose.onAllNodes(hasText("Lanterns")).fetchSemanticsNodes().isNotEmpty() }
         capture("playlist")
         compose.onNodeWithContentDescription("More for Road trip").performClick()
         capture("playlist_menu", wholeScreen = true)

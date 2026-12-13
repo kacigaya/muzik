@@ -547,6 +547,22 @@ class MuzikTest {
     }
 
     @Test
+    fun prefersMoreViewsWithinTheSameUploadGroupThenBreaksTiesByDuration() {
+        val track = Track("9XOy4j6yOA4", "Alunissons", "Nekfeu", null, null, 279)
+        val videos = listOf(
+            video("eeeeeeeeee5", "Nekfeu - Alunissons", "Fans", 279).apply { viewCount = 1_000_000 },
+            video("dddddddddd4", "Nekfeu - Alunissons (Audio)", "Fans", 279).apply { viewCount = -1 },
+            video("cccccccccc3", "Nekfeu - Alunissons (Audio)", "Fans", 278).apply { viewCount = 100 },
+            video("bbbbbbbbbb2", "Nekfeu - Alunissons (Audio)", "Fans", 270).apply { viewCount = 500 },
+            video("aaaaaaaaaa1", "Nekfeu - Alunissons (Audio)", "Fans", 275).apply { viewCount = 500 },
+        )
+        assertEquals(
+            listOf("aaaaaaaaaa1", "bbbbbbbbbb2", "cccccccccc3", "dddddddddd4", "eeeeeeeeee5"),
+            alternatePicks(track, videos),
+        )
+    }
+
+    @Test
     fun prefersArtistThenAudioThenLyricsThenParolesBeforeDuration() {
         val track = Track("9XOy4j6yOA4", "Alunissons", "Nekfeu", null, null, 279)
         assertEquals(
