@@ -7,6 +7,9 @@ import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.SeekableTransitionState
 import app.muzik.data.artworkCandidates
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.lerp
 import coil3.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -63,6 +66,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.Animatable
@@ -203,6 +207,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.RectangleShape
@@ -292,7 +297,8 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
         }
     }
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val scheme = rememberArtworkScheme(state.current?.thumbnail).copy(onPrimaryContainer = if (dark) Color.White else Color(0xFF1D1B20))
+    val tinted = rememberArtworkScheme(state.current?.thumbnail)
+    val scheme = tinted.copy(onPrimaryContainer = if (dark) Color.White else Color(0xFF1D1B20))
     val showMini by remember { derivedStateOf { progress.value < 0.25f } }
     val showFull by remember { derivedStateOf { progress.value > 0f } }
     val expanded by remember { derivedStateOf { progress.value > 0.5f } }
@@ -344,7 +350,11 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                     .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) })
                     .onPlaced { morph.sheet = it },
             ) {
-                CoverBackdrop(state.current?.thumbnail, if (dark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f), Modifier.matchParentSize())
+                CoverBackdrop(
+                    state.current?.thumbnail,
+                    if (dark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f),
+                    Modifier.matchParentSize().graphicsLayer { alpha = coverFade(progress.value) },
+                )
                 if (moving) SeekMorphLine(model, morph, state)
                 if (showFull) {
                     FullPlayer(
@@ -358,9 +368,9 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                     )
                 }
                 if (showMini) {
-                    MiniPlayer(state, model, morph, onOpen = { onOpenChange(true) }, Modifier.graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) })
+                    MiniPlayer(state, model, morph, tinted.onPrimaryContainer, onOpen = { onOpenChange(true) }, Modifier.graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) })
                 }
-                if (moving) SheetMorphOverlay(morph, state)
+                if (moving) SheetMorphOverlay(morph, state, tinted.onPrimaryContainer)
             }
     }
     }
@@ -386,6 +396,8 @@ private fun CoverBackdrop(url: String?, scrim: Color, modifier: Modifier) {
     }
 }
 
+fun coverFade(progress: Float): Float = (progress / 0.5f).coerceIn(0f, 1f)
+
 private class SheetMorph(val progress: () -> Float, val lineHeight: State<Dp>, val lineAlpha: State<Float>, val loading: State<Float>) {
     var sheet: LayoutCoordinates? = null
     val phase = mutableFloatStateOf(0f)
@@ -393,12 +405,23 @@ private class SheetMorph(val progress: () -> Float, val lineHeight: State<Dp>, v
     val mini = mutableStateMapOf<String, Rect>()
     val full = mutableStateMapOf<String, Rect>()
     val scales = HashMap<String, () -> Float>()
+    val drawn = mutableStateSetOf<String>()
 
     fun hidden(key: String): Boolean {
         val p = progress()
-        return p > 0f && p < 1f && key in mini && key in full
+        return p > 0f && p < 1f && key in drawn
     }
 }
+
+@Composable
+private fun MorphDrawn(morph: SheetMorph, key: String) {
+    DisposableEffect(morph, key) {
+        morph.drawn += key
+        onDispose { morph.drawn -= key }
+    }
+}
+
+private val MORPH_PLAYING_KEYS = listOf("seek", "prev", "next", "title")
 
 private fun Modifier.morphSlot(morph: SheetMorph, key: String, mini: Boolean, active: Boolean = true, scale: () -> Float = { 1f }) =
     onGloballyPositioned { coordinates ->
@@ -463,6 +486,7 @@ private fun DrawScope.drawSongLine(
 private fun SeekMorphLine(model: MuzikViewModel, morph: SheetMorph, state: PlayerState) {
     val from = morph.mini["seek"] ?: return
     val to = morph.full["seek"] ?: return
+    MorphDrawn(morph, "seek")
     val positionMs = positionOf(model, state)
     val colors = MaterialTheme.colorScheme
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -499,11 +523,35 @@ private fun SeekMorphLine(model: MuzikViewModel, morph: SheetMorph, state: Playe
 }
 
 @Composable
-private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState) {
+private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, miniContent: Color) {
     val track = state.current ?: return
+    val colors = MaterialTheme.colorScheme
+    val content = { lerp(miniContent, colors.onPrimaryContainer, coverFade(morph.progress())) }
+    for ((slot, next) in listOf("prev" to false, "next" to true)) {
+        val from = morph.mini[slot] ?: continue
+        val to = morph.full[slot] ?: continue
+        val icon = painterResource(if (next) R.drawable.ic_skip_next else R.drawable.ic_skip_previous)
+        val enabled = !next || state.hasNext
+        key(slot) {
+            MorphDrawn(morph, slot)
+            Spacer(
+                Modifier.fillMaxSize().drawBehind {
+                    val p = morph.progress()
+                    val bounds = lerp(from, to, p)
+                    val corner = lerp(bounds.height / 2f, 36.dp.toPx(), p)
+                    drawRoundRect(colors.primaryContainer.copy(alpha = p), bounds.topLeft, bounds.size, CornerRadius(corner))
+                    val side = lerp(24.dp.toPx(), 32.dp.toPx(), p)
+                    translate(bounds.center.x - side / 2f, bounds.center.y - side / 2f) {
+                        with(icon) { draw(Size(side, side), alpha = if (enabled) 1f else 0.38f, colorFilter = ColorFilter.tint(content())) }
+                    }
+                },
+            )
+        }
+    }
     val coverFrom = morph.mini["cover"]
     val coverTo = morph.full["cover"]
     if (coverFrom != null && coverTo != null) {
+        MorphDrawn(morph, "cover")
         val side = coverTo.width.roundToInt().coerceAtLeast(1)
         Artwork(
             track.thumbnail,
@@ -532,9 +580,29 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState) {
             maxPx = PLAYER_COVER_PX,
         )
     }
+    val titleFrom = morph.mini["title"]
+    val titleTo = morph.full["title"]
+    if (titleFrom != null && titleTo != null) {
+        MorphDrawn(morph, "title")
+        val measurer = rememberTextMeasurer()
+        val type = MaterialTheme.typography
+        Spacer(
+            Modifier.fillMaxSize().drawBehind {
+                val p = morph.progress()
+                val bounds = lerp(titleFrom, titleTo, p)
+                val width = Constraints.fixedWidth(bounds.width.roundToInt().coerceAtLeast(0))
+                val color = content()
+                val title = measurer.measure(track.title, lerp(type.titleSmallEmphasized, type.headlineMediumEmphasized, p), TextOverflow.Ellipsis, maxLines = 1, constraints = width)
+                val artist = measurer.measure(track.artist, lerp(type.bodyMedium, type.bodyLarge, p), TextOverflow.Ellipsis, maxLines = 1, constraints = width)
+                drawText(title, color, bounds.topLeft)
+                drawText(artist, color.copy(alpha = lerp(0.75f, 0.8f, p)), bounds.topLeft + Offset(0f, title.size.height.toFloat()))
+            },
+        )
+    }
     val playFrom = morph.mini["play"]
     val playTo = morph.full["play"]
     if (playFrom != null && playTo != null) {
+        MorphDrawn(morph, "play")
         val bounds = { lerp(playFrom, playTo, morph.progress()) }
         Box(
             Modifier
@@ -620,7 +688,7 @@ fun skipDirection(from: Int, to: Int, size: Int, step: Int = 0): Int = when {
 }
 
 @Composable
-private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMorph, onOpen: () -> Unit, modifier: Modifier) {
+private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMorph, content: Color, onOpen: () -> Unit, modifier: Modifier) {
     val track = state.current ?: return
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -654,7 +722,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
         heard.fraction = fraction
     }
     val lineColor = colors.primary
-    val lineTrack = colors.onPrimaryContainer.copy(alpha = 0.16f)
+    val lineTrack = content.copy(alpha = 0.16f)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     LaunchedEffect(state.index, track.id) {
         val target = MiniPage(state.index, track)
@@ -702,7 +770,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
             }
         }
     }
-    CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
+    CompositionLocalProvider(LocalContentColor provides content) {
         Row(
             modifier.fillMaxWidth().height(MINI_PLAYER_HEIGHT)
                 .thresholdHaptics { swiping && incoming != null && page.value > MINI_SWIPE_COMMIT }
@@ -765,6 +833,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                         alpha = if (next == null) 1f else 1f - 0.7f * page.value.coerceIn(0f, 1f)
                     },
                     Modifier.morphSlot(morph, "cover", mini = true, active = next == null),
+                    Modifier.morphSlot(morph, "title", mini = true, active = next == null && state.error == null),
                 )
                 if (next != null) {
                     MiniInfo(
@@ -777,15 +846,15 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                     )
                 }
             }
-            val skip = IconButtonDefaults.iconButtonColors(contentColor = colors.primary)
+            val skip = IconButtonDefaults.iconButtonColors(contentColor = content)
             WithTooltip("Previous track") {
-                IconButton({ skipWith(haptics, model::previous) }, colors = skip) {
+                IconButton({ skipWith(haptics, model::previous) }, Modifier.morphSlot(morph, "prev", mini = true), colors = skip) {
                     Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
                 }
             }
             PlayPause(state, model, Modifier.size(48.dp).morphSlot(morph, "play", mini = true), iconSize = 22.dp, playingCorner = 14.dp)
             WithTooltip("Next track") {
-                IconButton({ skipWith(haptics, model::next) }, enabled = state.hasNext, colors = skip) {
+                IconButton({ skipWith(haptics, model::next) }, Modifier.morphSlot(morph, "next", mini = true), enabled = state.hasNext, colors = skip) {
                     Icon(painterResource(R.drawable.ic_skip_next), "Next track")
                 }
             }
@@ -794,16 +863,16 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
 }
 
 @Composable
-private fun MiniInfo(track: Track, error: String?, modifier: Modifier, cover: Modifier = Modifier) {
+private fun MiniInfo(track: Track, error: String?, modifier: Modifier, cover: Modifier = Modifier, titles: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Row(modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Artwork(track.thumbnail, 48.dp, Modifier.padding(end = 12.dp).then(cover))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).then(titles)) {
             Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (error != null) {
                 Text(error, style = MaterialTheme.typography.bodyMedium, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } else {
-                Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1149,7 +1218,7 @@ private fun Playing(
         }
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AnimatedContent(current, Modifier.weight(1f), transitionSpec = { trackSlide(cover = false) }, contentKey = { it.track.id }, label = "title") { page ->
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().morphSlot(morph, "title", mini = false, active = active && page.track.id == track.id)) {
                     MarqueeText(page.track.title, MaterialTheme.typography.headlineMediumEmphasized)
                     Box(Modifier.clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Open artist") { openArtist(page.track) }) {
                         MarqueeText(page.track.artist, MaterialTheme.typography.bodyLarge, onContainer.copy(alpha = 0.8f))
@@ -1235,7 +1304,7 @@ private fun Playing(
         val seekInteraction = remember { MutableInteractionSource() }
         val seekHaptics = LocalHapticFeedback.current
         var seekEdge by remember { mutableStateOf<Float?>(null) }
-        DisposableEffect(morph) { onDispose { morph.full.remove("seek") } }
+        DisposableEffect(morph) { onDispose { MORPH_PLAYING_KEYS.forEach(morph.full::remove) } }
         val seekHeard = remember { HeardPosition() }
         val drain = remember(track.id) { Animatable(if (seekHeard.id.isNotEmpty() && seekHeard.id != track.id) seekHeard.fraction else 0f) }
         LaunchedEffect(drain) { drain.animateTo(0f, grow) }
@@ -1297,7 +1366,7 @@ private fun Playing(
             val nextPress = pressState(nextTouch)
             SkipButton(
                 next = false, enabled = true, onClick = model::previous, colors = side, interaction = previousTouch, press = previousPress,
-                modifier = Modifier.pressWidth(96.dp) { 72f + 12f * previousPress.value - 8f * playPress.value },
+                modifier = Modifier.morphSlot(morph, "prev", mini = false, active = active).pressWidth(96.dp) { 72f + 12f * previousPress.value - 8f * playPress.value },
             )
             PlayPause(
                 state, model,
@@ -1306,7 +1375,7 @@ private fun Playing(
             )
             SkipButton(
                 next = true, enabled = state.hasNext, onClick = model::next, colors = side, interaction = nextTouch, press = nextPress,
-                modifier = Modifier.pressWidth(96.dp) { 72f + 12f * nextPress.value - 8f * playPress.value },
+                modifier = Modifier.morphSlot(morph, "next", mini = false, active = active).pressWidth(96.dp) { 72f + 12f * nextPress.value - 8f * playPress.value },
             )
         }
         SleepStatus(model)
