@@ -355,7 +355,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                     if (dark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f),
                     Modifier.matchParentSize().graphicsLayer { alpha = coverFade(progress.value) },
                 )
-                if (moving) SeekMorphLine(model, morph, state)
+                if (moving) SeekMorphLine(model, morph, state, tinted.onPrimaryContainer)
                 if (showFull) {
                     FullPlayer(
                         model, actions, state, morph, rest, openArtist, open, onClose = { onOpenChange(false) },
@@ -483,7 +483,7 @@ private fun DrawScope.drawSongLine(
 }
 
 @Composable
-private fun SeekMorphLine(model: MuzikViewModel, morph: SheetMorph, state: PlayerState) {
+private fun SeekMorphLine(model: MuzikViewModel, morph: SheetMorph, state: PlayerState, miniContent: Color) {
     val from = morph.mini["seek"] ?: return
     val to = morph.full["seek"] ?: return
     MorphDrawn(morph, "seek")
@@ -512,7 +512,7 @@ private fun SeekMorphLine(model: MuzikViewModel, morph: SheetMorph, state: Playe
                     phase = morph.phase.floatValue,
                     dot = lerp(0f, 2.dp.toPx(), p),
                     color = colors.primary.copy(alpha = lerp(morph.lineAlpha.value, 1f, p)),
-                    trackColor = colors.onPrimaryContainer.copy(alpha = lerp(0.16f, 0.22f, p)),
+                    trackColor = lerp(miniContent, colors.onPrimaryContainer, coverFade(p)).copy(alpha = lerp(0.16f, 0.22f, p)),
                     sweep = morph.sweep.floatValue,
                     sweepAlpha = morph.loading.value,
                 )
@@ -532,6 +532,7 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, miniContent
         val to = morph.full[slot] ?: continue
         val icon = painterResource(if (next) R.drawable.ic_skip_next else R.drawable.ic_skip_previous)
         val enabled = !next || state.hasNext
+        val container = if (enabled) colors.primaryContainer else IconButtonDefaults.filledIconButtonColors().disabledContainerColor
         key(slot) {
             MorphDrawn(morph, slot)
             Spacer(
@@ -539,7 +540,7 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, miniContent
                     val p = morph.progress()
                     val bounds = lerp(from, to, p)
                     val corner = lerp(bounds.height / 2f, 36.dp.toPx(), p)
-                    drawRoundRect(colors.primaryContainer.copy(alpha = p), bounds.topLeft, bounds.size, CornerRadius(corner))
+                    drawRoundRect(container.copy(alpha = container.alpha * p), bounds.topLeft, bounds.size, CornerRadius(corner))
                     val side = lerp(24.dp.toPx(), 32.dp.toPx(), p)
                     translate(bounds.center.x - side / 2f, bounds.center.y - side / 2f) {
                         with(icon) { draw(Size(side, side), alpha = if (enabled) 1f else 0.38f, colorFilter = ColorFilter.tint(content())) }
@@ -580,7 +581,7 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, miniContent
             maxPx = PLAYER_COVER_PX,
         )
     }
-    val titleFrom = morph.mini["title"]
+    val titleFrom = morph.mini["title"].takeIf { state.error == null }
     val titleTo = morph.full["title"]
     if (titleFrom != null && titleTo != null) {
         MorphDrawn(morph, "title")
