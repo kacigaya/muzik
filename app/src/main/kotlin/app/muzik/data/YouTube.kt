@@ -283,7 +283,17 @@ internal fun alternatePicks(track: Track, items: List<StreamInfoItem>): List<Str
     val artist = track.artist.takeUnless { it.isBlank() || it == "Unknown artist" }?.let(::normalizedWords)
     val rejects = ALTERNATE_REJECTS - words - (artist ?: emptySet())
     val wanted = track.durationSeconds
-    data class Pick(val id: String, val verifiedArtist: Boolean, val fromArtist: Boolean, val version: Int, val diff: Long)
+    data class Pick(
+        val id: String,
+        val verifiedArtist: Boolean,
+        val fromArtist: Boolean,
+        val version: Int,
+        val views: Long,
+        val diff: Long,
+    )
+    val priority = compareBy<Pick>({ !it.verifiedArtist }, { !it.fromArtist }, { it.version })
+        .thenByDescending { it.views }
+        .thenBy { it.diff }
     return items.mapNotNull item@{ item ->
         if (item.streamType == StreamType.LIVE_STREAM) return@item null
         val id = item.url?.toHttpUrlOrNull()?.queryParameter("v")?.takeIf { VIDEO_ID.matches(it) } ?: return@item null
@@ -309,9 +319,8 @@ internal fun alternatePicks(track: Track, items: List<StreamInfoItem>): List<Str
             "paroles" in name -> 2
             else -> 3
         }
-        Pick(id, fromArtist && item.isUploaderVerified, fromArtist, version, diff)
-    }.sortedWith(compareBy({ !it.verifiedArtist }, { !it.fromArtist }, { it.version }, { it.diff }))
-        .take(MAX_ALTERNATE_TRIES).map { it.id }
+        Pick(id, fromArtist && item.isUploaderVerified, fromArtist, version, item.viewCount.coerceAtLeast(0), diff)
+    }.sortedWith(priority).take(MAX_ALTERNATE_TRIES).map { it.id }
 }
 
 private fun normalizedWords(value: String): Set<String> = Normalizer.normalize(value, Normalizer.Form.NFD)
