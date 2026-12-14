@@ -365,10 +365,9 @@ fun TrackRow(
         if (showArtist) add(track.artist)
         if (track.durationSeconds > 0) add(formatTime(track.durationSeconds * 1000))
         when (download) {
-            DownloadState.DONE -> add("Downloaded")
             DownloadState.QUEUED -> add("Downloading")
             DownloadState.FAILED -> add("Download failed")
-            null -> Unit
+            DownloadState.DONE, null -> Unit
         }
     }.joinToString(" · ")
     val motion = MaterialTheme.motionScheme
@@ -418,7 +417,11 @@ fun TrackRow(
             },
             supportingContent = {
                 Column {
-                    Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (liked) Icon(painterResource(R.drawable.ic_favorite), "Liked", Modifier.size(16.dp), tint = if (playing) supporting else scheme.primary)
+                        if (download == DownloadState.DONE) Icon(painterResource(R.drawable.ic_download_done), "Downloaded", Modifier.size(16.dp))
+                        Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     if (pick != null && reason != null) ReasonChip(pick, reason, playing, newArtist = mix == null && pick.newArtist)
                 }
             },

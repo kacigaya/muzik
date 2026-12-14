@@ -1701,20 +1701,19 @@ private fun LyricsCredit() {
 private fun QueueView(model: MuzikViewModel, state: PlayerState) {
     var dragged by remember { mutableStateOf<Int?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
+    var history by rememberSaveable { mutableStateOf(false) }
     val current = state.index
     val upNext = state.queue.drop(current + 1)
     val first = current + 1
     val haptics = LocalHapticFeedback.current
     LazyColumn(Modifier.fillMaxSize().fadeEdges(), contentPadding = PaddingValues(vertical = 16.dp)) {
         if (current > 0) {
-            item(key = "label-played") { QueueLabel("Played") }
-            itemsIndexed(state.queue.take(current), key = { index, track -> "$index-${track.id}" }) { index, track ->
-                QueueRow(model, track, index, playing = false, played = true)
+            item(key = "history") { HistoryRow(current, history) { history = !history } }
+            if (history) {
+                itemsIndexed(state.queue.take(current), key = { index, track -> "$index-${track.id}" }) { index, track ->
+                    QueueRow(model, track, index, played = true)
+                }
             }
-        }
-        if (current >= 0) {
-            item(key = "label-now") { QueueLabel("Now playing") }
-            item(key = "$current-${state.queue[current].id}") { QueueRow(model, state.queue[current], current, playing = true, played = false) }
         }
         item(key = "label-next") {
             QueueLabel(listOfNotNull("Up next", count(upNext.size, "song").takeIf { upNext.isNotEmpty() }, lengthLabel(upNext)).joinToString(" · ")) {
@@ -1738,7 +1737,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
             val index = first + local
             val moving = dragged == index
             QueueRow(
-                model, track, index, playing = false, played = false, moving = moving,
+                model, track, index, played = false, moving = moving,
                 modifier = Modifier
                     .pointerInput(index, upNext.size) {
                         var slot = local
@@ -1797,11 +1796,24 @@ private fun QueueLabel(text: String, action: @Composable () -> Unit = {}) {
 }
 
 @Composable
+private fun HistoryRow(songs: Int, open: Boolean, onToggle: () -> Unit) {
+    val content = MaterialTheme.colorScheme.onPrimaryContainer
+    ListItem(
+        headlineContent = { Text("History · ${count(songs, "song")}", style = MaterialTheme.typography.labelLarge) },
+        leadingContent = { Icon(painterResource(R.drawable.ic_history), null) },
+        trailingContent = { Text(if (open) "Hide" else "Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = content, leadingIconColor = content),
+        modifier = Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClickLabel = if (open) "Hide played songs" else "Show played songs", onClick = onToggle)
+            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
+    )
+}
+
+@Composable
 private fun QueueRow(
     model: MuzikViewModel,
     track: Track,
     index: Int,
-    playing: Boolean,
     played: Boolean,
     modifier: Modifier = Modifier,
     moving: Boolean = false,
@@ -1810,15 +1822,14 @@ private fun QueueRow(
     val row: @Composable (Boolean) -> Unit = { lifted ->
         ListItem(
             headlineContent = {
-                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium)
+                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             },
             supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingContent = { Artwork(track.thumbnail, 48.dp, Modifier.alpha(if (played) 0.5f else 1f)) },
-            trailingContent = { if (!playing && !played) Icon(painterResource(R.drawable.ic_drag_handle), null, Modifier.padding(12.dp)) },
+            trailingContent = { if (!played) Icon(painterResource(R.drawable.ic_drag_handle), null, Modifier.padding(12.dp)) },
             colors = ListItemDefaults.colors(
                 containerColor = when {
                     moving || lifted -> MaterialTheme.colorScheme.surfaceContainerHighest
-                    playing -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
                     else -> Color.Transparent
                 },
                 headlineColor = content,
@@ -1827,11 +1838,6 @@ private fun QueueRow(
             ),
             modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Play") { model.select(index) },
         )
-    }
-    val shaped = modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
-    if (playing) {
-        Box(shaped) { row(false) }
-        return
     }
     val swipe = rememberSwipeToDismissBoxState()
     val haptics = LocalHapticFeedback.current

@@ -522,6 +522,10 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         search()
         capture("search_results")
+        assertEquals(1, compose.onAllNodesWithText("Morning Light").fetchSemanticsNodes().size)
+        compose.onNodeWithText("Play next").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Morning Light plays next").assertExists()
     }
 
     @Test
@@ -615,7 +619,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
         capture("home_mixes")
-        compose.onNodeWithText("Morning Light mix").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Mix · Your last song").performSemanticsAction(SemanticsActions.OnClick)
         awaitRoom { model.mix.value is Loadable.Ready }
         capture("mix")
     }
@@ -939,6 +943,9 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Slow Tide").performClick()
         compose.onNodeWithText("Queue").performClick()
         capture("queue", wholeScreen = true)
+        compose.onNodeWithText("Morning Light").assertDoesNotExist()
+        compose.onNodeWithText("History · 1 song").performClick()
+        compose.onNodeWithText("Morning Light").assertExists()
     }
 }
 
@@ -959,7 +966,7 @@ class LargeScreenshotTest : ScreenshotCase() {
         seedMixes()
         show()
         awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
-        compose.onNodeWithText("Morning Light mix").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Mix · Your last song").performSemanticsAction(SemanticsActions.OnClick)
         awaitRoom { model.mix.value is Loadable.Ready }
         capture("mix_large")
     }
