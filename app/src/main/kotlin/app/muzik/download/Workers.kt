@@ -65,10 +65,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val app = applicationContext as MuzikApp
         val id = inputData.getString("id")?.takeIf { VIDEO_ID.matches(it) } ?: return Result.failure()
         val track = app.dao.track(id) ?: return Result.failure()
-        val target = app.downloadFile(id)
+        var target = app.downloadFile(id)
         if (!target.exists()) {
             try {
-                withContext(Dispatchers.IO) { fetchInChunks(app.http, YouTube.audio(track, m4aOnly = true).url, target) }
+                withContext(Dispatchers.IO) {
+                    val source = YouTube.audio(track, m4aOnly = true)
+                    if (source.videoId != id) target = alternateFile(target)
+                    fetchInChunks(app.http, source.url, target)
+                }
             } catch (cause: CancellationException) {
                 discardIfRemoved(app, id, target)
                 throw cause
@@ -99,7 +103,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 }
 
-fun partialFile(target: File) = File(target.path + ".part")
+internal const val ALTERNATE_SUFFIX = ".alternate.m4a"
+
+internal fun alternateFile(target: File) = File(target.parentFile, target.nameWithoutExtension + ALTERNATE_SUFFIX)
+
+fun partialFile(target: File) = File(target.parentFile, target.name.replace(ALTERNATE_SUFFIX, ".m4a") + ".part")
 
 // Small ranges keep googlevideo from throttling one long response.
 suspend fun fetchInChunks(client: OkHttpClient, url: String, target: File, maxBytes: Long = MAX_BYTES) {

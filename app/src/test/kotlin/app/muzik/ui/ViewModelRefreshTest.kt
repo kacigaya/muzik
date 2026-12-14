@@ -139,11 +139,15 @@ class ViewModelRefreshTest {
     fun pullToRefreshReloadsWithinTheHourUntilTheNewestLoadEnds() {
         val gate = CompletableDeferred<Unit>()
         var waiting = false
+        var gated = 0
         var radio = listOf(songs[2])
         val model = MuzikViewModel(app).apply {
             now = { 0L }
             relatedTracks = {
-                if (waiting) gate.await()
+                if (waiting) {
+                    gated++
+                    gate.await()
+                }
                 radio
             }
         }
@@ -152,8 +156,9 @@ class ViewModelRefreshTest {
         waiting = true
         radio = listOf(songs[3])
         model.refreshSuggestions()
-        await { model.refreshing.value }
+        await { model.refreshing.value && gated == 1 }
         model.setNewArtists(false)
+        await { gated == 2 }
         ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
         assertTrue(model.refreshing.value)
         assertEquals(listOf(songs[2]), model.suggestions.value.picked())

@@ -47,6 +47,7 @@ import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.data.mediaArtworkUrl
 import app.muzik.data.squareArtwork
+import app.muzik.download.ALTERNATE_SUFFIX
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ErrorResult
@@ -201,9 +202,15 @@ class AudioResolver(
     private val pending = ConcurrentHashMap<String, Any>()
     private val tracks = ConcurrentHashMap<String, Track>()
 
+    private val alternatives = ConcurrentHashMap.newKeySet<String>()
+
+    internal fun isAlternative(id: String) = id in alternatives
+
     /** The service reports its queue, so the lookup can search for premium-only tracks by title. */
     fun remember(tracks: List<Track>) {
-        this.tracks.keys.retainAll(tracks.map { it.id }.toHashSet())
+        val ids = tracks.map { it.id }.toHashSet()
+        this.tracks.keys.retainAll(ids)
+        alternatives.retainAll(ids)
         for (track in tracks) this.tracks[track.id] = track
     }
 
@@ -211,7 +218,10 @@ class AudioResolver(
         if (spec.uri.scheme != SCHEME) return spec
         val id = idOf(spec)
         val file = downloadFile(id)
-        if (file.exists()) return spec.withUri(Uri.fromFile(file))
+        if (file.exists()) {
+            if (file.name.endsWith(ALTERNATE_SUFFIX)) alternatives.add(id) else alternatives.remove(id)
+            return spec.withUri(Uri.fromFile(file))
+        }
         if (!cached(id, spec.position, spec.length)) {
             val source = source(id)
             if (cachedItag(id) != source.itag.toLong() || cachedVideo(id) != source.videoId) {
@@ -222,6 +232,8 @@ class AudioResolver(
                 )
             }
         }
+        val video = cachedVideo(id).orEmpty()
+        if (video != id && VIDEO_ID.matches(video)) alternatives.add(id) else alternatives.remove(id)
         return spec.buildUpon().setKey(id).build()
     }
 
@@ -307,7 +319,7 @@ class PlaybackService : MediaLibraryService() {
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         }
         val upstream = DefaultDataSource.Factory(this) { cached.createDataSource() }
-        val player = ExoPlayer.Builder(this)
+        val player = ExoPlayer.Builder(this, MusicRenderers(this, app.resolver::isAlternative))
             .setMediaSourceFactory(DefaultMediaSourceFactory(ResolvingDataSource.Factory(upstream, app.resolver::resolve)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)

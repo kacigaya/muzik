@@ -678,10 +678,10 @@ class ScreenshotTest : ScreenshotCase() {
     fun updateDialog() {
         model.updates.latestUpdate = {
             AppUpdate(
-                "1.8.2",
-                "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-1.8.2.apk` over the previous version.",
-                "https://github.com/kacigaya/muzik/releases/download/v1.8.2/muzik-1.8.2.apk",
-                "https://github.com/kacigaya/muzik/releases/download/v1.8.2/SHA256SUMS.txt",
+                "1.9.1",
+                "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-1.9.1.apk` over the previous version.",
+                "https://github.com/kacigaya/muzik/releases/download/v1.9.1/muzik-1.9.1.apk",
+                "https://github.com/kacigaya/muzik/releases/download/v1.9.1/SHA256SUMS.txt",
             )
         }
         model.updates.downloadUpdate = { _, progress ->
@@ -745,9 +745,9 @@ class ScreenshotTest : ScreenshotCase() {
         runBlocking { dao.addToPlaylist(dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
         show()
         openTab("Library")
-        compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
+        awaitRoom { compose.onAllNodes(hasText("4 songs · 14 min")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Road trip").performClick()
-        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        awaitRoom { compose.onAllNodes(hasText("Lanterns")).fetchSemanticsNodes().isNotEmpty() }
         capture("playlist")
         compose.onNodeWithContentDescription("More for Road trip").performClick()
         capture("playlist_menu", wholeScreen = true)
