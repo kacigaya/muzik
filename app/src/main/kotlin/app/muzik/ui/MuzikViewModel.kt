@@ -59,6 +59,7 @@ import app.muzik.playback.toTrack
 import app.muzik.playback.PlaybackService
 import app.muzik.playback.Sleep
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -430,8 +431,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         val loadedAt = suggestionsLoadedAt
         if (!force && loadedAt != null && now() - loadedAt <= SUGGESTIONS_MAX_AGE_MS) return
         val played = recent.map { it.id }.toSet()
-        suggestionsJob?.cancel()
-        suggestionsJob = viewModelScope.launch {
+        val previous = suggestionsJob
+        val next = viewModelScope.launch(start = CoroutineStart.LAZY) {
             if (_suggestions.value !is Loadable.Ready) _suggestions.value = Loadable.Loading
             val result = load {
                 val input = recommendationInput()
@@ -445,6 +446,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             if (result is Loadable.Ready) suggestionsLoadedAt = now()
             if (result is Loadable.Ready || _suggestions.value !is Loadable.Ready) _suggestions.value = result
         }
+        suggestionsJob = next
+        previous?.cancel()
+        next.start()
     }
 
     fun refreshSuggestions() {

@@ -12,9 +12,13 @@ import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import app.muzik.data.AudioSource
 import app.muzik.data.Track
+import app.muzik.download.alternateFile
+import app.muzik.download.partialFile
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +75,41 @@ class AudioResolverTest {
         assertEquals("muzik://track/$ID", resolved.uri.toString())
         assertEquals(ID, resolved.key)
         assertEquals(emptyList<String>(), lookups)
+    }
+
+    @Test
+    fun marksOnlyTheResolvedUploadIncludingCacheHits() {
+        upload = OTHER_ID
+        resolver.prefetch(ID)
+        assertFalse(resolver.isAlternative(ID))
+        resolver.resolve(spec(ID))
+        assertTrue(resolver.isAlternative(ID))
+        cacheBytes(4_096)
+        resolver.remember(emptyList())
+        resolver.forget()
+        assertFalse(resolver.isAlternative(ID))
+        resolver.resolve(spec(ID))
+        assertTrue(resolver.isAlternative(ID))
+        assertEquals(listOf(ID), lookups)
+        upload = null
+        resolver.resolve(spec(ID, position = 8_192))
+        assertFalse(resolver.isAlternative(ID))
+    }
+
+    @Test
+    fun distinguishesAlternativeDownloadsFromOlderFiles() {
+        val file = File(downloads, "$ID.m4a")
+        val alternate = alternateFile(file)
+        assertEquals(partialFile(file), partialFile(alternate))
+        var local = alternate
+        val player = AudioResolver({ local }, { error("Unexpected cache access") })
+        alternate.writeBytes(ByteArray(8))
+        player.resolve(spec(ID))
+        assertTrue(player.isAlternative(ID))
+        local = file
+        file.writeBytes(ByteArray(8))
+        player.resolve(spec(ID))
+        assertFalse(player.isAlternative(ID))
     }
 
     @Test

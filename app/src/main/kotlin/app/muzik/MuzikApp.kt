@@ -25,6 +25,7 @@ import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.download.DownloadWorker
 import app.muzik.download.SyncWorker
+import app.muzik.download.alternateFile
 import app.muzik.download.partialFile
 import app.muzik.playback.AudioResolver
 import app.muzik.playback.Sleep
@@ -105,7 +106,8 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
 
     fun downloadFile(id: String): File {
         require(VIDEO_ID.matches(id)) { "Invalid video ID." }
-        return File(downloadsDir, "$id.m4a")
+        val file = File(downloadsDir, "$id.m4a")
+        return alternateFile(file).takeIf { it.isFile } ?: file
     }
 
     suspend fun queueDownloads(tracks: List<Track>) {
