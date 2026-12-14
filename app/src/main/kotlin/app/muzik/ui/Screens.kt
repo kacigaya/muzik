@@ -43,6 +43,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.OutlinedToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.key
@@ -322,7 +324,10 @@ fun MuzikRoot(model: MuzikViewModel) {
     }
     val actions = remember(model) {
         TrackActions(
-            onPlayNext = model::playNext,
+            onPlayNext = { track ->
+                model.playNext(track)
+                scope.launch { snackbar.showSnackbar("${track.title} plays next") }
+            },
             onEnqueue = { track ->
                 model.enqueue(listOf(track))
                 scope.launch { snackbar.showSnackbar("Added ${track.title} to the queue") }
@@ -491,7 +496,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 TrackListScreen(model, "Downloads", downloaded, actions, back, empty = "Downloaded songs play without a connection. They appear here.", downloads = true)
                             }
                             entry<CollectionKey>(metadata = detail) { key ->
-                                CollectionScreen(model, key.collection, actions, back) { addToPlaylist = it }
+                                CollectionScreen(model, key.collection, actions, back, notify = { scope.launch { snackbar.showSnackbar(it) } }) { addToPlaylist = it }
                             }
                             entry<ArtistKey>(metadata = detail) { key ->
                                 ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
@@ -507,6 +512,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                         },
                     )
                 }
+                if (floatingBar) BarFade(barSpace + miniSpace, Modifier.align(Alignment.BottomCenter))
                 if (player.current != null) {
                     Box(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + barSpace).height(MINI_PLAYER_HEIGHT)
@@ -536,6 +542,15 @@ fun MuzikRoot(model: MuzikViewModel) {
             onCreate = { model.createPlaylist(it, tracks); addToPlaylist = null },
         )
     }
+}
+
+@Composable
+private fun BarFade(height: Dp, modifier: Modifier) {
+    val surface = MaterialTheme.colorScheme.surface
+    Box(
+        modifier.fillMaxWidth().height(height)
+            .background(Brush.verticalGradient(0f to surface.copy(alpha = 0f), 0.6f to surface.copy(alpha = 0.45f), 1f to surface.copy(alpha = 0.75f))),
+    )
 }
 
 @Composable
@@ -951,7 +966,8 @@ private fun SearchResultList(
                 }
                 when (filter) {
                     SearchFilter.All -> {
-                        topResult(query, results)?.let { top ->
+                        val top = topResult(query, results)
+                        if (top != null) {
                             val songs = when (top) {
                                 is TopResult.SongResult -> results.songs
                                 is TopResult.ArtistResult -> songsBy(top.artist.name, results.songs)
@@ -962,7 +978,11 @@ private fun SearchResultList(
                                 TopResultCard(
                                     top,
                                     onPlay = if (songs.isEmpty()) null else ({ model.play(songs, start) }),
-                                    onShuffle = if (songs.isEmpty()) null else ({ model.play(songs.shuffled()) }),
+                                    onSecond = when {
+                                        top is TopResult.SongResult -> ({ actions.onPlayNext(top.track) })
+                                        songs.isEmpty() -> null
+                                        else -> ({ model.play(songs.shuffled()) })
+                                    },
                                 ) {
                                     when (top) {
                                         is TopResult.ArtistResult -> openArtist(top.artist)
@@ -972,9 +992,10 @@ private fun SearchResultList(
                                 }
                             }
                         }
-                        if (results.songs.isNotEmpty()) {
-                            searchSection("Songs", results.songs.size > 4) { onFilter(SearchFilter.Songs) }
-                            full("songs") { SongGroup(model, results.songs, liked, downloads, current, paused, actions, limit = 4) }
+                        val skip = if (top is TopResult.SongResult) 1 else 0
+                        if (results.songs.size > skip) {
+                            searchSection("Songs", results.songs.size > skip + 4) { onFilter(SearchFilter.Songs) }
+                            full("songs") { SongGroup(model, results.songs, liked, downloads, current, paused, actions, skip = skip, limit = 4) }
                         }
                         if (results.albums.isNotEmpty()) {
                             searchSection("Albums", results.albums.size > 1) { onFilter(SearchFilter.Albums) }
@@ -1052,14 +1073,15 @@ private fun SongGroup(
     currentId: String?,
     paused: Boolean,
     actions: TrackActions,
+    skip: Int = 0,
     limit: Int = songs.size,
 ) {
-    val shown = songs.take(limit)
+    val shown = songs.drop(skip).take(limit)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         shown.forEachIndexed { index, track ->
             TrackRow(
                 track, track.id in liked, downloads[track.id], track.id == currentId, actions,
-                onClick = { model.play(songs, index) },
+                onClick = { model.play(songs, skip + index) },
                 paused = paused,
                 shape = segmentShape(index, shown.size),
             )
@@ -1269,7 +1291,7 @@ private fun ResultRow(title: String, subtitle: String, thumbnail: String?, round
 }
 
 @Composable
-private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onShuffle: (() -> Unit)?, onClick: () -> Unit) {
+private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onSecond: (() -> Unit)?, onClick: () -> Unit) {
     val (kind, title, subtitle, thumbnail) = when (top) {
         is TopResult.ArtistResult -> listOf("Artist", top.artist.name, "", top.artist.thumbnail)
         is TopResult.AlbumResult -> listOf("Album", top.album.title, top.album.subtitle, top.album.thumbnail)
@@ -1284,7 +1306,7 @@ private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onShuffle: (() 
     ) {
         Column(
             Modifier.clickable(role = Role.Button, onClickLabel = if (song) "Play" else "Open", onClick = onClick)
-                .padding(top = 20.dp, bottom = if (onPlay != null && onShuffle != null) 4.dp else 20.dp),
+                .padding(top = 20.dp, bottom = if (onPlay != null && onSecond != null) 4.dp else 20.dp),
         ) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Artwork(thumbnail, 96.dp, shape = if (top is TopResult.ArtistResult) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(20.dp))
@@ -1294,7 +1316,13 @@ private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onShuffle: (() 
                     if (!subtitle.isNullOrEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (onPlay != null && onShuffle != null) PlayButtons(onPlay, onShuffle)
+            if (onPlay != null && onSecond != null) {
+                PlayButtons(
+                    onPlay, onSecond,
+                    secondLabel = if (song) "Play next" else "Shuffle",
+                    secondIcon = if (song) R.drawable.ic_queue_play_next else R.drawable.ic_shuffle,
+                )
+            }
         }
     }
 }
@@ -1466,8 +1494,6 @@ private fun MixProgress(ready: Int) {
     }
 }
 
-private fun Mix.title() = "${seed.track.title} mix"
-
 @Composable
 private fun SuggestedTitle(action: @Composable (compact: Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1614,8 +1640,8 @@ private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Uni
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
                 if (mix.seed.track.id == selected) Box(Modifier.fillMaxSize().border(4.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    Text(mix.title(), style = MaterialTheme.typography.titleLargeEmphasized, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(mix.seed.reason.label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(mix.seed.track.title, style = MaterialTheme.typography.titleLargeEmphasized, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("Mix · ${mix.seed.reason.label}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -1634,9 +1660,9 @@ private fun MixWideCard(mix: Mix, selected: Boolean, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Artwork(mix.seed.track.thumbnail, 160.dp, shape = MaterialTheme.shapes.extraLarge)
             Column(Modifier.padding(16.dp)) {
-                Text(mix.title(), style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(mix.seed.track.title, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${mix.seed.reason.label} · ${count(mix.picks.size, "song")}",
+                    "Mix · ${mix.seed.reason.label} · ${count(mix.picks.size, "song")}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -2202,6 +2228,8 @@ private fun PlayButtons(
     onShuffle: () -> Unit,
     enabled: Boolean = true,
     loading: Boolean = false,
+    secondLabel: String = "Shuffle",
+    secondIcon: Int = R.drawable.ic_shuffle,
     extra: (@Composable () -> Unit)? = null,
 ) {
     val height = ButtonDefaults.MediumContainerHeight
@@ -2221,8 +2249,8 @@ private fun PlayButtons(
                 Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
             }
             FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
-                Icon(painterResource(R.drawable.ic_shuffle), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-                Text("Shuffle", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+                Icon(painterResource(secondIcon), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                Text(secondLabel, Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
             }
         }
         extra?.invoke()
@@ -2248,6 +2276,7 @@ private fun CollectionScreen(
     collection: MusicCollection,
     actions: TrackActions,
     onBack: (() -> Unit)?,
+    notify: (String) -> Unit,
     onAddAll: (List<Track>) -> Unit,
 ) {
     LaunchedEffect(collection.id) { model.openCollection(collection) }
@@ -2259,30 +2288,36 @@ private fun CollectionScreen(
     val following = follows.any { it.id == collection.id }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val tracks = (state as? Loadable.Ready)?.value.orEmpty()
-    val followCorner by animateDpAsState(if (following) 12.dp else 20.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "follow shape")
     val haptics = LocalHapticFeedback.current
     Screen("", onBack, actions = {
         WithTooltip("Add all to a playlist", below = true) {
             IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
         }
-        WithTooltip(if (following) "Stop following" else "Follow", below = true) {
-            FilledIconButton(
-                {
-                    haptics.performHapticFeedback(if (following) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                    if (!following && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    model.toggleFollow(collection)
-                },
-                shape = RoundedCornerShape(followCorner),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (following) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                    contentColor = if (following) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            ) {
-                Icon(
-                    painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
-                    if (following) "Stop following" else "Follow and download new tracks",
-                )
-            }
+        val scheme = MaterialTheme.colorScheme
+        OutlinedToggleButton(
+            checked = following,
+            onCheckedChange = { follow ->
+                haptics.performHapticFeedback(if (follow) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                if (follow && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                model.toggleFollow(collection)
+                if (follow) notify("Following ${collection.title}. Its songs download now, and new songs download on Wi-Fi.")
+            },
+            colors = ToggleButtonDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = scheme.primary,
+                checkedContainerColor = scheme.secondaryContainer,
+                checkedContentColor = scheme.onSecondaryContainer,
+            ),
+            border = if (following) null else BorderStroke(1.dp, scheme.outlineVariant),
+            contentPadding = ButtonDefaults.SmallContentPadding,
+            modifier = Modifier.padding(start = 4.dp, end = 8.dp).height(40.dp),
+        ) {
+            Icon(
+                painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
+                null,
+                Modifier.size(ButtonDefaults.SmallIconSize),
+            )
+            Text(if (following) "Following" else "Follow", Modifier.padding(start = ButtonDefaults.IconSpacing))
         }
     }) { modifier ->
         LazyVerticalGrid(PAGE, modifier, contentPadding = listPadding()) {
