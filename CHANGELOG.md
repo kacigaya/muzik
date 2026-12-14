@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.0
+
+- Alternative uploads that start with silence now begin at the first sound. This applies to playback and new downloads.
+- The top song in search offers Play next instead of Shuffle, and Songs results no longer repeat it.
+- The queue keeps played songs in a closed History row, so Up next fills the screen.
+- Follow is a labelled button, and a message tells you that new songs download.
+- Heart and download icons come before the details text in song rows.
+- Mix cards show a two-line title and "Mix · reason" below it.
+- A light fade sits under the floating tab bar and the mini player.
+
+Requires Android 8.0 or later. Install `muzik-1.10.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 1.9.0
 
 - The mini player shows the color of the song's cover again. The blurred cover appears as you open the player.
