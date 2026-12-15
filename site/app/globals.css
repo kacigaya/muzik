@@ -2,6 +2,10 @@
 @property --sop { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
 @property --spc { syntax: "<color>"; inherits: true; initial-value: #eaddff; }
 @property --sopc { syntax: "<color>"; inherits: true; initial-value: #21005d; }
+@property --ssc { syntax: "<color>"; inherits: true; initial-value: #e8def8; }
+@property --sosc { syntax: "<color>"; inherits: true; initial-value: #1d192b; }
+@property --stc { syntax: "<color>"; inherits: true; initial-value: #ffd8e4; }
+@property --sotc { syntax: "<color>"; inherits: true; initial-value: #31111d; }
 @property --dp { syntax: "<color>"; inherits: true; initial-value: #d0bcff; }
 @property --dop { syntax: "<color>"; inherits: true; initial-value: #381e72; }
 @property --dpc { syntax: "<color>"; inherits: true; initial-value: #4f378b; }
@@ -10,14 +14,15 @@
 :root {
   color-scheme: light;
 
-  --md-sys-color-primary: #6750a4;
-  --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: #eaddff;
-  --md-sys-color-on-primary-container: #21005d;
-  --md-sys-color-secondary-container: #e8def8;
-  --md-sys-color-on-secondary-container: #1d192b;
-  --md-sys-color-tertiary-container: #ffd8e4;
-  --md-sys-color-on-tertiary-container: #31111d;
+  /* The accent roles follow the playing song (theme.ts songVars); neutral roles stay baseline. */
+  --md-sys-color-primary: var(--sp);
+  --md-sys-color-on-primary: var(--sop);
+  --md-sys-color-primary-container: var(--spc);
+  --md-sys-color-on-primary-container: var(--sopc);
+  --md-sys-color-secondary-container: var(--ssc);
+  --md-sys-color-on-secondary-container: var(--sosc);
+  --md-sys-color-tertiary-container: var(--stc);
+  --md-sys-color-on-tertiary-container: var(--sotc);
   --md-sys-color-surface: #fef7ff;
   --md-sys-color-on-surface: #1d1b20;
   --md-sys-color-on-surface-variant: #49454f;
@@ -51,6 +56,10 @@
     --sop var(--de-ms) var(--de),
     --spc var(--de-ms) var(--de),
     --sopc var(--de-ms) var(--de),
+    --ssc var(--de-ms) var(--de),
+    --sosc var(--de-ms) var(--de),
+    --stc var(--de-ms) var(--de),
+    --sotc var(--de-ms) var(--de),
     --dp var(--de-ms) var(--de),
     --dop var(--de-ms) var(--de),
     --dpc var(--de-ms) var(--de),
@@ -60,14 +69,6 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --md-sys-color-primary: #d0bcff;
-    --md-sys-color-on-primary: #381e72;
-    --md-sys-color-primary-container: #4f378b;
-    --md-sys-color-on-primary-container: #eaddff;
-    --md-sys-color-secondary-container: #4a4458;
-    --md-sys-color-on-secondary-container: #e8def8;
-    --md-sys-color-tertiary-container: #633b48;
-    --md-sys-color-on-tertiary-container: #ffd8e4;
     --md-sys-color-surface: #141218;
     --md-sys-color-on-surface: #e6e0e9;
     --md-sys-color-on-surface-variant: #cac4d0;

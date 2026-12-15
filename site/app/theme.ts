@@ -1,5 +1,14 @@
 export type Rgb = readonly [number, number, number];
-export type Scheme = { primary: Rgb; onPrimary: Rgb; container: Rgb; onContainer: Rgb };
+export type Scheme = {
+  primary: Rgb;
+  onPrimary: Rgb;
+  container: Rgb;
+  onContainer: Rgb;
+  secondary: Rgb;
+  onSecondary: Rgb;
+  tertiary: Rgb;
+  onTertiary: Rgb;
+};
 export type Track = { title: string; artist: string; dur: number; seed: Rgb; art: string };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -28,18 +37,40 @@ function fromLab(l: number, a: number, b: number): Rgb {
   ];
 }
 
-export function tone(seed: Rgb, lightness: number, maxChroma: number): Rgb {
-  const [, a, b] = toLab(seed);
+export function tone(seed: Rgb, lightness: number, maxChroma: number, turn = 0): Rgb {
+  const [, a0, b0] = toLab(seed);
+  const r = (turn * Math.PI) / 180;
+  const a = a0 * Math.cos(r) - b0 * Math.sin(r);
+  const b = a0 * Math.sin(r) + b0 * Math.cos(r);
   const chroma = Math.hypot(a, b);
   const scale = chroma > maxChroma ? maxChroma / chroma : 1;
   return fromLab(lightness, a * scale, b * scale);
 }
 
-// The CIELAB tones of the app's artworkScheme (ui/ArtworkColors.kt).
+// The CIELAB tones of the app's artworkScheme (ui/ArtworkColors.kt). The secondary containers
+// are the seed hue with less chroma, and the tertiary containers turn the hue by 60 degrees.
 export function scheme(seed: Rgb, dark: boolean): Scheme {
   return dark
-    ? { primary: tone(seed, 82, 48), onPrimary: tone(seed, 18, 40), container: tone(seed, 26, 36), onContainer: tone(seed, 94, 12) }
-    : { primary: tone(seed, 38, 48), onPrimary: [255, 255, 255], container: tone(seed, 90, 24), onContainer: tone(seed, 12, 24) };
+    ? {
+        primary: tone(seed, 82, 48),
+        onPrimary: tone(seed, 18, 40),
+        container: tone(seed, 26, 36),
+        onContainer: tone(seed, 94, 12),
+        secondary: tone(seed, 30, 12),
+        onSecondary: tone(seed, 92, 10),
+        tertiary: tone(seed, 30, 24, 60),
+        onTertiary: tone(seed, 92, 12, 60),
+      }
+    : {
+        primary: tone(seed, 38, 48),
+        onPrimary: [255, 255, 255],
+        container: tone(seed, 90, 24),
+        onContainer: tone(seed, 12, 24),
+        secondary: tone(seed, 90, 12),
+        onSecondary: tone(seed, 12, 16),
+        tertiary: tone(seed, 90, 24, 60),
+        onTertiary: tone(seed, 12, 24, 60),
+      };
 }
 
 export const css = (c: Rgb) => `rgb(${c.join(" ")})`;
@@ -74,6 +105,10 @@ export function songVars(seed: Rgb, dark: boolean): Record<string, string> {
     "--sop": css(s.onPrimary),
     "--spc": css(s.container),
     "--sopc": css(s.onContainer),
+    "--ssc": css(s.secondary),
+    "--sosc": css(s.onSecondary),
+    "--stc": css(s.tertiary),
+    "--sotc": css(s.onTertiary),
     "--dp": css(d.primary),
     "--dop": css(d.onPrimary),
     "--dpc": css(d.container),
