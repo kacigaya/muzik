@@ -46,10 +46,12 @@ Download `muzik-<version>.apk` from the [newest release](https://github.com/kaci
 
 <h2 id="build"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-build.svg"><img src="assets/readme/light/h-build.svg" alt="Build from source"></picture></h2>
 
-Requirements: JDK 21 and the Android SDK with platform `android-37.2` and build-tools `36.0.0`. Set `sdk.dir` in `local.properties`.
+Requirements: JDK 21 and the Android SDK with platform `android-37.2` and build-tools `36.0.0`. Set `sdk.dir` in `local.properties`, or set `ANDROID_HOME`.
+
+The shared design system [kit](https://github.com/kacigaya/kit) is a Git submodule, so clone with `--recursive` (or run `git submodule update --init` in an existing clone). kit builds with its own `local.properties`: copy yours into `kit/`, or set `ANDROID_HOME`.
 
 ```sh
-git clone https://github.com/kacigaya/muzik.git
+git clone --recursive https://github.com/kacigaya/muzik.git
 cd muzik
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
@@ -117,6 +119,8 @@ YouTube search, pages, and streams: [NewPipeExtractor](https://github.com/TeamNe
 
 Muzik is licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)), because it includes NewPipeExtractor. Muzik is not affiliated with YouTube or Google.
 
-M4A tagging uses JAudioTagger 3.0.1. The APK includes its license. [Source code](https://repo.maven.apache.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar) · [LGPL 2.1 license](app/src/main/assets/licenses/jaudiotagger-LGPL-2.1.txt)
+M4A tagging uses JAudioTagger 3.0.1. The APK includes its license. [Source code](https://repo.maven.apache.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar) · [LGPL 2.1 license](app/src/main/res/raw/license_lgpl_2_1.txt)
+
+Settings > About lists every open-source component in the APK with its license text.
 
 Version history is in [CHANGELOG.md](CHANGELOG.md). Planned features are in [ROADMAP.md](ROADMAP.md).
