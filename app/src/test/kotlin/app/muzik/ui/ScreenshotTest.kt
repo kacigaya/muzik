@@ -50,6 +50,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import app.muzik.BuildConfig
 import app.muzik.MuzikApp
 import app.muzik.download.FOLLOW_STATUS
 import app.muzik.MuzikTheme
@@ -820,6 +821,36 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Save backup").assertExists()
         compose.onNodeWithContentDescription("Check for updates").assertExists()
         capture("settings")
+    }
+
+    private fun openAbout() {
+        show()
+        openTab("Library")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("About") and hasClickAction()).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun about() {
+        openAbout()
+        compose.onNodeWithText("Gaya KACI").assertExists()
+        compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertExists()
+        capture("about")
+    }
+
+    @Test
+    fun licenses() {
+        openAbout()
+        compose.onNodeWithText("Open-source licenses").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Apache License 2.0", substring = true).assertExists()
+        capture("licenses")
+        compose.onNodeWithText("Accompanist Drawable Painter").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Apache License 2.0").assertExists()
+        compose.onNodeWithText("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION").assertExists()
     }
 
     @Test

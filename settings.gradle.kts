@@ -23,3 +23,10 @@ dependencyResolutionManagement {
 rootProject.name = "muzik"
 
 include(":app")
+
+includeBuild("kit") {
+    dependencySubstitution {
+        substitute(module("app.kit:theme")).using(project(":theme"))
+        substitute(module("app.kit:ui")).using(project(":ui"))
+    }
+}

@@ -235,6 +235,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.contentDescription
 import kotlinx.serialization.Serializable
+import app.muzik.data.LicenseKind
 import kotlinx.serialization.json.Json
 
 @Serializable data object HomeKey : NavKey
@@ -249,6 +250,9 @@ import kotlinx.serialization.json.Json
 @Serializable data class MixKey(val seed: Seed) : NavKey
 @Serializable data object SuggestionsKey : NavKey
 @Serializable data object SettingsKey : NavKey
+@Serializable data object AboutKey : NavKey
+@Serializable data object LicensesKey : NavKey
+@Serializable data class LicenseTextKey(val title: String, val kind: LicenseKind) : NavKey
 
 private val TOP_LEVEL = listOf(HomeKey, SearchKey, LibraryKey)
 private const val TAB_METADATA = "muzik.tab"
@@ -366,7 +370,8 @@ fun MuzikRoot(model: MuzikViewModel) {
         while (backStack.size > 1 && backStack.last() !in TOP_LEVEL) backStack.removeAt(backStack.lastIndex)
         backStack.add(key)
     }
-    val back: (() -> Unit)? = if (twoPane) null else ({ backStack.removeAt(backStack.lastIndex) })
+    val pop: () -> Unit = { backStack.removeAt(backStack.lastIndex) }
+    val back: (() -> Unit)? = pop.takeUnless { twoPane }
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val tabMetadata = remember {
@@ -477,7 +482,18 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 LibraryScreen(model, currentScreen.takeIf { twoPane }, openDetail, onSearch = openSearch)
                             }
                             entry<SettingsKey>(metadata = detail) {
-                                Screen("Settings", back, flexible = true) { modifier -> SettingsContent(model, modifier) { backStack.add(SuggestionsKey) } }
+                                Screen("Settings", back, flexible = true) { modifier ->
+                                    SettingsContent(model, modifier, openSuggestions = { backStack.add(SuggestionsKey) }, openAbout = { backStack.add(AboutKey) })
+                                }
+                            }
+                            entry<AboutKey>(metadata = detail) {
+                                AboutPage(pop, openText = { backStack.add(it) }, openLicenses = { backStack.add(LicensesKey) })
+                            }
+                            entry<LicensesKey>(metadata = detail) {
+                                LicensesPage(pop) { backStack.add(it) }
+                            }
+                            entry<LicenseTextKey>(metadata = detail) { key ->
+                                LicenseTextPage(key, pop)
                             }
                             entry<SuggestionsKey>(metadata = detail) {
                                 val fromSettings = backStack.getOrNull(backStack.lastIndex - 1) == SettingsKey

@@ -118,6 +118,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.newpipe.extractor)
     implementation(libs.jaudiotagger)
+    implementation("app.kit:ui")
 
     constraints {
         implementation(libs.guava)
