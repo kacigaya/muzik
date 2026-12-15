@@ -7,6 +7,18 @@ app shows without dynamic color — with the Google Sans Flex variable font bund
 `app/release.test.ts` tests it with `node --test`. `public/logo.svg` is generated from
 `assets/logo.svg` by the `predev`/`prebuild` scripts.
 
+The page follows `docs/mockups/site/index.html` with every switch on. `app/theme.ts` holds the
+`MotionScheme.expressive()` springs as CSS `linear()` curves, the app's CIELAB `artworkScheme` tones,
+and the five demo songs; `rootStyle()` writes the springs and the first song's colors into a `<style>`
+on the page, so nothing changes color after load. `app/theme.test.ts` checks 4.5:1 contrast for every
+song and both themes. `app/player.tsx` is the one client player: a module store shared by the Pixel
+phone in the hero (`Phone`), the cover carousel (`Covers`), and the large controls (`Deck`).
+`SongColors` writes the playing song's colors to the root element. The seek lines draw outside React
+at about 30 fps, like the app, and the frame loop stops when playback stops. `app/icons.tsx` copies
+the path data of the app's `ic_*.xml` drawables; regenerate it after an icon change. Buttons show
+hover as an 8% state layer and change shape only on press; round corners use half the button
+height in px, never `9999px`, so the press morph is visible over its whole duration.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

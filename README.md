@@ -104,6 +104,7 @@ The app sends requests to these services only:
 | YouTube | Search, artist, album, and playlist pages, Home suggestions, audio streams, downloads, cover images, playlist import | Search text, the names of the artists you open, the IDs of the songs, albums, and playlists you open, play, download, or follow, the IDs of up to 4 songs from your plays and likes for Home mixes, and song titles and artists from a Spotify or CSV import you start. The User-Agents are generic and carry no personal data. |
 | Spotify | Public playlist import | The playlist ID from the link you enter. |
 | [LRCLIB](https://lrclib.net) | Synced lyrics | The title, artist, album, and duration of the song, and the User-Agent `Muzik/<version> ( https://github.com/kacigaya/muzik )` |
+| GitHub | Update checks and APK downloads | The User-Agent `Muzik/<version>` only. |
 
 <h2 id="faq"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark/h-faq.svg"><img src="assets/readme/light/h-faq.svg" alt="FAQ"></picture></h2>
 

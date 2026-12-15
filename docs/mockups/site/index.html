@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en" class="boot">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik site mockup</title>
+<style>
+@font-face { font-family: "Google Sans Flex"; src: url("../../../site/app/fonts/google-sans-flex.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+@property --sp { syntax: "<color>"; inherits: true; initial-value: #6750a4; }
+@property --sop { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
+@property --spc { syntax: "<color>"; inherits: true; initial-value: #eaddff; }
+@property --sopc { syntax: "<color>"; inherits: true; initial-value: #21005d; }
+@property --ip { syntax: "<color>"; inherits: true; initial-value: #d0bcff; }
+@property --iop { syntax: "<color>"; inherits: true; initial-value: #381e72; }
+@property --ipc { syntax: "<color>"; inherits: true; initial-value: #4f378b; }
+@property --iopc { syntax: "<color>"; inherits: true; initial-value: #eaddff; }
+
+:root {
+  color-scheme: light;
+  --md-sys-color-primary: #6750a4; --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #eaddff; --md-sys-color-on-primary-container: #21005d;
+  --md-sys-color-secondary-container: #e8def8; --md-sys-color-on-secondary-container: #1d192b;
+  --md-sys-color-tertiary-container: #ffd8e4; --md-sys-color-on-tertiary-container: #31111d;
+  --md-sys-color-surface: #fef7ff; --md-sys-color-on-surface: #1d1b20; --md-sys-color-on-surface-variant: #49454f;
+  --md-sys-color-surface-container-low: #f7f2fa; --md-sys-color-surface-container: #f3edf7;
+  --md-sys-color-surface-container-high: #ece6f0; --md-sys-color-surface-container-highest: #e6e0e9;
+  --md-sys-color-outline-variant: #cac4d0;
+  --md-sys-color-inverse-surface: #322f35; --md-sys-color-inverse-on-surface: #f5eff7;
+  --md-sys-shape-corner-small: 8px; --md-sys-shape-corner-medium: 12px; --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 28px; --md-sys-shape-corner-extra-large-increased: 32px;
+  --md-sys-shape-corner-extra-extra-large: 48px; --md-sys-shape-corner-full: 9999px;
+  --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --scrim: rgb(255 255 255 / .6); --on-player: #1c1b1f;
+  --panel-dark: var(--md-sys-color-inverse-surface); --on-panel-dark: var(--md-sys-color-inverse-on-surface);
+  --margin: 16px; --max: 1180px;
+  transition: --sp var(--de-ms) var(--de), --sop var(--de-ms) var(--de), --spc var(--de-ms) var(--de), --sopc var(--de-ms) var(--de), --ip var(--de-ms) var(--de), --iop var(--de-ms) var(--de), --ipc var(--de-ms) var(--de), --iopc var(--de-ms) var(--de);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --md-sys-color-primary: #d0bcff; --md-sys-color-on-primary: #381e72;
+  --md-sys-color-primary-container: #4f378b; --md-sys-color-on-primary-container: #eaddff;
+  --md-sys-color-secondary-container: #4a4458; --md-sys-color-on-secondary-container: #e8def8;
+  --md-sys-color-tertiary-container: #633b48; --md-sys-color-on-tertiary-container: #ffd8e4;
+  --md-sys-color-surface: #141218; --md-sys-color-on-surface: #e6e0e9; --md-sys-color-on-surface-variant: #cac4d0;
+  --md-sys-color-surface-container-low: #1d1b20; --md-sys-color-surface-container: #211f26;
+  --md-sys-color-surface-container-high: #2b2930; --md-sys-color-surface-container-highest: #36343b;
+  --md-sys-color-outline-variant: #49454f;
+  --md-sys-color-inverse-surface: #e6e0e9; --md-sys-color-inverse-on-surface: #322f35;
+  --scrim: rgb(0 0 0 / .55); --on-player: #ffffff;
+  --panel-dark: var(--md-sys-color-surface-container-highest); --on-panel-dark: var(--md-sys-color-on-surface);
+}
+@media (min-width: 600px) { :root { --margin: 24px; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); font-family: "Google Sans Flex", system-ui, sans-serif; font-size: 1rem; line-height: 1.5rem; }
+h1, h2, p, dl, dd, ol, ul { margin: 0; }
+a { color: var(--md-sys-color-primary); text-underline-offset: .2em; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 3px; border-radius: var(--md-sys-shape-corner-small); }
+svg.i { display: block; width: 24px; height: 24px; fill: currentColor; flex: none; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.boot, .boot * { transition: none !important; }
+
+/* Today: the current site (globals.css), without the scroll reveal. */
+.amb-layer { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.amb { position: absolute; aspect-ratio: 1; background: var(--md-sys-color-primary-container); opacity: .5; animation: spin 150s linear infinite; }
+.amb.a { width: clamp(320px, 52vw, 760px); right: calc(clamp(320px, 52vw, 760px) * -.34); top: 64px; border-radius: 44% 56% 58% 42% / 46% 44% 56% 54%; }
+.amb.b { width: clamp(220px, 30vw, 440px); left: calc(clamp(220px, 30vw, 440px) * -.38); bottom: -80px; background: var(--md-sys-color-tertiary-container); opacity: .45; border-radius: 58% 42% 40% 60% / 52% 58% 42% 48%; animation-direction: reverse; }
+[data-theme="dark"] .amb { opacity: .26; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.bar, main > section, footer .cols { max-width: var(--max); margin-inline: auto; padding-inline: var(--margin); }
+.top { position: sticky; top: 0; z-index: 30; padding: 12px var(--margin); }
+.bar { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: var(--md-sys-shape-corner-full); background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 78%, transparent); backdrop-filter: blur(14px); }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; min-height: 48px; color: var(--md-sys-color-on-surface); font-size: 1.2rem; font-weight: 800; text-decoration: none; }
+.brand img { width: 40px; height: 40px; border-radius: 12px; }
+/* Round corners are half the height in px, so the press morph interpolates over its whole duration. */
+.nav-cta, .button { --round: 28px; --pressed: var(--md-sys-shape-corner-medium); position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--round); font-weight: 600; text-decoration: none; white-space: nowrap; transition: border-radius var(--fs-ms) var(--fs), box-shadow var(--de-ms) var(--de); }
+.nav-cta, .nav-dl { --round: 24px; }
+.nav-cta::after, .button::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: currentColor; opacity: 0; transition: opacity var(--de-ms) var(--de); pointer-events: none; }
+.nav-cta:hover::after, .button:hover::after { opacity: .08; }
+.nav-cta:active::after, .button:active::after { opacity: .1; }
+.nav-cta:hover, .button:not(.alt):hover { box-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 1px 3px 1px rgb(0 0 0 / .15); }
+.nav-cta:active, .button:active { border-radius: var(--pressed); }
+.nav-cta { min-height: 48px; padding: 0 20px; background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.button { min-height: 56px; padding: 0 28px 0 24px; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+.button.block { width: 100%; }
+.nav-dl { min-height: 48px; padding: 0 20px 0 16px; }
+.sw-panels .bar .nav-dl { display: inline-flex !important; }
+@media (max-width: 599px) { .sw-panels .bar .nav-cta { display: none; } }
+
+.head { max-width: 46em; margin-bottom: 32px; }
+h1 { font-size: clamp(2.3rem, 5.4vw, 4.2rem); line-height: 1.04; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+h1 .hl { position: relative; display: inline-block; white-space: nowrap; color: var(--md-sys-color-primary); }
+h2 { font-size: clamp(1.8rem, 3.6vw, 2.7rem); line-height: 1.15; font-weight: 800; letter-spacing: -.015em; text-wrap: balance; }
+.hero { padding-block: 40px 48px; }
+.hero-in { display: grid; gap: 48px; align-items: center; }
+.hero-text { max-width: 46em; }
+.lead { margin: 22px 0 28px; max-width: 34em; color: var(--md-sys-color-on-surface-variant); font-size: 1.1rem; line-height: 1.6; font-weight: 300; }
+.download { position: relative; overflow: hidden; max-width: 30rem; padding: 28px; border-radius: var(--md-sys-shape-corner-extra-large-increased); background: var(--md-sys-color-surface-container-high); }
+.release { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 16px; }
+.release b { font-size: 1.375rem; line-height: 1.75rem; font-weight: 800; }
+.release span, .meta { color: var(--md-sys-color-on-surface-variant); font-weight: 300; }
+.meta { margin-top: 12px; font-size: .875rem; line-height: 1.25rem; }
+.download .links { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 16px; }
+.download .links a { display: inline-flex; align-items: center; min-height: 48px; font-weight: 600; }
+
+.features, .install { padding-block: 40px; }
+.grid, .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; padding: 0; list-style: none; }
+@media (min-width: 900px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+.card, .steps li { display: flex; flex-direction: column; gap: 10px; padding: 24px 20px; border-radius: var(--md-sys-shape-corner-extra-large); background: var(--md-sys-color-surface-container); }
+.card dt { font-size: 1.15rem; line-height: 1.3; font-weight: 700; }
+.card dd, .aside, tbody td { color: var(--md-sys-color-on-surface-variant); font-weight: 300; }
+.ico { position: relative; display: grid; place-items: center; width: 50px; height: 50px; color: var(--on-ac); }
+.ico::before { content: ""; position: absolute; inset: 0; background: var(--ac); border-radius: 42% 58% 55% 45% / 48% 44% 56% 52%; transition: border-radius var(--ds-ms) var(--ds), transform var(--ds-ms) var(--ds); }
+.card:hover .ico::before { border-radius: 56% 44% 42% 58% / 44% 56% 46% 54%; transform: rotate(18deg) scale(1.06); }
+.ico svg { position: relative; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.a1 { --ac: var(--md-sys-color-primary-container); --on-ac: var(--md-sys-color-on-primary-container); }
+.a2 { --ac: var(--md-sys-color-secondary-container); --on-ac: var(--md-sys-color-on-secondary-container); }
+.a3 { --ac: var(--md-sys-color-tertiary-container); --on-ac: var(--md-sys-color-on-tertiary-container); }
+.aside { margin-top: 24px; font-size: .875rem; line-height: 1.4rem; }
+main > section.privacy { max-width: none; padding-inline: 0; background: var(--md-sys-color-surface-container-low); }
+.privacy-inner { display: grid; gap: 20px; max-width: 880px; margin-inline: auto; padding: 72px var(--margin) 80px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-extra-large); background: var(--md-sys-color-surface); }
+table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: .875rem; line-height: 1.4rem; }
+th, td { padding: 14px 16px; text-align: left; vertical-align: top; }
+thead th { color: var(--md-sys-color-on-surface-variant); font-weight: 500; }
+tbody tr { border-top: 1px solid var(--md-sys-color-outline-variant); }
+.steps { counter-reset: step; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.steps li { counter-increment: step; gap: 12px; font-size: 1.05rem; line-height: 1.6rem; }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%; background: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); font-weight: 800; }
+footer { margin-top: 56px; padding: 48px 0 40px; background: var(--md-sys-color-surface-container-low); color: var(--md-sys-color-on-surface-variant); font-size: .875rem; line-height: 1.4rem; }
+.cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; }
+footer a { font-weight: 600; }
+footer .links { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 0; list-style: none; }
+footer .links a { display: inline-flex; align-items: center; min-height: 48px; }
+footer p + p { margin-top: 12px; }
+
+/* Switches. Each one adds a class to <html>; [data-sw] blocks show only with theirs. */
+[data-sw] { display: none !important; }
+.sw-phone [data-sw="phone"], .sw-covers [data-sw="covers"], .sw-feel [data-sw="feel"], .sw-panels [data-sw="panels"] { display: revert !important; }
+.sw-type [data-sw="type"] { display: block !important; }
+
+/* A. Color panels */
+.sw-panels .amb-layer { display: none; }
+.sw-panels main > section { padding-block: 8px; }
+.sw-panels main > section.features, .sw-panels main > section.install { padding-block: 64px 24px; }
+.sw-panels .panel { padding: clamp(32px, 6vw, 72px) clamp(24px, 5vw, 64px); border-radius: var(--md-sys-shape-corner-extra-extra-large); overflow: hidden; }
+.sw-panels .hero .panel { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+.sw-panels .hero .lead { color: inherit; font-weight: 400; }
+.sw-panels .hero .hl { color: inherit; }
+.sw-panels .hero .download { background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
+.sw-panels main > section.privacy { max-width: var(--max); padding-inline: var(--margin); background: none; }
+.sw-panels .privacy-inner { max-width: none; background: var(--md-sys-color-surface-container); border-radius: var(--md-sys-shape-corner-extra-extra-large); }
+.sw-panels .privacy-inner > * { max-width: 880px; width: 100%; margin-inline: auto; }
+.sw-panels .card, .sw-panels .steps li { border-radius: var(--md-sys-shape-corner-extra-large-increased); padding: 32px 28px; }
+.sw-panels.sw-phone .hero .panel { padding-bottom: 0; }
+.sw-panels.sw-phone .hero .phone { align-self: end; margin-bottom: -72px; }
+.press-play { margin-top: 8px; text-align: center; background: var(--panel-dark); color: var(--on-panel-dark); }
+.press-play :focus-visible, .sw-panels .feel .panel :focus-visible { outline-color: var(--on-panel-dark); }
+.press-play .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 32px; }
+.press-play .button { background: var(--on-panel-dark); color: var(--panel-dark); }
+.press-play .button.alt { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
+
+/* B. Live phone: the app's full player. */
+@media (min-width: 900px) { .sw-phone .hero-in { grid-template-columns: 1fr auto; } }
+/* Pixel: flat even bezel, metal edge, power and volume keys on the right. */
+.phone { position: relative; justify-self: center; width: 300px; height: 624px; padding: 9px; border-radius: 44px; background: #1b1b1d; box-shadow: inset 0 0 0 2px #46464a, 0 24px 48px rgb(0 0 0 / .22); }
+.phone::before, .phone::after { content: ""; position: absolute; right: -3px; width: 3px; border-radius: 0 2px 2px 0; background: #46464a; }
+.phone::before { top: 128px; height: 44px; }
+.phone::after { top: 196px; height: 88px; }
+.screen { position: relative; height: 100%; border-radius: 35px; overflow: hidden; display: flex; flex-direction: column; padding: 0 20px; color: var(--on-player); background: var(--md-sys-color-surface); }
+.backdrop { position: absolute; z-index: 0; inset: -40px; background: var(--art); background-size: cover; filter: blur(28px) saturate(1.3); transition: opacity var(--de-ms) var(--de); }
+.screen::before { content: ""; position: absolute; inset: 0; background: var(--scrim); z-index: 1; }
+.screen > :not(.backdrop) { position: relative; z-index: 2; }
+.status { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 36px; padding: 0 6px; font-size: 13px; font-weight: 500; }
+.status i { width: 14px; height: 14px; border-radius: 50%; background: #0b0b0c; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .08); }
+.status svg { justify-self: end; width: 44px; height: 14px; fill: currentColor; }
+.handle { width: 32px; height: 4px; margin: 4px auto 14px; border-radius: 2px; background: currentColor; opacity: .4; }
+.cover-wrap { aspect-ratio: 1; }
+.cover { width: 100%; height: 100%; border-radius: var(--md-sys-shape-corner-extra-large); background: var(--art); background-size: cover; transform: scale(.86); transition: transform var(--ds-ms) var(--ds); box-shadow: 0 12px 28px rgb(0 0 0 / .25); }
+.playing .cover { transform: none; }
+.ttl { display: flex; align-items: center; gap: 4px; margin-top: 14px; }
+.ttl > div { flex: 1; min-width: 0; }
+.ttl b, .ttl span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ttl b { font-size: 20px; line-height: 26px; font-weight: 700; }
+.ttl span { opacity: .78; font-size: 15px; }
+.seek { display: block; width: 100%; height: 28px; margin-top: 6px; overflow: visible; }
+.seek .act { fill: none; stroke: var(--sp); stroke-width: 4; stroke-linecap: round; }
+.seek .trk { stroke: currentColor; opacity: .45; stroke-width: 4; stroke-linecap: round; }
+.seek .dot { fill: currentColor; opacity: .5; }
+.seek .knob { fill: var(--sp); }
+.times { display: flex; justify-content: space-between; font-size: 12px; opacity: .78; font-variant-numeric: tabular-nums; }
+.grp { --round: 44px; display: flex; gap: 8px; margin-top: 10px; height: 88px; }
+.grp > button { flex: var(--g, 1) 1 0; min-width: 0; display: grid; place-items: center; border-radius: var(--round); background: var(--spc); color: var(--sopc); transition: flex-grow var(--fs-ms) var(--fs), border-radius var(--fs-ms) var(--fs), box-shadow var(--de-ms) var(--de); }
+.grp > button:hover, .like:hover { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 8%, transparent); }
+.grp > button:active, .like:active { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 10%, transparent); }
+.grp > .play { --g: 1.6; background: var(--sp); color: var(--sop); }
+.grp > button svg { width: 32px; height: 32px; }
+.grp > .play svg { width: 40px; height: 40px; }
+.playing .grp > .play { border-radius: var(--md-sys-shape-corner-extra-large); }
+.grp.squeeze > button { flex-grow: calc(var(--g, 1) * .86); }
+.grp.squeeze > button.press { flex-grow: calc(var(--g, 1) * 1.3); border-radius: var(--md-sys-shape-corner-large); }
+.row4 { display: flex; justify-content: space-between; margin-top: auto; padding: 12px 8px 24px; opacity: .8; }
+.like { position: relative; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; flex: none; transition: box-shadow var(--de-ms) var(--de); }
+.like[aria-pressed="true"] { color: var(--sp); }
+.burst { position: absolute; inset: -14px; pointer-events: none; fill: var(--sp); opacity: 0; }
+.burst.go { animation: burst var(--ds-ms) var(--ds), fade var(--ds-ms) linear; }
+@keyframes burst { from { transform: scale(.3) rotate(-40deg); } to { transform: scale(1.15) rotate(0); } }
+@keyframes fade { 0% { opacity: .5; } 100% { opacity: 0; } }
+.slide { animation: slide var(--ds-ms) var(--ds); }
+@keyframes slide { from { transform: translateX(var(--dx)); opacity: 0; } }
+
+/* C. Cover colors */
+.sw-covers.sw-panels .hero .panel { background: var(--spc); color: var(--sopc); --md-sys-color-primary: var(--sp); --md-sys-color-on-primary: var(--sop); }
+.sw-panels .covers .panel { background: var(--sp); color: var(--sop); --md-sys-color-primary: var(--sop); }
+[data-theme="dark"].sw-panels .covers .panel { background: color-mix(in srgb, var(--spc) 55%, var(--md-sys-color-surface)); color: var(--sopc); --md-sys-color-primary: var(--sopc); }
+.covers .panel { background: var(--md-sys-color-surface-container); }
+.covers p { max-width: 34em; margin-top: 16px; font-size: 1.1rem; line-height: 1.6; font-weight: 300; }
+.carousel { display: flex; gap: 8px; height: clamp(220px, 32vw, 360px); margin-top: 40px; }
+.carousel button { position: relative; flex: 1 1 0; min-width: 48px; border-radius: var(--md-sys-shape-corner-extra-large); background: var(--art); background-size: cover; overflow: hidden; text-align: left; color: #fff; transition: flex-grow var(--ds-ms) var(--ds); }
+.carousel button[aria-pressed="true"] { flex-grow: 5; }
+.carousel button span { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 20px 16px; background: linear-gradient(transparent, rgb(0 0 0 / .6)); opacity: 0; transition: opacity var(--de-ms) var(--de); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.carousel button[aria-pressed="true"] span { opacity: 1; }
+.carousel b { display: block; font-size: 1.25rem; line-height: 1.6rem; }
+.caption { display: none; margin-top: 12px; font-weight: 500; }
+@media (max-width: 599px) {
+  .carousel { gap: 4px; }
+  .carousel button[aria-pressed="true"] { flex-grow: 3; }
+  .carousel button span { display: none; }
+  .caption { display: block; }
+}
+
+/* D. Player you can feel */
+.feel .panel { display: grid; gap: 48px; align-items: center; background: var(--md-sys-color-surface-container-high); }
+.sw-panels .feel .panel { background: var(--panel-dark); color: var(--on-panel-dark); --sp: var(--ip); --sop: var(--iop); --spc: var(--ipc); --sopc: var(--iopc); }
+@media (min-width: 900px) { .feel .panel { grid-template-columns: 1fr 1fr; } }
+.feel p { margin-top: 16px; max-width: 30em; font-size: 1.1rem; line-height: 1.6; font-weight: 300; opacity: .86; }
+.deck { width: 100%; max-width: 440px; justify-self: center; }
+.deck .grp { --round: 56px; height: 112px; }
+.deck .grp > button svg { width: 40px; height: 40px; }
+.deck .grp > .play svg { width: 52px; height: 52px; }
+.deck .ttl b { font-size: 28px; line-height: 34px; }
+.deck .seek { height: 36px; }
+
+/* E. Display type */
+.sw-type h1 { font-size: clamp(2.8rem, 7.4vw, 5.6rem); letter-spacing: -.035em; line-height: 1.22; }
+.sw-type h2 { font-size: clamp(2.2rem, 4.6vw, 3.5rem); letter-spacing: -.03em; line-height: 1.08; }
+.sw-type .features .head, .sw-type .install .head, .sw-type .privacy .head { max-width: none; text-align: center; }
+.squiggle { position: absolute; left: 0; right: 0; bottom: -.14em; width: 100%; height: .14em; overflow: visible; }
+.squiggle { animation: draw 900ms var(--md-sys-motion-easing-emphasized) 200ms backwards; }
+.squiggle path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+@keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* Mockup controls */
+.mock { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(320px, calc(100vw - 32px)); border-radius: var(--md-sys-shape-corner-extra-large); background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); box-shadow: 0 8px 24px rgb(0 0 0 / .2); font-size: 14px; line-height: 20px; }
+.mock summary { display: flex; align-items: center; min-height: 48px; padding: 0 20px; font-weight: 700; cursor: pointer; }
+.mock .body { display: grid; gap: 4px; padding: 0 12px 12px; max-height: 70vh; overflow-y: auto; }
+.sw { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 8px; border-radius: var(--md-sys-shape-corner-large); text-align: left; }
+.sw:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.sw span { flex: 1; }
+.sw small { display: block; color: var(--md-sys-color-on-surface-variant); font-size: 12px; line-height: 16px; }
+.sw i { position: relative; width: 52px; height: 32px; flex: none; border-radius: 16px; border: 2px solid var(--md-sys-color-on-surface-variant); transition: background var(--de-ms) var(--de), border-color var(--de-ms) var(--de); }
+.sw i::after { content: ""; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--md-sys-color-on-surface-variant); transition: transform var(--fs-ms) var(--fs), width var(--fs-ms) var(--fs), height var(--fs-ms) var(--fs), top var(--fs-ms) var(--fs), background var(--de-ms) var(--de); }
+.sw[aria-checked="true"] i { background: var(--md-sys-color-primary); border-color: var(--md-sys-color-primary); }
+.sw[aria-checked="true"] i::after { top: 2px; width: 24px; height: 24px; transform: translateX(18px); background: var(--md-sys-color-on-primary); }
+.mock .row { display: flex; gap: 2px; margin-top: 8px; }
+.mock .row button { flex: 1; min-height: 48px; padding: 0 8px; background: var(--md-sys-color-surface-container); font-weight: 600; border-radius: 4px; transition: border-radius var(--fs-ms) var(--fs); }
+.mock .row button:first-child { border-radius: 20px 4px 4px 20px; }
+.mock .row button:last-child { border-radius: 4px 20px 20px 4px; }
+.mock .row button[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-radius: 20px; }
+
+@media (max-width: 599px) {
+  .cols { grid-template-columns: 1fr; }
+  table { min-width: 0; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody tr, tbody th, tbody td { display: block; }
+  tbody td::before { content: attr(data-label); display: block; color: var(--md-sys-color-on-surface-variant); font-weight: 500; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+</style>
+
+<body>
+<div class="amb-layer" aria-hidden="true"><div class="amb a"></div><div class="amb b"></div></div>
+
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="#"><img src="../../../assets/logo.svg" alt="" width="40" height="40">Muzik</a>
+    <a class="nav-cta" href="https://github.com/kacigaya/muzik">Source code</a>
+    <a class="button nav-dl" data-sw="panels" href="#download"><svg class="i" data-icon="download"></svg>Download</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="title">
+    <div class="panel hero-in">
+      <div class="hero-text">
+        <h1 id="title"><span class="hl">Open-source<svg class="squiggle" data-sw="type" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true"><path d=""/></svg></span> music for Android.</h1>
+        <p class="lead">Muzik searches, streams, and downloads YouTube Music on your phone. Likes, playlists, downloads, and play history stay on your device. No ads, no analytics.</p>
+        <div class="download" id="download">
+          <p class="release"><b>Muzik 1.11.0</b><span>Release · 15 Dec 2026</span></p>
+          <a class="button block" href="https://github.com/kacigaya/muzik/releases/latest"><svg class="i" data-icon="download"></svg>Download APK</a>
+          <p class="meta">Android 8.0 or later</p>
+          <p class="links"><a href="https://github.com/kacigaya/muzik/releases">Release notes</a><a href="https://github.com/kacigaya/muzik/releases">SHA-256 checksums</a></p>
+        </div>
+      </div>
+      <div class="phone" data-sw="phone" role="group" aria-label="Muzik player preview">
+        <div class="screen player">
+          <div class="backdrop" data-art></div>
+          <div class="status" aria-hidden="true"><span>9:30</span><i></i><svg viewBox="0 0 44 14"><path d="M2 13 13 2v11z"/><path d="M24 13 16.5 5.5a10.6 10.6 0 0 1 15 0z"/><rect x="32" y="3.75" width="12" height="6.5" rx="2"/></svg></div>
+          <div class="handle" aria-hidden="true"></div>
+          <div class="cover-wrap" data-slide><div class="cover" data-art></div></div>
+          <div class="ttl"><div data-slide><b data-title></b><span data-artist></span></div><button class="like" data-act="like"><svg class="burst" viewBox="-1.3 -1.3 2.6 2.6" aria-hidden="true"><path data-cookie/></svg><svg class="i" data-like-icon></svg></button></div>
+          <svg class="seek" data-seek aria-hidden="true"></svg>
+          <div class="times"><span data-pos>0:00</span><span data-dur></span></div>
+          <div class="grp">
+            <button data-act="prev" aria-label="Previous"><svg class="i" data-icon="skip_previous"></svg></button>
+            <button class="play" data-act="play"><svg class="i" data-play-icon></svg></button>
+            <button data-act="next" aria-label="Next"><svg class="i" data-icon="skip_next"></svg></button>
+          </div>
+          <div class="row4" aria-hidden="true"><svg class="i" data-icon="shuffle"></svg><svg class="i" data-icon="lyrics"></svg><svg class="i" data-icon="queue_music"></svg><svg class="i" data-icon="repeat"></svg></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="covers" data-sw="covers" aria-labelledby="covers-title">
+    <div class="panel">
+      <h2 id="covers-title">Every song in its own colors.</h2>
+      <p>The player takes its colors from the cover art. Pick a cover.</p>
+      <div class="carousel" role="group" aria-label="Covers"></div>
+      <p class="caption" aria-live="polite"><b data-title></b> · <span data-artist></span></p>
+    </div>
+  </section>
+
+  <section class="feel" data-sw="feel" aria-labelledby="feel-title">
+    <div class="panel player">
+      <div>
+        <h2 id="feel-title">Buttons that push back.</h2>
+        <p>Press a button and it grows while its neighbours make room. Play turns square while a song plays, the seek line waves, and the heart bursts when you like a song. With haptics on, each tap gives a short buzz.</p>
+      </div>
+      <div class="deck" role="group" aria-label="Player controls">
+        <div class="ttl"><div data-slide><b data-title></b><span data-artist></span></div><button class="like" data-act="like"><svg class="burst" viewBox="-1.3 -1.3 2.6 2.6" aria-hidden="true"><path data-cookie/></svg><svg class="i" data-like-icon></svg></button></div>
+        <svg class="seek" data-seek aria-hidden="true"></svg>
+        <div class="times"><span data-pos>0:00</span><span data-dur></span></div>
+        <div class="grp">
+          <button data-act="prev" aria-label="Previous"><svg class="i" data-icon="skip_previous"></svg></button>
+          <button class="play" data-act="play"><svg class="i" data-play-icon></svg></button>
+          <button data-act="next" aria-label="Next"><svg class="i" data-icon="skip_next"></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" aria-labelledby="features-title">
+    <div class="head"><h2 id="features-title">What it does</h2></div>
+    <dl class="grid">
+      <div class="card a1"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="7" cy="18" r="3.5"/><path d="M10.5 18V5l8.5 3.2"/></svg></span><dt>Search and stream</dt><dd>Find songs, artists, albums, and playlists on YouTube Music, and open artist pages with their releases.</dd></div>
+      <div class="card a2"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5.4-3.2z"/></svg></span><dt>Play in the background</dt><dd>Lock-screen and Bluetooth controls. Reorder the queue, play next, repeat, and set a sleep timer. The queue survives restarts.</dd></div>
+      <div class="card a3"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v10"/><path d="m8 10.5 4 4 4-4"/><path d="M5 19h14"/></svg></span><dt>Download for offline</dt><dd>Songs, albums, and playlists stay in the app's private storage. Export a song as a tagged M4A for other music apps.</dd></div>
+      <div class="card a1"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20.5C7 16.5 3.5 13 3.5 9.5 3.5 7 5.5 5 8 5c1.7 0 3.2 1 4 2.5C12.8 6 14.3 5 16 5c2.5 0 4.5 2 4.5 4.5 0 3.5-3.5 7-8.5 11Z"/></svg></span><dt>Likes and playlists</dt><dd>Build your library on the phone. Back it up to a JSON file and restore it on another device, or import a YouTube, Spotify, or CSV playlist.</dd></div>
+      <div class="card a2"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4h-4"/></svg></span><dt>Follow new releases</dt><dd>Follow an album or playlist. Muzik checks it every 12 hours and downloads new tracks for you.</dd></div>
+      <div class="card a3"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="3.5"/><path d="M7.5 10h9"/><path d="M7.5 13h6"/></svg></span><dt>Synced lyrics</dt><dd>Lyrics from LRCLIB, synced to the song. Tap a line to jump to it, and nudge lines that drift out of sync.</dd></div>
+    </dl>
+    <p class="aside">Works on phones, tablets, and foldables, in light and dark themes with Material You colors on Android 12 and later.</p>
+  </section>
+
+  <section class="privacy" aria-labelledby="privacy-title">
+    <div class="privacy-inner">
+      <div class="head"><h2 id="privacy-title">What leaves your phone</h2></div>
+      <p>Likes, playlists, follows, downloads, and play history stay on your device. Muzik has no server: your phone talks to YouTube directly, so YouTube sees your own IP address, as it does in its own app. The app sends requests to four services only:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Service</th><th scope="col">Use</th><th scope="col">Data sent</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="https://www.youtube.com/">YouTube</a></th><td data-label="Use">Search, artist, album, and playlist pages, audio streams, downloads, cover images, playlist import</td><td data-label="Data sent">Search text, the IDs of the songs, albums, and playlists you open, play, download, or follow, and titles and artists from an import you start</td></tr>
+            <tr><th scope="row"><a href="https://open.spotify.com/">Spotify</a></th><td data-label="Use">Public playlist import</td><td data-label="Data sent">The playlist ID from the link you enter</td></tr>
+            <tr><th scope="row"><a href="https://lrclib.net/">LRCLIB</a></th><td data-label="Use">Synced lyrics</td><td data-label="Data sent">The title, artist, album, and duration of the song</td></tr>
+            <tr><th scope="row"><a href="https://github.com/kacigaya/muzik/releases">GitHub</a></th><td data-label="Use">Update checks and APK downloads</td><td data-label="Data sent">A generic User-Agent with the app version</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="install" aria-labelledby="install-title">
+    <div class="head"><h2 id="install-title">Install</h2></div>
+    <ol class="steps">
+      <li><span>On your Android phone, select <a href="#download">Download APK</a>.</span></li>
+      <li><span>Open the file. If Android asks, allow installs from your browser or file manager.</span></li>
+      <li><span>Open Muzik. No account needed. If playback fails with a bot check, try another network.</span></li>
+    </ol>
+    <div class="panel press-play" data-sw="panels">
+      <h2>Start listening.</h2>
+      <div class="row">
+        <a class="button" href="https://github.com/kacigaya/muzik/releases/latest"><svg class="i" data-icon="download"></svg>Download APK</a>
+        <a class="button alt" href="https://github.com/kacigaya/muzik"><svg class="i" data-icon="code"></svg>Source code</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="cols">
+    <div>
+      <p>Muzik is free software under the <a href="https://github.com/kacigaya/muzik/blob/main/LICENSE">GNU GPL, version 3 or later</a>.</p>
+      <p>YouTube search, pages, and streams: <a href="https://github.com/TeamNewPipe/NewPipeExtractor">NewPipeExtractor</a>. Lyrics: <a href="https://lrclib.net">LRCLIB</a>. Typeface: Google Sans Flex.</p>
+    </div>
+    <ul class="links"><li><a href="https://github.com/kacigaya/muzik">Source code</a></li><li><a href="https://github.com/kacigaya/muzik/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/kacigaya/muzik/releases">All releases</a></li></ul>
+  </div>
+</footer>
+
+<details class="mock" open>
+  <summary>Mockup</summary>
+  <div class="body">
+    <div id="switches"></div>
+    <div class="row" role="group" aria-label="Preset"><button data-preset="today">Today</button><button data-preset="all">All on</button></div>
+    <div class="row" role="group" aria-label="Theme"><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button></div>
+  </div>
+</details>
+
+<script>
+const ICONS = {
+  play: 'M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z',
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+  skip_next: 'M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  skip_previous: 'M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  favorite: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92z',
+  favorite_outline: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92zM17.21 5.97l-0.62-0.19-0.73-0.07-0.72 0.03-0.44 0.09-0.3 0.14-0.49 0.4c-0.04 0.03-0.07 0.06-0.12 0.09-0.04 0.03-0.08 0.06-0.12 0.08l-0.17 0.12c-0.11 0.07-0.22 0.14-0.34 0.19-0.12 0.05-0.24 0.1-0.37 0.13l-0.12 0.03c-0.16 0.05-0.32 0.08-0.49 0.09-0.17 0.01-0.33 0-0.5-0.02l-0.12-0.02c-0.14-0.02-0.27-0.04-0.4-0.09-0.13-0.04-0.26-0.1-0.38-0.16l-0.16-0.07c-0.06-0.03-0.12-0.06-0.17-0.1-0.06-0.03-0.11-0.07-0.17-0.11l-0.58-0.41-0.45-0.23-0.5-0.13-0.64-0.05-0.7 0.07-0.62 0.19-0.56 0.31-0.49 0.4-0.41 0.5-0.31 0.56-0.19 0.62-0.07 0.67 0.07 0.67 0.2 0.63 0.31 0.57 0.48 0.58 6.18 6.18 6.2-6.19 0.47-0.58 0.31-0.57 0.19-0.61 0.07-0.67-0.07-0.68-0.19-0.62-0.31-0.56-0.41-0.5-0.49-0.4z',
+  download: 'M12 2.3c0.66 0 1.2 0.54 1.2 1.2v7.6l2.45-2.45c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.5 4.5c-0.47 0.47-1.23 0.47-1.7 0l-4.5-4.5c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.45 2.45v-7.6c0-0.66 0.54-1.2 1.2-1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  code: 'M9.31 5.61c0.49 0.45 0.52 1.21 0.08 1.7l-4.27 4.69 4.27 4.69c0.44 0.49 0.41 1.25-0.08 1.7-0.49 0.44-1.25 0.41-1.7-0.08l-5-5.5c-0.41-0.46-0.41-1.16 0-1.62l5-5.5c0.45-0.49 1.21-0.52 1.7-0.08zM14.69 5.61c0.49-0.44 1.25-0.41 1.7 0.08l5 5.5c0.41 0.46 0.41 1.16 0 1.62l-5 5.5c-0.45 0.49-1.21 0.52-1.7 0.08-0.49-0.45-0.52-1.21-0.08-1.7l4.27-4.69-4.27-4.69c-0.44-0.49-0.41-1.25 0.08-1.7z',
+  shuffle: 'M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z',
+  lyrics: 'M5 17.86c-1.45-0.43-2.5-1.77-2.5-3.36v-8.5c0-1.93 1.57-3.5 3.5-3.5h12c1.93 0 3.5 1.57 3.5 3.5v8.5c0 1.93-1.57 3.5-3.5 3.5h-9.18l-2.48 2.27c-0.23 0.21-0.57 0.27-0.86 0.14-0.29-0.13-0.48-0.42-0.48-0.73zM10.6 11.13c-1.36 0-2.46 1.1-2.46 2.47 0 1.36 1.1 2.46 2.46 2.46 1.05 0 1.95-0.66 2.3-1.58 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.13z',
+  queue_music: 'M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  repeat: 'M4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+};
+const SWITCHES = [
+  ['panels', 'Color panels', 'Sections sit in large rounded panels.'],
+  ['phone', 'Live phone', 'The hero shows a player you can use.'],
+  ['covers', 'Cover colors', 'Panels take their colors from the cover.'],
+  ['feel', 'Buttons that push back', 'Buttons squish, Play morphs, likes burst.'],
+  ['type', 'Display type', 'Larger headlines with a wavy underline.'],
+];
+const tracks = [
+  { title: 'Paper Lanterns', artist: 'Mira Solène', dur: 214, seed: [194, 65, 12] },
+  { title: 'Low Tide Radio', artist: 'The Harbor Lights', dur: 187, seed: [14, 116, 144] },
+  { title: 'Seventeen Windows', artist: 'Okan Bell', dur: 243, seed: [124, 58, 237] },
+  { title: 'Glass Orchard', artist: 'Nova Ferrand', dur: 201, seed: [190, 24, 93] },
+  { title: 'Night Bus Home', artist: 'Tall Pines', dur: 226, seed: [77, 124, 15] },
+];
+const root = document.documentElement;
+const $$ = s => [...document.querySelectorAll(s)];
+const Clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const Time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const Buzz = ms => navigator.vibrate?.(ms);
+
+// Same CIELAB tones as docs/mockups/player-motion (artworkScheme in the app).
+const Lin = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+const Gam = c => Math.round(255 * Clamp(c <= .0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - .055, 0, 1));
+const LabF = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+const LabG = t => t ** 3 > .008856 ? t ** 3 : (t - 16 / 116) / 7.787;
+function ToLab(rgb) {
+  const [r, g, b] = rgb.map(Lin);
+  const x = LabF((.4124 * r + .3576 * g + .1805 * b) / .95047), y = LabF(.2126 * r + .7152 * g + .0722 * b), z = LabF((.0193 * r + .1192 * g + .9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+function FromLab(l, a, b) {
+  const fy = (l + 16) / 116, x = LabG(fy + a / 500) * .95047, y = LabG(fy), z = LabG(fy - b / 200) * 1.08883;
+  return [Gam(3.2406 * x - 1.5372 * y - .4986 * z), Gam(-.9689 * x + 1.8758 * y + .0415 * z), Gam(.0557 * x - .204 * y + 1.057 * z)];
+}
+function Tone(seed, lightness, maxChroma) {
+  const [, a, b] = ToLab(seed), chroma = Math.hypot(a, b), scale = chroma > maxChroma ? maxChroma / chroma : 1;
+  return FromLab(lightness, a * scale, b * scale);
+}
+const Scheme = (seed, dark) => dark
+  ? [Tone(seed, 82, 48), Tone(seed, 18, 40), Tone(seed, 26, 36), Tone(seed, 94, 12)]
+  : [Tone(seed, 38, 48), [255, 255, 255], Tone(seed, 90, 24), Tone(seed, 12, 24)];
+const Rgb = c => `rgb(${c.map(Math.round).join(' ')})`;
+tracks.forEach((t, i) => {
+  const hi = Rgb(Tone(t.seed, 80, 60)), mid = Rgb(Tone(t.seed, 50, 70)), lo = Rgb(Tone(t.seed, 22, 44));
+  t.art = `radial-gradient(circle at ${26 + i * 11}% ${30 + i * 8}%, ${hi} 0 17%, transparent 17.6%), conic-gradient(from ${i * 67}deg at 66% 70%, ${lo}, ${mid}, ${hi}, ${lo})`;
+});
+
+// MotionScheme.expressive() springs as CSS linear() curves.
+function Spring(damping, stiffness) {
+  const w = Math.sqrt(stiffness), wd = w * Math.sqrt(Math.max(1e-6, 1 - damping * damping));
+  const X = t => damping < 1 ? 1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + damping * w / wd * Math.sin(wd * t)) : 1 - Math.exp(-w * t) * (1 + w * t);
+  let end = .02;
+  for (let t = 0; t < 3; t += .004) if (Math.abs(1 - X(t)) > .002) end = t + .004;
+  const pts = Array.from({ length: 41 }, (_, i) => X(end * i / 40).toFixed(4));
+  pts[40] = '1';
+  return [`linear(${pts.join(', ')})`, `${Math.round(end * 1000)}ms`];
+}
+for (const [k, d, s] of [['fs', .6, 800], ['ds', .8, 380], ['de', 1, 1600]]) {
+  const [curve, ms] = Spring(d, s);
+  root.style.setProperty(`--${k}`, curve);
+  root.style.setProperty(`--${k}-ms`, ms);
+}
+
+const Svg = d => `<path d="${d}"/>`;
+for (const el of $$('[data-icon]')) { el.setAttribute('viewBox', '0 0 24 24'); el.innerHTML = Svg(ICONS[el.dataset.icon]); }
+// shortcut: a 7-lobed polar curve stands in for MaterialShapes.Cookie7Sided; use the real path if this ships.
+const cookie = Array.from({ length: 141 }, (_, k) => { const a = k / 140 * 2 * Math.PI, r = 1 + .1 * Math.cos(7 * a); return `${k ? 'L' : 'M'}${(r * Math.cos(a)).toFixed(3)} ${(r * Math.sin(a)).toFixed(3)}`; }).join('') + 'Z';
+$$('[data-cookie]').forEach(p => p.setAttribute('d', cookie));
+const sq = document.querySelector('.squiggle path');
+sq.setAttribute('d', 'M0 6' + Array.from({ length: 25 }, (_, k) => `Q${k * 8 + 4} ${k % 2 ? 11 : 1} ${(k + 1) * 8} 6`).join(''));
+
+const state = { i: 0, playing: false, pos: 41, liked: new Set([1]), amp: 0, phase: 0 };
+const on = new Set();
+
+function SetTheme(t) {
+  root.dataset.theme = t;
+  $$('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeSet === t));
+  Colors();
+}
+function Colors() {
+  const t = tracks[state.i], dark = root.dataset.theme === 'dark';
+  const [p, op, pc, opc] = Scheme(t.seed, dark), [ip, iop, ipc, iopc] = Scheme(t.seed, true);
+  Object.entries({ sp: p, sop: op, spc: pc, sopc: opc, ip, iop, ipc, iopc }).forEach(([k, v]) => root.style.setProperty('--' + k, Rgb(v)));
+}
+function SetSwitch(k, v) {
+  v ? on.add(k) : on.delete(k);
+  root.classList.toggle('sw-' + k, v);
+  $$(`.sw[data-k="${k}"]`).forEach(b => b.setAttribute('aria-checked', v));
+  $$('[data-preset]').forEach(b => b.setAttribute('aria-pressed', b.dataset.preset === 'today' ? on.size === 0 : on.size === SWITCHES.length));
+  Draw();
+}
+function Render() {
+  const t = tracks[state.i];
+  $$('[data-title]').forEach(e => e.textContent = t.title);
+  $$('[data-artist]').forEach(e => e.textContent = t.artist);
+  $$('[data-dur]').forEach(e => e.textContent = Time(t.dur));
+  $$('[data-art]').forEach(e => e.style.setProperty('--art', t.art));
+  $$('.player').forEach(e => e.classList.toggle('playing', state.playing));
+  $$('[data-act="play"]').forEach(b => b.setAttribute('aria-label', state.playing ? 'Pause' : 'Play'));
+  $$('[data-play-icon]').forEach(e => { e.setAttribute('viewBox', '0 0 24 24'); e.innerHTML = Svg(ICONS[state.playing ? 'pause' : 'play']); });
+  const liked = state.liked.has(state.i);
+  $$('[data-act="like"]').forEach(b => { b.setAttribute('aria-pressed', liked); b.setAttribute('aria-label', 'Like'); });
+  $$('[data-like-icon]').forEach(e => { e.setAttribute('viewBox', '0 0 24 24'); e.innerHTML = Svg(ICONS[liked ? 'favorite' : 'favorite_outline']); });
+  $$('.carousel button').forEach((b, k) => b.setAttribute('aria-pressed', k === state.i));
+  Colors();
+  Draw();
+}
+function Go(i, dir) {
+  state.i = (i + tracks.length) % tracks.length;
+  state.pos = 0;
+  for (const el of $$('[data-slide]')) {
+    el.style.setProperty('--dx', dir * 48 + 'px');
+    el.classList.remove('slide');
+    void el.offsetWidth;
+    el.classList.add('slide');
+  }
+  Render();
+  Loop();
+}
+
+function Wave(svg) {
+  const w = svg.clientWidth, h = svg.clientHeight;
+  if (!w) return;
+  if (!svg.firstChild) svg.innerHTML = '<path class="act"/><line class="trk"/><circle class="dot" r="2"/><rect class="knob" width="4" rx="2"/>';
+  const [act, trk, dot, knob] = svg.children;
+  const mid = h / 2, f = state.pos / tracks[state.i].dur, x = Clamp(f * w, 4, w - 4), gap = 8, amp = state.amp * h * .16;
+  let d = `M2 ${mid}`;
+  for (let px = 2; px <= x - gap; px += 2) d += `L${px} ${(mid + amp * Math.sin(px / 40 * 2 * Math.PI - state.phase)).toFixed(2)}`;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  act.setAttribute('d', d);
+  Object.entries({ x1: Math.min(x + gap, w - 4), x2: w - 4, y1: mid, y2: mid }).forEach(([k, v]) => trk.setAttribute(k, v));
+  Object.entries({ cx: w - 2, cy: mid }).forEach(([k, v]) => dot.setAttribute(k, v));
+  Object.entries({ x: x - 2, y: mid - h * .4, height: h * .8 }).forEach(([k, v]) => knob.setAttribute(k, v));
+}
+const PlayerShown = () => $$('[data-seek]').some(s => s.clientWidth > 0);
+function Draw() {
+  $$('[data-seek]').forEach(Wave);
+  $$('[data-pos]').forEach(e => e.textContent = Time(state.pos));
+}
+let raf = 0, last = 0;
+function Frame(now) {
+  if (!PlayerShown()) { raf = 0; if (state.playing) { state.playing = false; Render(); } return; }
+  // The app's frame clock waits 25 ms between frames (ANIMATION_FRAME_MS).
+  if (now - last < 25) { raf = requestAnimationFrame(Frame); return; }
+  const dt = Math.min(.1, (now - last) / 1000);
+  last = now;
+  const target = state.playing ? 1 : 0;
+  state.amp += (target - state.amp) * Math.min(1, dt * (reduce ? 100 : 8));
+  if (!reduce) state.phase += dt * 2 * Math.PI * .9;
+  if (state.playing) {
+    state.pos += dt;
+    if (state.pos >= tracks[state.i].dur) Go(state.i + 1, 1);
+  }
+  Draw();
+  raf = state.playing || Math.abs(state.amp - target) > .01 ? requestAnimationFrame(Frame) : 0;
+}
+function Loop() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(Frame); } }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act], .sw, [data-preset], [data-theme-set], .carousel button');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'play') { state.playing = !state.playing; Buzz(state.playing ? 12 : 8); Render(); Loop(); }
+  else if (act === 'next') { Buzz(6); Go(state.i + 1, 1); }
+  else if (act === 'prev') { Buzz(6); state.pos > 3 ? (state.pos = 0, Draw()) : Go(state.i - 1, -1); }
+  else if (act === 'like') {
+    const liked = !state.liked.has(state.i);
+    liked ? state.liked.add(state.i) : state.liked.delete(state.i);
+    Buzz(liked ? 14 : 8);
+    if (liked) $$('.burst').forEach(s => { s.classList.remove('go'); void s.getBoundingClientRect(); s.classList.add('go'); });
+    Render();
+  }
+  else if (b.classList.contains('sw')) { Buzz(8); SetSwitch(b.dataset.k, !on.has(b.dataset.k)); }
+  else if (b.dataset.preset) SWITCHES.forEach(([k]) => SetSwitch(k, b.dataset.preset === 'all'));
+  else if (b.dataset.themeSet) SetTheme(b.dataset.themeSet);
+  else { const k = $$('.carousel button').indexOf(b); if (k !== state.i) { Buzz(8); Go(k, k > state.i ? 1 : -1); } if (!state.playing && PlayerShown()) { state.playing = true; Render(); Loop(); } }
+});
+const Release = () => $$('.grp').forEach(g => { g.classList.remove('squeeze'); g.querySelectorAll('.press').forEach(x => x.classList.remove('press')); });
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.grp > button');
+  if (!b) return;
+  b.classList.add('press');
+  b.parentElement.classList.add('squeeze');
+});
+['pointerup', 'pointercancel', 'dragend'].forEach(t => document.addEventListener(t, Release));
+document.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && e.target.matches('.grp > button')) { e.target.classList.add('press'); e.target.parentElement.classList.add('squeeze'); } });
+document.addEventListener('keyup', Release);
+addEventListener('resize', Draw);
+
+document.querySelector('.carousel').innerHTML = tracks.map(t => `<button style="--art:${t.art}" aria-label="${t.title}, ${t.artist}"><span><b>${t.title}</b>${t.artist}</span></button>`).join('');
+document.getElementById('switches').innerHTML = SWITCHES.map(([k, name, text]) => `<button class="sw" role="switch" data-k="${k}" aria-checked="false"><span>${name}<small>${text}</small></span><i aria-hidden="true"></i></button>`).join('');
+
+const args = new Set(location.hash.slice(1).split(',').filter(Boolean));
+SetTheme(args.has('light') ? 'light' : args.has('dark') ? 'dark' : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+SWITCHES.forEach(([k]) => SetSwitch(k, !args.has('today')));
+Render();
+document.querySelector('.mock').open = (innerWidth - 1180) / 2 >= 336;
+requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('boot')));
+
+function SelfTest() {
+  const Check = (ok, msg) => { if (!ok) throw new Error('selftest failed: ' + msg); };
+  const Shown = s => getComputedStyle(document.querySelector(s)).display !== 'none';
+  SWITCHES.forEach(([k]) => SetSwitch(k, true));
+  Check(Shown('.phone') && Shown('.covers') && Shown('.feel') && Shown('.press-play') && Shown('.squiggle'), 'all switches show their blocks');
+  Check(!Shown('.amb-layer'), 'panels hide the ambient shapes');
+  const play = document.querySelector('.phone [data-act="play"]');
+  play.click();
+  Check(state.playing && play.getAttribute('aria-label') === 'Pause', 'play starts playback');
+  Check(document.querySelector('.feel [data-act="play"]').getAttribute('aria-label') === 'Pause', 'both players share one state');
+  document.querySelector('.phone [data-act="next"]').click();
+  Check(state.i === 1 && document.querySelector('.phone [data-title]').textContent === tracks[1].title, 'next changes the song');
+  Check(root.style.getPropertyValue('--spc') === Rgb(Scheme(tracks[1].seed, root.dataset.theme === 'dark')[2]), 'colors follow the cover');
+  Check(document.querySelector('.phone .cover-wrap').classList.contains('slide'), 'the cover slides');
+  state.pos = 10;
+  document.querySelector('.phone [data-act="prev"]').click();
+  Check(state.i === 1 && state.pos === 0, 'previous after 3 s restarts the song');
+  document.querySelector('.phone [data-act="prev"]').click();
+  Check(state.i === 0, 'previous at the start goes back');
+  const next = document.querySelector('.feel [data-act="next"]');
+  next.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  Check(next.classList.contains('press') && next.parentElement.classList.contains('squeeze'), 'press grows the button');
+  document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+  Check(!next.parentElement.classList.contains('squeeze'), 'release springs back');
+  const like = document.querySelector('.feel [data-act="like"]');
+  like.click();
+  Check(like.getAttribute('aria-pressed') === 'true' && document.querySelector('.feel .burst').classList.contains('go'), 'like bursts');
+  like.click();
+  Check(like.getAttribute('aria-pressed') === 'false', 'unlike');
+  $$('.carousel button')[3].click();
+  Check(state.i === 3 && $$('.carousel button')[3].getAttribute('aria-pressed') === 'true', 'a cover picks the song');
+  Check(document.querySelector('.caption [data-title]').textContent === tracks[3].title, 'the caption names the song');
+  Check(getComputedStyle(document.querySelector('.backdrop')).zIndex === '0' && getComputedStyle(document.querySelector('.screen'), '::before').zIndex === '1', 'the scrim covers the blurred cover');
+  Check(/four services/.test(document.querySelector('.privacy-inner > p').textContent) && $$('tbody th').some(th => th.textContent === 'GitHub'), 'privacy lists GitHub');
+  SetSwitch('phone', false);
+  SetSwitch('feel', false);
+  state.playing = true;
+  Frame(last + 100);
+  Check(!state.playing && raf === 0, 'playback stops when no player shows');
+  $$('.carousel button')[2].click();
+  Check(state.i === 2 && !state.playing, 'a cover does not start hidden playback');
+  SetSwitch('phone', true);
+  SetSwitch('feel', true);
+  const before = getComputedStyle(document.querySelector('h1')).fontSize;
+  SetSwitch('type', false);
+  Check(!Shown('.squiggle') && getComputedStyle(document.querySelector('h1')).fontSize !== before, 'display type switch');
+  document.querySelector('[data-preset="today"]').click();
+  Check(on.size === 0 && !Shown('.phone') && !Shown('.covers') && !Shown('.feel') && !Shown('.press-play') && Shown('.amb-layer'), 'today hides every proposal');
+  Check($$('button').every(b => b.getAttribute('aria-label') || b.textContent.trim()), 'every button has a name');
+  const theme = root.dataset.theme;
+  document.querySelector(`[data-theme-set="${theme === 'dark' ? 'light' : 'dark'}"]`).click();
+  Check(root.dataset.theme !== theme, 'theme switch');
+  SetTheme(theme);
+  document.querySelector('[data-preset="all"]').click();
+  Check(on.size === SWITCHES.length, 'all on');
+  state.playing = false;
+  state.i = 0;
+  state.pos = 41;
+  Render();
+  document.title = 'selftest ok';
+}
+if (args.has('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+</script>
+</body>
+</html>

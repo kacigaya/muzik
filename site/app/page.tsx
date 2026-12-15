@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
-import { DownloadCard } from "./download";
+import { DownloadCard, DownloadIcon } from "./download";
+import { Icon } from "./icons";
+import { Covers, Deck, Phone, SongColors } from "./player";
 import { Reveal } from "./reveal";
 import { REPO, latestDownloads, type Downloads } from "./release";
+import { rootStyle } from "./theme";
 
 const base = process.env.BASE_PATH;
 const repoUrl = `https://github.com/${REPO}`;
@@ -105,7 +108,15 @@ const SERVICES = [
     use: "Synced lyrics",
     sent: "The title, artist, album, and duration of the song",
   },
+  {
+    name: "GitHub",
+    href: `${repoUrl}/releases`,
+    use: "Update checks and APK downloads",
+    sent: "A generic User-Agent with the app version",
+  },
 ];
+
+const SQUIGGLE = "M0 6" + Array.from({ length: 25 }, (_, k) => `Q${k * 8 + 4} ${k % 2 ? 11 : 1} ${(k + 1) * 8} 6`).join("");
 
 function fallbackDownloads(): Downloads {
   return {
@@ -122,11 +133,8 @@ export default async function Home() {
   const d = await latestDownloads(process.env.GITHUB_TOKEN).catch(fallbackDownloads);
   return (
     <>
-      <div className="amb-layer" aria-hidden="true">
-        <div className="amb a" />
-        <div className="amb b" />
-        <div className="amb c" />
-      </div>
+      <style>{rootStyle()}</style>
+      <SongColors />
       <Reveal />
 
       <header className="top">
@@ -138,21 +146,55 @@ export default async function Home() {
           <a className="nav-cta" href={repoUrl}>
             Source code
           </a>
+          <a className="button nav-dl" href="#download">
+            <DownloadIcon />
+            Download
+          </a>
         </div>
       </header>
 
       <main>
         <section className="hero" aria-labelledby="title">
-          <div className="hero-text rv">
-            <h1 id="title">
-              <span className="hl">Open-source</span> music for Android.
-            </h1>
-            <p className="lead">
-              Muzik searches, streams, and downloads YouTube Music on your phone. Likes, playlists, downloads, and play
-              history stay on your device. No ads, no analytics.
-            </p>
+          <div className="panel hero-in">
+            <div className="hero-text rv">
+              <h1 id="title">
+                <span className="hl">
+                  Open-source
+                  <svg className="squiggle" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path d={SQUIGGLE} />
+                  </svg>
+                </span>{" "}
+                music for Android.
+              </h1>
+              <p className="lead">
+                Muzik searches, streams, and downloads YouTube Music on your phone. Likes, playlists, downloads, and play
+                history stay on your device. No ads, no analytics.
+              </p>
 
-            <DownloadCard initial={d} />
+              <DownloadCard initial={d} />
+            </div>
+            <Phone />
+          </div>
+        </section>
+
+        <section className="covers" aria-labelledby="covers-title">
+          <div className="panel rv">
+            <h2 id="covers-title">Every song in its own colors.</h2>
+            <p>The player takes its colors from the cover art. Pick a cover.</p>
+            <Covers />
+          </div>
+        </section>
+
+        <section className="feel" aria-labelledby="feel-title">
+          <div className="panel rv">
+            <div>
+              <h2 id="feel-title">Buttons that push back.</h2>
+              <p>
+                Press a button and it grows while its neighbours make room. Play turns square while a song plays, the
+                seek line waves, and the heart bursts when you like a song. With haptics on, each tap gives a short buzz.
+              </p>
+            </div>
+            <Deck />
           </div>
         </section>
 
@@ -162,7 +204,7 @@ export default async function Home() {
           </div>
           <dl className="grid">
             {FEATURES.map((f) => (
-              <div key={f.name} className={`card rv pop ${f.accent}`}>
+              <div key={f.name} className={`card rv ${f.accent}`}>
                 <span className="ico" aria-hidden="true">
                   {f.icon}
                 </span>
@@ -185,9 +227,9 @@ export default async function Home() {
             <p className="rv">
               Likes, playlists, follows, downloads, and play history stay on your device. Muzik has no server: your
               phone talks to YouTube directly, so YouTube sees your own IP address, as it does in its own app. The app
-              sends requests to three services only:
+              sends requests to four services only:
             </p>
-            <div className="table-wrap rv pop">
+            <div className="table-wrap rv">
               <table>
                 <thead>
                   <tr>
@@ -221,18 +263,31 @@ export default async function Home() {
             <h2 id="install-title">Install</h2>
           </div>
           <ol className="steps">
-            <li className="rv pop">
+            <li className="rv">
               <span>
                 On your Android phone, select <a href="#download">Download APK</a>.
               </span>
             </li>
-            <li className="rv pop">
+            <li className="rv">
               <span>Open the file. If Android asks, allow installs from your browser or file manager.</span>
             </li>
-            <li className="rv pop">
+            <li className="rv">
               <span>Open Muzik. No account needed. If playback fails with a bot check, try another network.</span>
             </li>
           </ol>
+          <div className="panel press-play rv">
+            <h2>Start listening.</h2>
+            <div className="row">
+              <a className="button" href={d.apk.url}>
+                <DownloadIcon />
+                Download APK
+              </a>
+              <a className="button alt" href={repoUrl}>
+                <Icon name="code" />
+                Source code
+              </a>
+            </div>
+          </div>
         </section>
       </main>
 
