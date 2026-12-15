@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0
+
+- Settings has a new About page with the developer, the source code, and the app license.
+- Open-source licenses lists every library and font that Muzik ships, with the full license texts.
+
+Requires Android 8.0 or later. Install `muzik-1.11.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 1.10.0
 
 - Alternative uploads that start with silence now begin at the first sound. This applies to playback and new downloads.
