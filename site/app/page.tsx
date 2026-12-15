@@ -282,7 +282,7 @@ export default async function Home() {
                 Download APK
               </a>
               <a className="button alt" href={repoUrl}>
-                <Icon name="code" />
+                <Icon name="github" />
                 Source code
               </a>
             </div>
