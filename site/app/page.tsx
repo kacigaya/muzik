@@ -143,8 +143,8 @@ export default async function Home() {
             <img src={`${base}/logo.svg`} alt="" width={40} height={40} />
             Muzik
           </a>
-          <a className="nav-cta" href={repoUrl}>
-            Source code
+          <a className="nav-cta nav-icon" href={repoUrl} aria-label="Source code on GitHub" title="Source code on GitHub">
+            <Icon name="github" />
           </a>
           <a className="button nav-dl" href="#download">
             <DownloadIcon />
