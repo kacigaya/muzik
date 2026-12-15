@@ -51,9 +51,9 @@ export function contrast(a: Rgb, b: Rgb): number {
 }
 
 const SONGS: [string, string, number, Rgb][] = [
-  ["Paper Lanterns", "Mira Solène", 214, [194, 65, 12]],
-  ["Low Tide Radio", "The Harbor Lights", 187, [14, 116, 144]],
   ["Seventeen Windows", "Okan Bell", 243, [124, 58, 237]],
+  ["Low Tide Radio", "The Harbor Lights", 187, [14, 116, 144]],
+  ["Paper Lanterns", "Mira Solène", 214, [194, 65, 12]],
   ["Glass Orchard", "Nova Ferrand", 201, [190, 24, 93]],
   ["Night Bus Home", "Tall Pines", 226, [77, 124, 15]],
 ];

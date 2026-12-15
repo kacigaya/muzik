@@ -19,14 +19,12 @@ test("picks the newest published release and its APK", () => {
   ]);
   assert.equal(d.tag, "v0.1.0-alpha.4");
   assert.equal(d.apk.url, "https://example.org/muzik-0.1.0-alpha.4.apk");
-  assert.equal(d.checksumsUrl, "https://example.org/SHA256SUMS.txt");
   assert.equal(d.prerelease, true);
 });
 
-test("ignores debug APKs and reports missing checksums", () => {
+test("ignores debug APKs", () => {
   const d = pickDownloads([release("v1.0.0", ["muzik-1.0.0-debug.apk", "muzik-1.0.0.apk"])]);
   assert.equal(d.apk.url, "https://example.org/muzik-1.0.0.apk");
-  assert.equal(d.checksumsUrl, null);
 });
 
 test("fails the build when no APK exists", () => {

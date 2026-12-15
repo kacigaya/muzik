@@ -15,7 +15,8 @@ song and both themes. `app/player.tsx` is the one client player: a module store 
 phone in the hero (`Phone`), the cover carousel (`Covers`), and the large controls (`Deck`).
 `SongColors` writes the playing song's colors to the root element. The seek lines draw outside React
 at about 30 fps, like the app, and the frame loop stops when playback stops. `app/icons.tsx` copies
-the path data of the app's `ic_*.xml` drawables; regenerate it after an icon change. Buttons show
+the path data of the app's `ic_*.xml` drawables, plus the GitHub mark from Primer Octicons
+(`mark-github-24.svg`) for the top bar; regenerate it after an icon change. Buttons show
 hover as an 8% state layer and change shape only on press; round corners use half the button
 height in px, never `9999px`, so the press morph is visible over its whole duration.
 
