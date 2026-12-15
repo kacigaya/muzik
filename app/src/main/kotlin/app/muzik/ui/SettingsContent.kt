@@ -28,8 +28,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -38,10 +38,8 @@ import androidx.compose.ui.unit.dp
 import app.muzik.BuildConfig
 import app.muzik.R
 
-private const val SOURCE_URL = "https://github.com/kacigaya/muzik"
-
 @Composable
-internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSuggestions: () -> Unit) {
+internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSuggestions: () -> Unit, openAbout: () -> Unit) {
     val learnFromSkips by model.learnFromSkips.collectAsStateWithLifecycle()
     val newArtists by model.newArtists.collectAsStateWithLifecycle()
     val hidden by model.hidden.collectAsStateWithLifecycle()
@@ -54,7 +52,6 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) model.restoreBackup(it)
     }
-    val uri = LocalUriHandler.current
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp + LocalMiniPlayerInset.current)) {
         GroupLabel("Music")
         SettingsGroup {
@@ -102,12 +99,7 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
                     }
                 }
             }
-            SettingRow(1, 2, R.drawable.ic_ios_share, "Source code and licenses", "GPL-3.0 · github.com/kacigaya/muzik") {
-                try {
-                    uri.openUri(SOURCE_URL)
-                } catch (_: IllegalArgumentException) {
-                }
-            }
+            SettingRow(1, 2, R.drawable.ic_info, stringResource(R.string.about), stringResource(R.string.about_summary), onClick = openAbout)
         }
     }
 }
