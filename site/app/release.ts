@@ -16,7 +16,6 @@ export type Downloads = {
   publishedAt: string | null;
   prerelease: boolean;
   apk: { url: string; size: number };
-  checksumsUrl: string | null;
 };
 
 const APK = /^muzik-.+\.apk$/;
@@ -32,7 +31,6 @@ export function pickDownloads(releases: Release[]): Downloads {
     publishedAt: release.published_at,
     prerelease: release.prerelease,
     apk: { url: apk.browser_download_url, size: apk.size },
-    checksumsUrl: release.assets.find((a) => a.name === "SHA256SUMS.txt")?.browser_download_url ?? null,
   };
 }
 

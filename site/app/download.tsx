@@ -54,7 +54,6 @@ export function DownloadCard({ initial }: { initial: Downloads }) {
       </p>
       <p className="links">
         <a href={d.notesUrl}>Release notes</a>
-        {d.checksumsUrl && <a href={d.checksumsUrl}>SHA-256 checksums</a>}
       </p>
     </div>
   );

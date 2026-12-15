@@ -125,7 +125,6 @@ function fallbackDownloads(): Downloads {
     publishedAt: null,
     prerelease: false,
     apk: { url: `${repoUrl}/releases/latest`, size: 0 },
-    checksumsUrl: null,
   };
 }
 
