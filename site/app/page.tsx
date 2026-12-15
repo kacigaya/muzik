@@ -147,7 +147,7 @@ export default async function Home() {
           </a>
           <a className="button nav-dl" href="#download">
             <DownloadIcon />
-            Download
+            <span className="label">Download</span>
           </a>
         </div>
       </header>
