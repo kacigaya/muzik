@@ -1,3 +1,25 @@
 <resources>
     <string name="app_name">Muzik</string>
+    <string name="about">About</string>
+    <string name="about_summary">Developer, source code, and licenses</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="back">Back</string>
+    <string name="about_developer">Developer</string>
+    <string name="developer_name" translatable="false">Gaya KACI</string>
+    <string name="developer_profile" translatable="false">github.com/kacigaya</string>
+    <string name="about_credits">Credits</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_source_code_summary" translatable="false">github.com/kacigaya/muzik</string>
+    <string name="about_app_license">%1$s license</string>
+    <string name="about_open_source">Open-source licenses</string>
+    <string name="about_open_source_summary">%1$s · %2$s</string>
+    <plurals name="components">
+        <item quantity="one">%d component</item>
+        <item quantity="other">%d components</item>
+    </plurals>
+    <string name="licenses">Licenses</string>
+    <plurals name="open_source_components">
+        <item quantity="one">%d open-source component</item>
+        <item quantity="other">%d open-source components</item>
+    </plurals>
 </resources>
