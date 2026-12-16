@@ -29,6 +29,7 @@ const val RECOMMENDATION_PREFS = "recommendations"
 const val LEARN_FROM_SKIPS = "learn_from_skips"
 const val NEW_ARTISTS = "new_artists"
 const val MIX_TARGET = 4
+const val SEED_CANDIDATES = MIX_TARGET * 2
 
 const val HALF_LIFE_MS = 14 * 86_400_000.0
 const val LIKE_HALF_LIFE_MS = 90 * 86_400_000.0
@@ -51,11 +52,13 @@ fun recommendationSeeds(latest: Track, stats: List<TrackStats>, now: Long): List
     val seeds = (listOf(Seed(latest, MixReason.LATEST)) + stats.map { it to it.weight }.filter { it.second > 0 }.sortedByDescending { it.second }
         .map { (stat) -> Seed(stat.track, if (stat.liked) MixReason.LIKED else MixReason.PLAYED) })
         .distinctBy { it.track.artistKey }
-        .take(MIX_TARGET)
+        .take(SEED_CANDIDATES)
     val rediscover = stats.filter { !it.disliked && it.playCount - it.skipCount >= 3 && it.lastPlayed < now - REDISCOVER_AFTER_MS }
         .maxByOrNull { it.playCount - it.skipCount } ?: return seeds
     val first = seeds.take(MIX_TARGET - 1)
-    return if (first.none { it.track.artistKey == rediscover.track.artistKey }) first + Seed(rediscover.track, MixReason.REDISCOVER) else seeds
+    if (first.any { it.track.artistKey == rediscover.track.artistKey }) return seeds
+    val spares = seeds.drop(MIX_TARGET - 1).filter { it.track.artistKey != rediscover.track.artistKey }
+    return (first + Seed(rediscover.track, MixReason.REDISCOVER) + spares).take(SEED_CANDIDATES)
 }
 
 fun recommend(

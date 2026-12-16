@@ -55,6 +55,27 @@ class ViewModelRefreshTest {
     }
 
     @Test
+    fun replacesAMixWhoseRadioFailsOrIsEmptyWithTheNextArtist() {
+        val others = (1..6).map { Track("cccccccccc$it", "Other $it", "Artist $it", null, null, 100) }
+        runBlocking { others.forEachIndexed { i, track -> repeat(10 - i) { app.dao.recordPlay(track) } } }
+        val model = MuzikViewModel(app).apply {
+            relatedTracks = {
+                when (it) {
+                    others[0] -> throw IOException("offline")
+                    others[1] -> emptyList()
+                    else -> listOf(songs[2])
+                }
+            }
+        }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value is Loadable.Ready }
+        assertEquals(
+            listOf(songs[0], others[2], others[3], others[4]),
+            (model.suggestions.value as Loadable.Ready).value.mixes.map { it.seed.track },
+        )
+    }
+
+    @Test
     fun mixFailsWithItsOwnSeedErrorWhenOnlyThatRadioFails() {
         val other = Track("bbbbbbbbbb3", "Other", "Other artist", null, null, 100)
         runBlocking { repeat(3) { app.dao.recordPlay(other) } }

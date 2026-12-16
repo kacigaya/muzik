@@ -40,12 +40,23 @@ class RecommendationsTest {
         val list = listOf(stats(a, 9), stats(b, 8), stats(c, 7), stats(old, 4, skips = 1, daysAgo = 40), stats(track(6), 2, daysAgo = 60))
         assertEquals(
             listOf(Seed(latest, MixReason.LATEST), Seed(a, MixReason.PLAYED), Seed(b, MixReason.PLAYED), Seed(old, MixReason.REDISCOVER)),
-            recommendationSeeds(latest, list, now),
+            recommendationSeeds(latest, list, now).take(MIX_TARGET),
         )
         val recent = list.dropLast(2) + stats(old, 4, skips = 1, daysAgo = 20)
-        assertEquals(listOf(latest, a, b, c), recommendationSeeds(latest, recent, now).map { it.track })
+        assertEquals(listOf(latest, a, b, c), recommendationSeeds(latest, recent, now).take(MIX_TARGET).map { it.track })
         val sameArtist = list.dropLast(2) + stats(track(7, "Artist 2"), 5, daysAgo = 40)
-        assertEquals(listOf(latest, a, b, c), recommendationSeeds(latest, sameArtist, now).map { it.track })
+        assertEquals(listOf(latest, a, b, c), recommendationSeeds(latest, sameArtist, now).take(MIX_TARGET).map { it.track })
+    }
+
+    @Test
+    fun keepsSpareSeedsFromOtherArtistsAfterTheMixes() {
+        val latest = track(1, "Mira")
+        val others = (2..12).map { track(it) }
+        val old = track(20, "Old")
+        val list = others.mapIndexed { i, t -> stats(t, 20 - i) } + stats(old, 4, daysAgo = 40)
+        val seeds = recommendationSeeds(latest, list, now).map { it.track }
+        assertEquals(SEED_CANDIDATES, seeds.size)
+        assertEquals(listOf(latest) + others.take(2) + old + others.drop(2).take(SEED_CANDIDATES - MIX_TARGET), seeds)
     }
 
     @Test
