@@ -181,6 +181,7 @@ footer .cols {
   display: flex;
   align-items: center;
   gap: 12px;
+  max-width: calc(var(--max) - 2 * var(--margin));
   padding: 8px 8px 8px 16px;
   border-radius: var(--md-sys-shape-corner-full);
   background: var(--md-sys-color-surface-container-high);
