@@ -35,6 +35,7 @@ import app.muzik.data.ImportReview
 import app.muzik.data.LEARN_FROM_SKIPS
 import app.muzik.data.Lyrics
 import app.muzik.data.Mix
+import app.muzik.data.MIX_TARGET
 import app.muzik.data.MusicCollection
 import app.muzik.data.NEW_ARTISTS
 import app.muzik.data.Playlist
@@ -439,7 +440,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
                 val seeds = withContext(Dispatchers.Default) { recommendationSeeds(latest, input.stats, input.now) }
                 recommendFrom(seeds, input, played).also {
                     ensureActive()
-                    lastSeeds = seeds
+                    lastSeeds = it.mixes.map { mix -> mix.seed }
                 }
             }
             ensureActive()
@@ -471,7 +472,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             if ((_mix.value as? Loadable.Ready)?.value?.seed?.track?.id != seed.track.id) _mix.value = Loadable.Loading
             _mix.value = load {
                 val seeds = (listOf(seed) + lastSeeds).distinctBy { it.track.id }
-                recommendFrom(seeds, recommendationInput(), emptySet(), requireFirst = true).mixes.first { it.seed.track.id == seed.track.id }
+                recommendFrom(seeds, recommendationInput(), emptySet(), requireFirst = true).mixes.firstOrNull { it.seed.track.id == seed.track.id } ?: Mix(seed, emptyList())
             }
         }
     }
@@ -530,23 +531,33 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         return withContext(Dispatchers.Default) { recommend(radios, input.stats, input.hidden, exclude, newArtists) }
     }
 
-    private suspend fun radios(seeds: List<Seed>, requireFirst: Boolean): List<Pair<Seed, List<Track>>> = coroutineScope {
-        val results = seeds.map { seed ->
-            async {
-                radioCache[seed.track.id]?.let { return@async Result.success(it) }
-                try {
-                    Result.success(relatedTracks(seed.track).also { radioCache[seed.track.id] = it })
-                } catch (cause: CancellationException) {
-                    throw cause
-                } catch (cause: Exception) {
-                    Log.w("MuzikLoad", "${cause.javaClass.name}: One mix could not load.")
-                    Result.failure(cause)
-                }
+    private suspend fun radios(seeds: List<Seed>, requireFirst: Boolean): List<Pair<Seed, List<Track>>> {
+        val found = mutableListOf<Pair<Seed, List<Track>>>()
+        val errors = mutableListOf<Throwable>()
+        var next = 0
+        while (found.size < MIX_TARGET && next < seeds.size) {
+            val batch = seeds.subList(next, minOf(seeds.size, next + MIX_TARGET - found.size))
+            val results = coroutineScope { batch.map { async { radio(it) } }.awaitAll() }
+            if (requireFirst && next == 0) results.first().exceptionOrNull()?.let { throw it }
+            batch.zip(results).forEach { (seed, result) ->
+                result.onSuccess { if (it.isNotEmpty()) found += seed to it }.onFailure { errors += it }
             }
-        }.awaitAll()
-        if (requireFirst) results.first().exceptionOrNull()?.let { throw it }
-        seeds.zip(results).mapNotNull { (seed, result) -> result.getOrNull()?.let { seed to it } }
-            .ifEmpty { throw checkNotNull(results.first().exceptionOrNull()) }
+            next += batch.size
+        }
+        if (found.isEmpty()) errors.firstOrNull()?.let { throw it }
+        return found
+    }
+
+    private suspend fun radio(seed: Seed): Result<List<Track>> {
+        radioCache[seed.track.id]?.let { return Result.success(it) }
+        return try {
+            Result.success(relatedTracks(seed.track).also { radioCache[seed.track.id] = it })
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            Log.w("MuzikLoad", "${cause.javaClass.name}: One mix could not load.")
+            Result.failure(cause)
+        }
     }
 
     fun loadLyrics(track: Track) {
