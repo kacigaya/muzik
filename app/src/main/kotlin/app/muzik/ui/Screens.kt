@@ -80,6 +80,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -208,6 +209,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -987,7 +995,7 @@ private fun SearchResultList(
                                     onFilter(option)
                                 },
                                 contentPadding = ButtonDefaults.SmallContentPadding,
-                                modifier = Modifier.height(40.dp),
+                                modifier = Modifier.heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
                             ) { Text(option.label) }
                         }
                     }
@@ -1198,7 +1206,7 @@ private fun MoodTiles(onSearch: (String) -> Unit) {
         val columns = (maxWidth / 180.dp).toInt().coerceAtLeast(2)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MOODS.chunked(columns).forEachIndexed { row, chunk ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     chunk.forEachIndexed { column, (label, query, shape) ->
                         val (container, content) = palettes[(row * columns + column) % palettes.size]
                         Surface(
@@ -1206,7 +1214,7 @@ private fun MoodTiles(onSearch: (String) -> Unit) {
                             color = container,
                             contentColor = content,
                             shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier.weight(1f).height(88.dp),
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 88.dp),
                         ) {
                             Box(Modifier.fillMaxSize()) {
                                 Box(
@@ -1730,7 +1738,7 @@ private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Uni
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
                 if (mix.seed.track.id == selected) Box(Modifier.fillMaxSize().border(4.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    Text(mix.seed.track.title, style = MaterialTheme.typography.titleLargeEmphasized, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(mix.seed.track.title, style = MaterialTheme.typography.titleLargeEmphasized, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, autoSize = WholeWords(MaterialTheme.typography.titleLargeEmphasized.fontSize, 14.sp))
                     Text("Mix · ${mix.seed.reason.label}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -1738,11 +1746,24 @@ private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Uni
     }
 }
 
+private data class WholeWords(val max: TextUnit, val min: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var size = max
+        while (size > min && splitsWord(performLayout(constraints, text, size), text.text)) size = (size.value - 1).sp
+        return size
+    }
+}
+
+internal fun splitsWord(layout: TextLayoutResult, text: String) = (0 until layout.lineCount - 1).any {
+    val end = layout.getLineEnd(it)
+    end in 1 until text.length && !text[end - 1].isWhitespace() && text[end - 1] != '-' && !text[end].isWhitespace()
+}
+
 @Composable
 private fun MixWideCard(mix: Mix, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick,
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(160.dp).semantics { if (selected) stateDescription = "Open" },
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 160.dp).semantics { if (selected) stateDescription = "Open" },
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = if (selected) BorderStroke(4.dp, MaterialTheme.colorScheme.primary) else null,
@@ -2351,23 +2372,25 @@ private fun PlayButtons(
 ) {
     val height = ButtonDefaults.MediumContainerHeight
     val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
+    val label = ButtonDefaults.textStyleFor(height)
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
     val face = Modifier.drawWithContent {
         if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
     }
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth().then(if (loading) Modifier.skeleton() else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
                 Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-                Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+                Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
             }
             FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
                 Icon(painterResource(secondIcon), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-                Text(secondLabel, Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+                Text(secondLabel, Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
             }
         }
         extra?.invoke()
@@ -2428,7 +2451,7 @@ private fun CollectionScreen(
             ),
             border = if (following) null else BorderStroke(1.dp, scheme.outlineVariant),
             contentPadding = ButtonDefaults.SmallContentPadding,
-            modifier = Modifier.padding(start = 4.dp, end = 8.dp).height(40.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
         ) {
             Icon(
                 painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),

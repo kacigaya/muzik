@@ -113,6 +113,10 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import kotlinx.coroutines.delay
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
@@ -509,6 +513,13 @@ private data class InsetRowShape(val inset: Dp, val corner: Dp) : Shape {
 
 internal const val ANIMATION_FRAME_MS = 25L
 
+internal suspend fun awaitMotion(): Boolean {
+    val scale = currentCoroutineContext()[MotionDurationScale] ?: return false
+    if (scale.scaleFactor > 0f) return false
+    snapshotFlow { scale.scaleFactor }.first { it > 0f }
+    return true
+}
+
 @Composable
 private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier) {
     val motion = MaterialTheme.motionScheme
@@ -518,8 +529,9 @@ private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier) {
     val moving = playing && !paused
     LaunchedEffect(moving) {
         if (!moving) return@LaunchedEffect
-        val start = withInfiniteAnimationFrameMillis { it } - time.longValue
+        var start = withInfiniteAnimationFrameMillis { it } - time.longValue
         while (true) {
+            if (awaitMotion()) start = withInfiniteAnimationFrameMillis { it } - time.longValue
             withInfiniteAnimationFrameMillis { time.longValue = it - start }
             delay(ANIMATION_FRAME_MS)
         }
