@@ -2372,6 +2372,7 @@ private fun PlayButtons(
 ) {
     val height = ButtonDefaults.MediumContainerHeight
     val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
+    val label = ButtonDefaults.textStyleFor(height)
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
     val face = Modifier.drawWithContent {
         if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
@@ -2384,11 +2385,11 @@ private fun PlayButtons(
         Row(Modifier.weight(1f, fill = false).width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
                 Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-                Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+                Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
             }
             FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
                 Icon(painterResource(secondIcon), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-                Text(secondLabel, Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))
+                Text(secondLabel, Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
             }
         }
         extra?.invoke()
