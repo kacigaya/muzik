@@ -194,9 +194,6 @@ object YouTube {
             .mapNotNull { it.toTrack(null) }.also(::rememberCovers)
 
     @JvmName("searchAlbums")
-    internal suspend fun searchAlbums(query: String): List<MusicCollection> =
-        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).filterIsInstance<PlaylistInfoItem>()
-            .mapNotNull { it.toCollection(CollectionKind.ALBUM) }
     internal suspend fun searchAlbums(query: String): List<MusicCollection> = albumHits(query).map { it.album }
 
     internal suspend fun searchArtists(query: String): List<Artist> =

@@ -2,7 +2,6 @@ package app.muzik.ui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -12,6 +11,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import app.kit.theme.Space
 import app.kit.ui.AboutDeveloperRow
 import app.kit.ui.AboutLinkRow
 import app.kit.ui.AboutScreen
@@ -31,10 +31,15 @@ private val GROUPS = OPEN_SOURCE.map { (kind, entries) -> LicenseGroup(kind.titl
 private val COMPONENTS = OPEN_SOURCE.values.sumOf { it.size }
 
 @Composable
-private fun kitPage(): Modifier {
-    val inset = PaddingValues(bottom = LocalMiniPlayerInset.current)
-    return Modifier.padding(inset).consumeWindowInsets(inset)
-}
+private fun kitPage() = Modifier.consumeWindowInsets(PaddingValues(bottom = LocalMiniPlayerInset.current))
+
+@Composable
+private fun kitPadding() = PaddingValues(
+    start = Space.ScreenMargin,
+    top = Space.S8,
+    end = Space.ScreenMargin,
+    bottom = Space.S8 + LocalMiniPlayerInset.current,
+)
 
 private fun UriHandler.openLink(url: String) {
     try {
@@ -57,6 +62,7 @@ internal fun AboutPage(onBack: () -> Unit, openText: (LicenseTextKey) -> Unit, o
         backLabel = stringResource(R.string.back),
         onBack = onBack,
         modifier = kitPage(),
+        contentPadding = kitPadding(),
     ) {
         item(key = "developer") {
             KitSettingsGroup(title = stringResource(R.string.about_developer)) {
@@ -97,6 +103,7 @@ internal fun LicensesPage(onBack: () -> Unit, openText: (LicenseTextKey) -> Unit
         backLabel = stringResource(R.string.back),
         onBack = onBack,
         modifier = kitPage(),
+        contentPadding = kitPadding(),
     )
 }
 
@@ -117,5 +124,6 @@ internal fun LicenseTextPage(key: LicenseTextKey, onBack: () -> Unit) {
         backLabel = stringResource(R.string.back),
         onBack = onBack,
         modifier = kitPage(),
+        contentPadding = kitPadding(),
     )
 }
