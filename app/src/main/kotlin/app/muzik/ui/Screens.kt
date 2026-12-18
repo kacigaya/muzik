@@ -208,8 +208,14 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1732,12 +1738,25 @@ private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Uni
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
                 if (mix.seed.track.id == selected) Box(Modifier.fillMaxSize().border(4.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    Text(mix.seed.track.title, style = MaterialTheme.typography.titleLargeEmphasized.copy(hyphens = Hyphens.Auto), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(mix.seed.track.title, style = MaterialTheme.typography.titleLargeEmphasized, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, autoSize = WholeWords(MaterialTheme.typography.titleLargeEmphasized.fontSize, 14.sp))
                     Text("Mix · ${mix.seed.reason.label}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
+}
+
+private data class WholeWords(val max: TextUnit, val min: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var size = max
+        while (size > min && splitsWord(performLayout(constraints, text, size), text.text)) size = (size.value - 1).sp
+        return size
+    }
+}
+
+internal fun splitsWord(layout: TextLayoutResult, text: String) = (0 until layout.lineCount - 1).any {
+    val end = layout.getLineEnd(it)
+    end in 1 until text.length && !text[end - 1].isWhitespace() && text[end - 1] != '-' && !text[end].isWhitespace()
 }
 
 @Composable

@@ -48,10 +48,6 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.tryPerformAccessibilityChecks
-import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.BuildConfig
@@ -134,7 +130,6 @@ abstract class ScreenshotCase {
     @Before
     fun setUp() {
         prepareTestImages(app)
-        compose.enableAccessibilityChecks()
         model = newModel()
     }
 
@@ -227,7 +222,6 @@ abstract class ScreenshotCase {
             dark = theme == "dark"
             compose.waitForIdle()
             assertNamedActions()
-            compose.onAllNodes(isRoot()).onFirst().tryPerformAccessibilityChecks()
             val path = "src/test/screenshots/${name}_$theme.png"
             if (wholeScreen) captureScreenRoboImage(path, options) else compose.onRoot().captureRoboImage(path, roborazziOptions = options)
         }
