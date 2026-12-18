@@ -43,7 +43,7 @@ val OPEN_SOURCE: Map<LicenseKind, List<LicenseEntry>> = linkedMapOf(
         LicenseEntry("AndroidX VectorDrawable", "1.1.0"),
         LicenseEntry("AndroidX VersionedParcelable", "1.1.1"),
         LicenseEntry("AndroidX WindowManager", "1.5.0"),
-        LicenseEntry("Coil", "3.6.3"),
+        LicenseEntry("Coil", "3.7.0"),
         LicenseEntry("Compose Multiplatform", "1.12.0 · Lifecycle 2.9.6 · SavedState 1.3.6"),
         LicenseEntry("Error Prone annotations", "2.52.0"),
         LicenseEntry("Glance", "1.2.0"),

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0
+
+- Start radio from any song. Autoplay adds similar songs when the queue ends, and a switch in the queue turns it off.
+- If a song fails, Muzik retries it once, then skips up to three songs and tells you why. If YouTube blocks streaming, Muzik offers your downloads.
+- Offline, Home shows your downloads and saved albums and playlists. Followed albums and playlists keep a copy of their song list.
+- Downloads show their progress and the reason for a failure. Retry all downloads the failed songs again.
+- Search finds YouTube Music Premium albums and their songs, and plays a matching public upload.
+- Artist pages keep their top songs after See all.
+- Home no longer keeps "Mixes on the way" when one mix fails. It starts a mix from another artist instead.
+- The update dialog no longer shows the install line from the release notes.
+- On the About and license pages, the list scrolls under the tab bar.
+
+Requires Android 8.0 or later. Install `muzik-2.0.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 1.11.0
 
 - Settings has a new About page with the developer, the source code, and the app license.
