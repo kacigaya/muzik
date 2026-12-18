@@ -2381,7 +2381,7 @@ private fun PlayButtons(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.weight(1f, fill = false).width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
                 Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
                 Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = ButtonDefaults.textStyleFor(height))

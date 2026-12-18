@@ -41,7 +41,7 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"'
 
       - name: Test, lint, and build the debug APK
-        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests 'app.muzik.ui.LargeTextScreenshotTest' --tests 'app.muzik.ui.WholeWordsTest' --tests 'app.muzik.ui.MotionTest' -Proborazzi.test.record=true
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests 'app.muzik.ui.LargeTextScreenshotTest' -Proborazzi.test.record=true && ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
       - name: Upload recorded references
         if: always()
