@@ -19,7 +19,6 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -76,12 +75,17 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.runningFold
+import androidx.work.WorkManager
+import app.muzik.download.DownloadWorker
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
-import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
+import app.muzik.playback.PlaybackFailure
+import app.muzik.playback.playbackFailure
+import app.muzik.playback.radioTracks
 
 sealed interface Loadable<out T> {
     data object Idle : Loadable<Nothing>
@@ -103,12 +107,14 @@ data class PlayerState(
     val buffering: Boolean = false,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
-    val error: String? = null,
+    val failure: PlaybackFailure? = null,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val hasNext: Boolean = false,
+    val nextSuggestion: Track? = null,
     val shuffled: Boolean = false,
     val step: Int = 0,
 ) {
+    val error: String? get() = failure?.message
     val current: Track? get() = queue.getOrNull(index)
 }
 
@@ -128,15 +134,7 @@ internal suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
     Loadable.Failed("YouTube did not answer. Check your connection and try again.")
 }
 
-fun playbackMessage(error: Throwable): String {
-    val causes = generateSequence(error) { it.cause }.toList()
-    return when {
-        causes.any { it is SignInConfirmNotBotException } ->
-            "YouTube blocked this network. Try another network, such as mobile data."
-        causes.any { it is ContentNotAvailableException } -> "This track is not available."
-        else -> "Could not play this track. Check your connection and try again."
-    }
-}
+fun playbackMessage(error: Throwable): String = playbackFailure(error).message
 
 private const val MAX_LYRICS_OFFSET = 30_000L
 
@@ -158,8 +156,22 @@ fun restoreOrder(current: List<String>, original: List<String>): List<Int> {
 
 internal val UI_ONLY = SharingStarted.WhileSubscribed(5_000)
 
+data class PlaySelection(val tracks: List<Track>, val index: Int, val message: String?)
+
+const val NOT_DOWNLOADED = "Not downloaded. Connect to the internet to play it."
+
+fun offlinePlay(tracks: List<Track>, index: Int, all: Boolean, downloaded: (String) -> Boolean): PlaySelection {
+    if (!all && tracks.getOrNull(index)?.let { downloaded(it.id) } != true) return PlaySelection(emptyList(), 0, NOT_DOWNLOADED)
+    val ready = tracks.filter { downloaded(it.id) }
+    if (ready.isEmpty()) return PlaySelection(emptyList(), 0, "Nothing here is downloaded yet.")
+    if (!all) return PlaySelection(ready, tracks.take(index).count { downloaded(it.id) }, null)
+    val message = if (ready.size < tracks.size) "Playing the ${count(ready.size, "song")} you downloaded." else null
+    return PlaySelection(ready, 0, message)
+}
+
 class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as MuzikApp
+    internal val playback = app.playback
     private val dao = app.dao
     private var controller: MediaController? = null
     private var unshuffled: List<String>? = null
@@ -234,10 +246,21 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         followPreferences.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { followPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }.stateIn(viewModelScope, UI_ONLY, emptyMap())
-    val downloads = dao.downloads().map { rows -> rows.associate { it.trackId to it.state } }
+    private val downloadRows = dao.downloads().stateIn(viewModelScope, UI_ONLY, emptyList())
+    val downloads = downloadRows.map { rows -> rows.associate { it.trackId to it.state } }
         .stateIn(viewModelScope, UI_ONLY, emptyMap<String, DownloadState>())
     val downloadedTracks = dao.downloadedTracks().stateIn(viewModelScope, UI_ONLY, emptyList())
+    val downloadQueue = dao.unfinishedDownloads().stateIn(viewModelScope, UI_ONLY, emptyList())
+    private val downloadBatch = downloads.runningFold(null as DownloadBatch?) { batch, states ->
+        val active = states.filterValues { it == DownloadState.QUEUED }.keys
+        nextBatch(batch?.copy(ids = batch.ids.intersect(states.keys)), active)
+    }
+    val downloadInfo = combine(
+        WorkManager.getInstance(app).getWorkInfosByTagFlow(DownloadWorker::class.java.name), app.online, downloadBatch, downloadRows,
+    ) { infos, online, batch, rows -> downloadInfo(infos, online, batch, rows) }.stateIn(viewModelScope, UI_ONLY, DownloadInfo())
     val follows = dao.follows().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val online: StateFlow<Boolean> = app.online
+    val offlineCollections = dao.offlineCollections().stateIn(viewModelScope, UI_ONLY, emptyList())
     internal val search = SearchModel(
         viewModelScope, dao, app.getSharedPreferences("search", Context.MODE_PRIVATE), downloadedTracks,
         searchMusic = { searchMusic(it) },
@@ -302,6 +325,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch { likedIds.drop(1).collect { refreshRecommendations() } }
+        viewModelScope.launch {
+            online.drop(1).collect { connected ->
+                if (!connected) suggestionsJob?.cancel()
+                else if (_suggestions.value !is Loadable.Ready) loadSuggestions(lastRecent, force = true)
+            }
+        }
     }
 
     val sleep: StateFlow<Sleep> = app.sleep.asStateFlow()
@@ -324,11 +353,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
                 controller = connected
                 connected.addListener(object : Player.Listener {
                     override fun onEvents(player: Player, events: Player.Events) = sync()
-                    override fun onPlayerError(error: PlaybackException) {
-                        _player.value = _player.value.copy(error = playbackMessage(error))
-                    }
                 })
-                sync()
+                launch { playback.suggestions.collect { sync() } }
                 _player.map { it.playing }.distinctUntilChanged().collectLatest { playing ->
                     while (playing) {
                         delay(500)
@@ -343,6 +369,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun disconnect() {
+        radioJob?.cancel()
         connection?.cancel()
         connection = null
     }
@@ -362,16 +389,22 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             else -> 0
         }
         if (index != before.index) skip = 0 to 0L
+        val suggestion = playback.suggestions.value?.firstOrNull()?.takeIf {
+            player.repeatMode == Player.REPEAT_MODE_OFF && index == queue.lastIndex && index >= 0 &&
+                playback.autoplay.value && online.value && queue.none { song -> song.id == it.id }
+        }
+        val failure = player.playerError?.let { playback.failure.value ?: playbackFailure(it) }
         _player.value = PlayerState(
             queue = queue,
             index = index,
             playing = player.isPlaying,
-            buffering = player.playbackState == Player.STATE_BUFFERING,
+            buffering = player.playbackState == Player.STATE_BUFFERING || failure == PlaybackFailure.RETRYING,
             positionMs = player.currentPosition,
             durationMs = player.duration.takeIf { it > 0 } ?: (queue.getOrNull(player.currentMediaItemIndex)?.durationSeconds ?: 0) * 1000,
-            error = player.playerError?.let(::playbackMessage),
+            failure = failure,
             repeatMode = player.repeatMode,
-            hasNext = player.hasNextMediaItem(),
+            hasNext = player.hasNextMediaItem() || suggestion != null,
+            nextSuggestion = suggestion,
             shuffled = unshuffled != null,
             step = step,
         )
@@ -382,7 +415,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         collectionJob?.cancel()
         collectionJob = viewModelScope.launch {
             _collection.value = Loadable.Loading
-            _collection.value = load { collectionTracks(collection) }
+            _collection.value = if (online.value) {
+                load { collectionTracks(collection) }
+            } else {
+                val saved = dao.followTracks(collection.id)
+                if (saved.isEmpty()) Loadable.Failed("No saved copy. Connect to load this collection.") else Loadable.Ready(saved)
+            }
         }
     }
 
@@ -427,6 +465,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadSuggestions(recent: List<Track>, force: Boolean = false) {
         lastRecent = recent
+        if (!online.value) return
         val latest = recent.firstOrNull() ?: return
         if (!force && suggestionsJob?.isActive == true) return
         val loadedAt = suggestionsLoadedAt
@@ -580,11 +619,40 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetLyricsOffset() = shiftLyrics(-_lyricsOffset.value)
 
-    fun play(tracks: List<Track>, index: Int = 0) {
-        val player = controller ?: return
+    private var radioJob: Job? = null
+
+    fun startRadio(track: Track) {
+        radioJob?.cancel()
+        if (!online.value) {
+            playback.notices.tryEmit("Radio needs a connection")
+            return
+        }
+        radioJob = viewModelScope.launch {
+            val result = load { radioTracks(listOf(track), relatedTracks(track), dao.hiddenList()) }
+            if (result !is Loadable.Ready || result.value.isEmpty() || !online.value) {
+                playback.notices.tryEmit("Couldn’t load radio for ${track.title}")
+                return@launch
+            }
+            radioJob = null
+            play(listOf(track) + result.value)
+            playback.notices.tryEmit("Radio from ${track.title}")
+        }
+    }
+
+    fun play(tracks: List<Track>, index: Int? = null) {
+        radioJob?.cancel()
         if (tracks.isEmpty()) return
+        val selection = if (online.value) {
+            PlaySelection(tracks, index ?: 0, null)
+        } else {
+            val done = downloads.value
+            offlinePlay(tracks, index ?: 0, index == null) { done[it] == DownloadState.DONE }
+        }
+        selection.message?.let { playback.notices.tryEmit(it) }
+        if (selection.tracks.isEmpty()) return
+        val player = controller ?: return
         unshuffled = null
-        player.setMediaItems(tracks.map { it.toMediaItem() }, index.coerceIn(tracks.indices), 0)
+        player.setMediaItems(selection.tracks.map { it.toMediaItem() }, selection.index.coerceIn(selection.tracks.indices), 0)
         player.prepare()
         player.play()
     }
@@ -611,7 +679,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun retry() {
         val player = controller ?: return
-        _player.value = _player.value.copy(error = null)
+        _player.value = _player.value.copy(failure = null)
         player.prepare()
         player.play()
     }
@@ -624,7 +692,14 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun next() {
         hintSkip(1)
-        controller?.seekToNextMediaItem()
+        val player = controller ?: return
+        if (!player.hasNextMediaItem() && player.repeatMode == Player.REPEAT_MODE_OFF &&
+            playback.autoplay.value && online.value && _player.value.nextSuggestion != null
+        ) {
+            val more = playback.suggestions.value.orEmpty()
+            if (more.isNotEmpty()) player.addMediaItems(more.map { it.toMediaItem() })
+        }
+        player.seekToNextMediaItem()
     }
 
     fun previous() {

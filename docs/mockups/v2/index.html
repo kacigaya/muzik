@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik v2</title>
+<style>
+html { color-scheme: light dark; }
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 400px; width: 100%; max-width: 400px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+.pal[data-theme="dark"] { --surface: #141218; --lowest: #0F0D13; --low: #1D1B20; --cont: #211F26; --conthi: #2B2930; --on: #E6E0E9; --onv: #CAC4D0; --p: #D0BCFF; --onp: #381E72; --pc: #4F378B; --onpc: #EADDFF; --sc: #4A4458; --onsc: #E8DEF8; --tc: #633B48; --ontc: #FFD8E4; --outline: #938F99; --scrim: rgb(0 0 0 / .55); --isurf: #E6E0E9; --ion: #322F35; --danger: #F2B8B5; }
+.pal[data-theme="light"] { --surface: #FEF7FF; --lowest: #FFFFFF; --low: #F7F2FA; --cont: #F3EDF7; --conthi: #ECE6F0; --on: #1D1B20; --onv: #49454F; --p: #6750A4; --onp: #FFFFFF; --pc: #EADDFF; --onpc: #4F378B; --sc: #E8DEF8; --onsc: #1D192B; --tc: #FFD8E4; --ontc: #633B48; --outline: #79747E; --scrim: rgb(255 255 255 / .6); --isurf: #322F35; --ion: #F5EFF7; --danger: #B3261E; }
+.pal { position: relative; overflow: hidden; background: var(--surface); color: var(--on); user-select: none; -webkit-user-select: none; font-size: 14px; line-height: 20px; }
+:where(.pal) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pal :focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
+.pal svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.pal [hidden] { display: none !important; }
+.boot * { transition: none !important; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.grow { flex: 1; min-width: 0; }
+.sub { color: var(--onv); }
+
+.art { flex: none; background-color: #2B2930; background-image: linear-gradient(to bottom, transparent 70%, rgb(255 255 255 / .22) 70% 72%, transparent 72% 78%, rgb(255 255 255 / .22) 78% 80%, transparent 80% 86%, rgb(255 255 255 / .22) 86% 88%, transparent 88%), radial-gradient(circle at 62% 36%, var(--sun) 0 19%, transparent 20%), linear-gradient(160deg, var(--a1), var(--a2)); }
+.dawn { --sun: #FFE08A; --a1: #F0A04B; --a2: #C8553D; }
+.tide { --sun: #8DE4EC; --a1: #1F6E8C; --a2: #0E2A47; }
+.boats { --sun: #2F4B26; --a1: #E6DCA0; --a2: #B7C27A; }
+.lanterns { --sun: #FF7A59; --a1: #4A1D6B; --a2: #1D0B33; }
+.ember { --sun: #FFD3A1; --a1: #8C3B2E; --a2: #3A1410; }
+.glass { --sun: #C9F2FF; --a1: #4F7CAC; --a2: #1B2F4D; }
+.moss { --sun: #E9F5C8; --a1: #5E7D3A; --a2: #1F3317; }
+
+#phone { width: 100%; height: 760px; border-radius: 32px; border: 1px solid var(--border, #8884); }
+.scene { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.top { height: 64px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; }
+.top h1 { margin: 0 8px; font-size: 32px; line-height: 40px; font-weight: 700; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 184px; scrollbar-width: none; }
+h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; }
+.sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 24px 16px 12px; min-height: 48px; }
+
+.row { display: flex; align-items: center; min-height: 72px; padding-right: 4px; }
+.rmain { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 16px; padding: 8px 0 8px 16px; text-align: left; }
+.rmain .art { width: 56px; height: 56px; border-radius: 12px; }
+.txt { display: block; flex: 1; min-width: 0; }
+.txt b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.det { display: flex; align-items: center; gap: 4px; }
+.det svg { width: 16px; height: 16px; }
+.det .lk { color: var(--p); }
+.det .bad { color: var(--danger); }
+.det .clip { flex: 1; min-width: 0; }
+.ring { width: 16px; height: 16px; flex: none; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.ring .trk { stroke: var(--sc); }
+.ring .act { stroke: var(--p); transition: stroke-dashoffset .12s linear; }
+.row.now { background: var(--sc); color: var(--onsc); }
+.row.now .sub, .row.now .det .lk { color: inherit; }
+.row.off .rmain > * { opacity: .38; }
+.row.off .rmain { cursor: not-allowed; }
+.seglist { margin: 0 16px; display: grid; gap: 2px; }
+.seglist > * { background: var(--cont); border-radius: 4px; overflow: hidden; }
+.seglist > :first-child { border-radius: 20px 20px 4px 4px; }
+.seglist > :last-child { border-radius: 4px 4px 20px 20px; }
+.seglist > :only-child { border-radius: 20px; }
+.lrow { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 8px 16px; text-align: left; }
+.lrow .art, .lrow .quad, .lrow .blobs { width: 56px; height: 56px; border-radius: 12px; flex: none; }
+.quad { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; background: var(--sc); }
+.quad > .art { width: auto !important; height: auto !important; border-radius: 0 !important; aspect-ratio: 1; }
+.blobs { display: grid; place-items: center; background: var(--sc); color: var(--onsc); }
+
+.head { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 16px; }
+.head > .quad { width: 200px; height: 200px; border-radius: 28px; }
+.head b { margin-top: 16px; font-size: 32px; line-height: 40px; font-weight: 700; }
+.head .sub { font-size: 16px; line-height: 24px; }
+.blob { width: 168px; height: 168px; margin: 8px 0; display: grid; place-items: center; background: var(--sc); color: var(--onsc); border-radius: 42% 58% 46% 54% / 52% 44% 56% 48%; }
+.blob svg { width: 64px; height: 64px; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px; }
+.tile { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 28px; background: var(--sc); color: var(--onsc); text-align: left; }
+.tile.liked { background: var(--tc); color: var(--ontc); }
+.tile b { display: block; font-weight: 600; }
+.tile span { display: block; font-size: 12px; line-height: 16px; }
+.mixes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; }
+.mix { display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0; }
+.mix .art { width: 100%; aspect-ratio: 1; border-radius: 28px; }
+.mix b { font-size: 16px; line-height: 24px; font-weight: 500; }
+
+.btn { height: 40px; padding: 0 16px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; white-space: nowrap; transition: border-radius var(--fs-ms) var(--fs); }
+.btn svg { width: 20px; height: 20px; }
+.btn.fill { background: var(--p); color: var(--onp); }
+.btn.tonal { background: var(--sc); color: var(--onsc); }
+.btn.press { border-radius: 8px; }
+.pair2 { display: flex; flex-wrap: wrap; gap: 8px; }
+.pbtns { display: flex; gap: 12px; padding: 16px; align-items: center; justify-content: center; }
+.wide { flex: 1 1 0; max-width: 168px; height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 500; background: var(--p); color: var(--onp); white-space: nowrap; transition: border-radius var(--fs-ms) var(--fs); }
+.pbtns .ib { width: 56px; height: 56px; border-radius: 28px; background: var(--sc); color: var(--onsc); transition: border-radius var(--fs-ms) var(--fs); }
+.wide.press, .pbtns .ib.press { border-radius: 12px; }
+
+/* Offline and error states: a tertiary container card, and a centered empty state */
+.note { margin: 0 16px 16px; padding: 16px; border-radius: 28px; background: var(--tc); color: var(--ontc); display: flex; gap: 16px; align-items: flex-start; text-align: left; }
+.note b { display: block; font-size: 16px; line-height: 24px; }
+.note .pair2 { margin-top: 12px; }
+.note .btn.fill { background: var(--ontc); color: var(--tc); }
+.note .btn.tonal { background: color-mix(in srgb, var(--ontc) 14%, transparent); color: var(--ontc); }
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 48px 32px; }
+.empty > svg { width: 48px; height: 48px; color: var(--onv); }
+.empty b { font-size: 22px; line-height: 28px; }
+.empty .btn { margin-top: 8px; }
+
+.dlbar { margin: 0 16px 12px; }
+.dlbar span { display: block; margin-bottom: 4px; font-weight: 500; color: var(--onv); }
+.dlbar svg { width: 100%; height: 10px; overflow: visible; }
+.wv { fill: none; stroke: var(--p); stroke-width: 4; stroke-linecap: round; }
+.wt { fill: none; stroke: var(--sc); stroke-width: 4; stroke-linecap: round; }
+
+/* LoadingIndicator stand-in: a morphing shape, not the exact MaterialShapes paths */
+.li { width: 24px; height: 24px; flex: none; background: currentColor; animation: li 1.6s linear infinite; }
+@keyframes li { 0% { border-radius: 50%; transform: rotate(0) scale(.85); } 33% { border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%; } 66% { border-radius: 22%; transform: rotate(240deg) scale(1); } 100% { border-radius: 50%; transform: rotate(360deg) scale(.85); } }
+
+/* Switch: 52 by 32dp track, 2dp outline, thumb 16dp off and 24dp on */
+.sw { position: relative; width: 52px; height: 32px; flex: none; border-radius: 16px; border: 2px solid var(--outline); background: var(--conthi); transition: background var(--fe-ms) var(--fe), border-color var(--fe-ms) var(--fe); }
+.sw::before { content: ""; position: absolute; inset: -10px -2px; }
+.sw::after { content: ""; position: absolute; top: 50%; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--outline); transform: translateY(-50%); transition: left var(--fs-ms) var(--fs), width var(--fs-ms) var(--fs), height var(--fs-ms) var(--fs), background var(--fe-ms) var(--fe); }
+.sw[aria-checked="true"] { background: var(--p); border-color: var(--p); }
+.sw[aria-checked="true"]::after { left: 22px; width: 24px; height: 24px; background: var(--onp); }
+
+#chrome { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; }
+#fade { position: absolute; left: 0; right: 0; bottom: 0; height: 208px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 75%, transparent) 62%); pointer-events: none; }
+#mini { position: absolute; left: 8px; right: 8px; bottom: 92px; height: 64px; border-radius: 16px; background: var(--pc); color: var(--onpc); overflow: hidden; display: flex; align-items: center; padding-right: 4px; }
+#mini::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--f, 0%); background: var(--p); border-radius: 2px; }
+.mmain { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 8px; text-align: left; }
+.mmain .art { width: 48px; height: 48px; border-radius: 12px; }
+.mmain b { font-size: 14px; line-height: 20px; }
+.mmain .txt span { opacity: .8; }
+.pp { width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--p); color: var(--onp); display: grid; place-items: center; }
+#nav { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); height: 64px; border-radius: 32px; background: var(--conthi); display: flex; align-items: center; gap: 4px; padding: 0 8px; box-shadow: 0 3px 8px rgb(0 0 0 / .25); }
+.tab { height: 48px; min-width: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; }
+.tab span { display: none; font-weight: 500; }
+.tab[aria-current="page"] { background: var(--pc); color: var(--onpc); padding: 0 16px; }
+.tab[aria-current="page"] span { display: inline; }
+#snack { position: absolute; left: 8px; right: 8px; bottom: 164px; z-index: 9; min-height: 48px; padding: 14px 16px; border-radius: 4px; background: var(--isurf); color: var(--ion); opacity: 0; transition: opacity .15s linear; pointer-events: none; }
+#snack.on { opacity: 1; }
+.open #snack, .sheeted #snack { bottom: 16px; }
+
+#player { z-index: 5; background: var(--surface); padding: 8px 0 4px; align-items: center; overflow: hidden; transition: transform .35s cubic-bezier(.2, 1, .3, 1); }
+#player.closed { transform: translateY(100%); visibility: hidden; transition: transform .3s cubic-bezier(.3, 0, .8, .15), visibility 0s .3s; }
+#player::before { content: ""; position: absolute; inset: 0; background: var(--scrim); z-index: -1; }
+.backdrop { position: absolute; inset: -40px; filter: blur(36px); z-index: -2; }
+#handle { width: 64px; height: 40px; display: grid; place-items: center; flex: none; }
+#handle i { width: 32px; height: 4px; border-radius: 2px; background: currentColor; opacity: .4; }
+.cover { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; container-type: size; }
+.cover .art { width: min(296px, 100cqmin); height: min(296px, 100cqmin); border-radius: 28px; }
+.meta { width: 100%; padding: 8px 12px 0 24px; display: flex; align-items: center; gap: 4px; flex: none; }
+.meta b { font-size: 24px; line-height: 32px; font-weight: 700; }
+.meta .txt span { font-size: 16px; line-height: 24px; opacity: .8; }
+.seek { width: 100%; padding: 12px 24px 0; flex: none; }
+.seek i { display: block; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--p) var(--f), color-mix(in srgb, var(--p) 30%, transparent) var(--f)); }
+.times { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; line-height: 16px; font-weight: 500; }
+.controls { display: flex; align-items: center; gap: 8px; height: 104px; flex: none; }
+.skip { width: 72px; height: 72px; border-radius: 24px; background: var(--pc); color: var(--onpc); display: grid; place-items: center; }
+.skip svg { width: 32px; height: 32px; }
+.bigplay { width: 112px; height: 88px; border-radius: 28px; background: var(--p); color: var(--onp); display: grid; place-items: center; }
+.bigplay svg { width: 36px; height: 36px; }
+.bigplay .li { width: 32px; height: 32px; }
+.status { min-height: 24px; flex: none; padding: 0 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.status svg { width: 18px; height: 18px; }
+.status.bad { color: var(--danger); }
+.status .btn { height: 32px; padding: 0 12px; }
+#player .note { width: calc(100% - 32px); margin: 0 16px; flex: none; }
+.prow { height: 56px; flex: none; display: flex; align-items: center; justify-content: center; }
+.ghost { height: 40px; padding: 0 16px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px; font-weight: 500; opacity: .72; }
+.ghost svg { width: 20px; height: 20px; }
+.ghost[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+.qlist { flex: 1; min-height: 0; width: 100%; overflow-y: auto; padding: 0 8px; scrollbar-width: none; }
+.qlbl { padding: 8px 8px 4px; font-weight: 600; }
+.qrow { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 8px; border-radius: 16px; text-align: left; }
+.qrow .art { width: 48px; height: 48px; border-radius: 12px; }
+.qrow.dim > * { opacity: .38; }
+.qhead { display: flex; align-items: center; gap: 12px; padding: 16px 8px 8px; }
+.qhead b { display: block; font-size: 16px; line-height: 24px; }
+.qend { padding: 16px 8px; color: var(--onv); }
+
+#scrim { position: absolute; inset: 0; z-index: 6; background: rgb(0 0 0 / .32); }
+#sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 7; border-radius: 28px 28px 0 0; background: var(--cont); color: var(--on); padding: 8px 0 16px; }
+#sheet > i { display: block; width: 32px; height: 4px; border-radius: 2px; background: var(--onv); opacity: .4; margin: 14px auto; }
+#sheet header { display: flex; align-items: center; gap: 16px; padding: 0 24px 12px; border-bottom: 1px solid color-mix(in srgb, var(--outline) 40%, transparent); margin-bottom: 8px; }
+#sheet header .art, #sheet header .quad { width: 48px; height: 48px; border-radius: 12px; }
+#sheet header div { flex: 1; min-width: 0; }
+.act { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 8px 24px; text-align: left; font-size: 16px; }
+.act small { display: block; font-size: 14px; color: var(--onv); }
+.act.danger { color: var(--danger); }
+.act[aria-disabled="true"] > * { opacity: .38; }
+.act .new { margin-left: auto; font-size: 12px; line-height: 16px; padding: 2px 8px; border-radius: 8px; background: var(--tc); color: var(--ontc); }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground, GrayText); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground, GrayText); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg label { position: relative; }
+.seg span { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; color: var(--foreground, CanvasText); border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); border-color: var(--foreground, CanvasText); }
+.seg input:focus-visible + span, .prop input:focus-visible, .ci button:focus-visible, .ci input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.prop { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border, #8886); }
+.prop input { width: 20px; height: 20px; margin: 0; flex: none; cursor: pointer; }
+.prop label { display: block; font-weight: 600; cursor: pointer; }
+.prop p { margin: 4px 0 0; color: var(--muted-foreground, GrayText); }
+.prop p b { font-weight: 600; color: var(--foreground, CanvasText); }
+.prop > div { min-width: 0; }
+.prop code { font-size: 12px; overflow-wrap: anywhere; }
+
+.ci { margin-top: 8px; padding: 12px; border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); }
+.ci .bar { margin: 0; }
+.ci button { min-height: 36px; padding: 0 12px; border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); background: none; color: inherit; font: inherit; cursor: pointer; }
+.ci label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 400; }
+.ci ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.ci li { display: flex; gap: 8px; align-items: baseline; }
+.ci li i { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 2px solid GrayText; transform: translateY(1px); }
+.ci li[data-s="run"] i { border-color: Highlight; }
+.ci li[data-s="pass"] i { background: #2E7D32; border-color: #2E7D32; }
+.ci li[data-s="fail"] i { background: #C62828; border-color: #C62828; }
+.ci li[data-s="skip"] { opacity: .55; }
+.ci li small { margin-left: auto; color: var(--muted-foreground, GrayText); white-space: nowrap; }
+.ci li em { font-style: normal; font-size: 12px; padding: 0 6px; border: 1px solid currentColor; border-radius: 8px; margin-left: 4px; }
+.ci p { margin: 12px 0 0; }
+.ci p.res { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .pal * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <section id="phone" class="pal boot" data-theme="dark" aria-label="Muzik phone mockup">
+      <div class="scene" data-scene="home"></div>
+      <div class="scene" data-scene="library"></div>
+      <div class="scene" data-scene="playlist"></div>
+      <div class="scene" data-scene="downloads"></div>
+      <div id="chrome"><div id="fade"></div><div id="mini"></div><nav id="nav" aria-label="Main"></nav></div>
+      <div class="scene closed" id="player" role="dialog" aria-label="Player"></div>
+      <div id="scrim" data-act="closesheet" hidden></div>
+      <div id="sheet" role="dialog" aria-label="Menu" hidden></div>
+      <div id="snack" role="status"></div>
+    </section>
+  </div>
+
+  <div class="panel">
+    <p class="hint">The five v2 proposals. Each switch turns one on; with all switches off the phone shows the app today. Switch the network and YouTube below to see the failure cases. Lanterns is not available on YouTube, and Paper Boats loses its connection on the first download.</p>
+    <div class="bar">
+      <div class="pair"><span>Show</span><div class="seg"><label><input type="radio" name="mode" value="today"><span>Today</span></label><label><input type="radio" name="mode" value="all" checked><span>All of v2</span></label></div></div>
+      <div class="pair"><span>Theme</span><div class="seg"><label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label></div></div>
+    </div>
+    <div class="bar">
+      <div class="pair"><span>Network</span><div class="seg"><label><input type="radio" name="net" value="on" checked><span>Online</span></label><label><input type="radio" name="net" value="off"><span>Offline</span></label></div></div>
+      <div class="pair"><span>YouTube</span><div class="seg"><label><input type="radio" name="yt" value="ok" checked><span>Normal</span></label><label><input type="radio" name="yt" value="bot"><span>Bot check</span></label></div></div>
+    </div>
+    <div class="bar">
+      <div class="pair"><span>Screen</span><div class="seg" id="screens"></div></div>
+    </div>
+    <div id="props"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+const ICONS = {
+  add: 'M12 3.8c0.66 0 1.2 0.54 1.2 1.2v5.8h5.8c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-5.8v5.8c0 0.66-0.54 1.2-1.2 1.2-0.66 0-1.2-0.54-1.2-1.2v-5.8h-5.8c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h5.8v-5.8c0-0.66 0.54-1.2 1.2-1.2z',
+  arrow_back: 'M20.7 12c0 0.66-0.54 1.2-1.2 1.2h-12.1l4.45 4.45c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-6.5-6.5c-0.47-0.47-0.47-1.23 0-1.7l6.5-6.5c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.45 4.45h12.1c0.66 0 1.2 0.54 1.2 1.2z',
+  bedtime: 'M2.5 12.5c0-2.31 0.87-4.43 2.31-6.02 1.44-1.59 2.87-2.35 4.66-2.76 0.21-0.05 0.42 0.02 0.57 0.17 0.14 0.15 0.2 0.37 0.14 0.57-0.19 0.71-0.28 1.01-0.28 2.04 0 2.1 0.85 4 2.23 5.37 1.38 1.38 3.28 2.23 5.37 2.23 1.02 0 1.33-0.09 2.04-0.28 0.2-0.06 0.42 0 0.57 0.14 0.15 0.14 0.22 0.36 0.17 0.57-0.41 1.8-1.17 3.23-2.76 4.66-1.59 1.44-3.71 2.31-6.02 2.31-2.49 0-4.74-1.01-6.36-2.64-1.63-1.63-2.64-3.88-2.64-6.36z',
+  close: 'M5.65 5.65c0.47-0.47 1.23-0.47 1.7 0l4.65 4.65 4.65-4.65c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.65 4.65 4.65 4.65c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-4.65-4.65-4.65 4.65c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4.65-4.65-4.65-4.65c-0.47-0.47-0.47-1.23 0-1.7z',
+  delete: 'M7.33 8l9.34 0c0.39 0 0.77 0.17 1.03 0.46 0.27 0.29 0.4 0.68 0.36 1.07l-0.81 8.97c-0.03 0.33-0.17 0.63-0.41 0.86l-1.23 1.23c-0.26 0.26-0.62 0.41-0.99 0.41l-5.24 0c-0.37 0-0.73-0.15-0.99-0.41l-1.23-1.23c-0.23-0.23-0.37-0.54-0.41-0.86l-0.81-8.97c-0.04-0.39 0.1-0.78 0.36-1.07 0.27-0.29 0.64-0.46 1.03-0.46zM2.8 5c0-0.66 0.54-1.2 1.2-1.2h5.5v-0.1c0-0.66 0.54-1.2 1.2-1.2h2.6c0.66 0 1.2 0.54 1.2 1.2v0.1h5.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM11.1 11.2c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v6.4c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9zM14.7 11.2c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v6.4c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9z',
+  download: 'M12 2.3c0.66 0 1.2 0.54 1.2 1.2v7.6l2.45-2.45c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.5 4.5c-0.47 0.47-1.23 0.47-1.7 0l-4.5-4.5c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.45 2.45v-7.6c0-0.66 0.54-1.2 1.2-1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  download_done: 'M6.15 9.15c0.47-0.47 1.23-0.47 1.7 0l2.65 2.65 6.15-6.15c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-7 7c-0.47 0.47-1.23 0.47-1.7 0l-3.5-3.5c-0.47-0.47-0.47-1.23 0-1.7zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  edit: 'M10.53 18.31c-0.3 0.3-0.68 0.48-1.07 0.53-0.08 0.14-0.21 0.26-0.37 0.32l-5.28 2.18c-0.27 0.11-0.59 0.05-0.8-0.15-0.21-0.21-0.27-0.52-0.15-0.8l2.18-5.28c0.06-0.16 0.18-0.28 0.32-0.37 0.05-0.39 0.22-0.78 0.53-1.07l6.88-6.89 4.65 4.65zM14.32 5.23l1.9-1.9c0.71-0.71 1.87-0.71 2.58 0l2.07 2.07c0.71 0.71 0.71 1.87 0 2.58l-1.9 1.9z',
+  error: 'M2.5 12c0-5.25 4.25-9.5 9.5-9.5 5.25 0 9.5 4.25 9.5 9.5 0 5.25-4.25 9.5-9.5 9.5-5.25 0-9.5-4.25-9.5-9.5zM12 17.8c0.77 0 1.4-0.63 1.4-1.4 0-0.77-0.63-1.4-1.4-1.4-0.77 0-1.4 0.63-1.4 1.4 0 0.77 0.63 1.4 1.4 1.4zM12.9 7.6c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v5.4c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9z',
+  expand_more: 'M6.15 9.15c0.47-0.47 1.23-0.47 1.7 0l4.15 4.15 4.15-4.15c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-5 5c-0.47 0.47-1.23 0.47-1.7 0l-5-5c-0.47-0.47-0.47-1.23 0-1.7z',
+  favorite: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92z',
+  favorite_outline: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92zM17.21 5.97l-0.62-0.19-0.73-0.07-0.72 0.03-0.44 0.09-0.3 0.14-0.49 0.4c-0.04 0.03-0.07 0.06-0.12 0.09-0.04 0.03-0.08 0.06-0.12 0.08l-0.17 0.12c-0.11 0.07-0.22 0.14-0.34 0.19-0.12 0.05-0.24 0.1-0.37 0.13l-0.12 0.03c-0.16 0.05-0.32 0.08-0.49 0.09-0.17 0.01-0.33 0-0.5-0.02l-0.12-0.02c-0.14-0.02-0.27-0.04-0.4-0.09-0.13-0.04-0.26-0.1-0.38-0.16l-0.16-0.07c-0.06-0.03-0.12-0.06-0.17-0.1-0.06-0.03-0.11-0.07-0.17-0.11l-0.58-0.41-0.45-0.23-0.5-0.13-0.64-0.05-0.7 0.07-0.62 0.19-0.56 0.31-0.49 0.4-0.41 0.5-0.31 0.56-0.19 0.62-0.07 0.67 0.07 0.67 0.2 0.63 0.31 0.57 0.48 0.58 6.18 6.18 6.2-6.19 0.47-0.58 0.31-0.57 0.19-0.61 0.07-0.67-0.07-0.68-0.19-0.62-0.31-0.56-0.41-0.5-0.49-0.4z',
+  home: 'M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z',
+  library_music: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z',
+  more_vert: 'M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z',
+  music_note: 'M4.5 17c0-2.21 1.79-4 4-4 0.73 0 1.41 0.19 2 0.54v-9.54c0-0.42 0.22-0.8 0.57-1.02 0.36-0.22 0.8-0.24 1.17-0.05l6.3 3.2c0.59 0.3 0.83 1.02 0.53 1.61-0.3 0.59-1.02 0.83-1.61 0.53l-4.56-2.31v11.04c0 0.41-0.21 0.78-0.52 0.99-0.44 1.73-2.01 3.01-3.88 3.01-2.21 0-4-1.79-4-4z',
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+  play_arrow: 'M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z',
+  playlist_add: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM15.4 6c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v2.6l-2.6 0c-0.5 0-0.9 0.4-0.9 0.9 0 0.5 0.4 0.9 0.9 0.9h2.6v2.6c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9v-2.6l2.6 0c0.5 0 0.9-0.4 0.9-0.9 0-0.5-0.4-0.9-0.9-0.9h-2.6z',
+  queue_music: 'M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  search: 'M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z',
+  settings: 'M4.04 10.98l-0.6-0.25c-0.56-0.23-0.83-0.88-0.6-1.44l0.77-1.85c0.23-0.56 0.88-0.83 1.43-0.59l0.61 0.25c0.24 0.09 0.46 0.1 0.65 0.07 0.21-0.04 0.41-0.14 0.56-0.31 0.16-0.16 0.26-0.35 0.31-0.56 0.04-0.19 0.02-0.41-0.07-0.65l-0.25-0.61c-0.23-0.56 0.03-1.2 0.59-1.43l1.85-0.77c0.56-0.23 1.2 0.03 1.44 0.6l0.25 0.61c0.11 0.23 0.25 0.4 0.41 0.5 0.18 0.12 0.39 0.19 0.61 0.19 0.22 0 0.43-0.07 0.61-0.19 0.16-0.11 0.3-0.28 0.41-0.51l0.25-0.6c0.23-0.56 0.88-0.83 1.44-0.6l1.85 0.77c0.56 0.23 0.83 0.88 0.59 1.43l-0.25 0.61c-0.09 0.24-0.1 0.46-0.07 0.65 0.04 0.21 0.14 0.41 0.31 0.56 0.16 0.16 0.35 0.26 0.56 0.31 0.19 0.04 0.41 0.02 0.65-0.07l0.61-0.25c0.56-0.23 1.2 0.03 1.43 0.59l0.77 1.85c0.23 0.56-0.03 1.2-0.6 1.44l-0.61 0.25c-0.23 0.11-0.4 0.25-0.5 0.41-0.12 0.18-0.19 0.39-0.19 0.61 0 0.22 0.07 0.43 0.19 0.61 0.11 0.16 0.28 0.3 0.51 0.41l0.6 0.25c0.56 0.23 0.83 0.88 0.6 1.44l-0.77 1.85c-0.23 0.56-0.88 0.83-1.43 0.59l-0.61-0.25c-0.24-0.09-0.46-0.1-0.65-0.07-0.21 0.04-0.41 0.14-0.56 0.31-0.16 0.16-0.26 0.35-0.31 0.56-0.04 0.19-0.02 0.41 0.07 0.65l0.25 0.61c0.23 0.56-0.03 1.2-0.59 1.43l-1.85 0.77c-0.56 0.23-1.2-0.03-1.44-0.6l-0.25-0.61c-0.11-0.23-0.25-0.4-0.41-0.5-0.18-0.12-0.39-0.19-0.61-0.19-0.22 0-0.43 0.07-0.61 0.19-0.16 0.11-0.3 0.28-0.41 0.51l-0.25 0.6c-0.23 0.56-0.88 0.83-1.44 0.6l-1.85-0.77c-0.56-0.23-0.83-0.88-0.59-1.43l0.25-0.61c0.09-0.24 0.1-0.46 0.07-0.65-0.04-0.21-0.14-0.41-0.31-0.56-0.16-0.16-0.35-0.26-0.56-0.31-0.19-0.04-0.41-0.02-0.65 0.07l-0.61 0.25c-0.56 0.23-1.2-0.03-1.43-0.59l-0.77-1.85c-0.23-0.56 0.03-1.2 0.6-1.44l0.61-0.25c0.23-0.11 0.4-0.25 0.5-0.41 0.12-0.18 0.19-0.39 0.19-0.61 0-0.22-0.07-0.43-0.19-0.61-0.11-0.16-0.28-0.3-0.51-0.41zM12 9.2c-1.55 0-2.8 1.25-2.8 2.8 0 1.55 1.25 2.8 2.8 2.8 1.55 0 2.8-1.25 2.8-2.8 0-1.55-1.25-2.8-2.8-2.8z',
+  shuffle: 'M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z',
+  skip_next: 'M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  skip_previous: 'M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  timer: 'M2.5 12c0-5.25 4.25-9.5 9.5-9.5 5.25 0 9.5 4.25 9.5 9.5 0 5.25-4.25 9.5-9.5 9.5-5.25 0-9.5-4.25-9.5-9.5zM12.9 7c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v5c0 0.31 0.16 0.6 0.42 0.76l3.2 2c0.42 0.26 0.98 0.14 1.24-0.28 0.26-0.42 0.14-0.98-0.28-1.24l-2.78-1.74z',
+  upload: 'M12 15.2c-0.66 0-1.2-0.54-1.2-1.2v-7.6l-2.45 2.45c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4.5-4.5c0.47-0.47 1.23-0.47 1.7 0l4.5 4.5c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.45-2.45v7.6c0 0.66-0.54 1.2-1.2 1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  radio: 'S:M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13#M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0z',
+  wifi_off: 'S:M2.8 8.8a13.5 13.5 0 0 1 4.4-2.9M11 4.6a13.5 13.5 0 0 1 10.2 4.2M5.9 12.2a9 9 0 0 1 3.4-2.1M15.6 10.6a9 9 0 0 1 2.5 1.6M9 15.6a4.6 4.6 0 0 1 6 0M3.5 3.5l17 17#M10.6 19a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0z',
+};
+
+const SONGS = {
+  dawn: ['Morning Light', 'The Harbor Lights', 215],
+  tide: ['Slow Tide', 'The Harbor Lights', 187],
+  boats: ['Paper Boats', 'Mira Vale', 242],
+  lanterns: ['Lanterns', 'Mira Vale', 199],
+  ember: ['Ember Road', 'Northbound', 226],
+  glass: ['Glass Sky', 'Juniper Lane', 203],
+  moss: ['Under the Moss', 'Northbound', 231],
+};
+const ORDER = Object.keys(SONGS);
+const ROAD = ['dawn', 'tide', 'boats', 'lanterns'];
+const SIMILAR = ['ember', 'glass', 'moss', 'tide', 'boats'];
+const REASON = { unavailable: 'Not available on YouTube.', offline: 'Not downloaded.' };
+const TABS = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library_music']];
+const SCREENS = [['home', 'Home'], ['playlist', 'Playlist'], ['downloads', 'Downloads'], ['player', 'Player'], ['queue', 'Queue']];
+const PROPS = [
+  { id: 'radio', scene: 'queue', title: '1. Start radio and Autoplay', today: 'Only Home builds mixes, from songs it picks. Playback stops after the last song in the queue.', next: 'Every song menu has Start radio. The queue ends with an Autoplay section of similar songs that plays after the last song; a switch turns it off. Without a connection, Autoplay waits.', code: 'YouTube.radio from the song menu; Playback.kt appends radio songs when the queue runs out; Switch in the queue header' },
+  { id: 'recover', scene: 'player', title: '2. Playback recovers from errors', today: 'A failed song stops playback with "Check your connection" until you tap Retry, also in the car.', next: 'Muzik tries once more with a loading indicator, then skips to the next song that can play and says why. It skips at most 3 songs. A bot check stops the retries and offers your downloads.', code: 'onPlayerError in Playback.kt (today it only calls resolver.forget()); playbackMessage; LoadingIndicator' },
+  { id: 'offline', scene: 'home', title: '3. Offline mode', today: 'Muzik never checks the connection. Home and followed playlists show an error, and songs that are not downloaded fail when they play.', next: 'Home shows what is ready offline. Followed playlists open from a saved copy. Songs that are not downloaded are dimmed, and Play takes only downloaded songs.', code: 'ConnectivityManager.registerDefaultNetworkCallback; a Room copy of followed collections (new table, migration, DatabaseTest)' },
+  { id: 'downloads', scene: 'downloads', title: '4. Download manager', today: 'Rows say "Downloading" or "Download failed". Downloads lists only finished songs and never says why a song failed.', next: 'Rows show a progress ring. Downloads shows "Downloading 1 of 2" on a wavy line, says when it waits for a connection, lists each failure with its reason, and has Retry all.', code: 'DownloadWorker.setProgress; WorkManager getWorkInfosFlow; LinearWavyProgressIndicator' },
+  { id: 'release', scene: null, title: '5. Release checks catch R8 breaks', today: 'CI tests and builds only the debug app. R8 broke album pages and Home mixes in release builds twice.', next: 'CI also builds the release APK and runs a smoke test on it with recorded YouTube answers: an album page, Home mixes, and an audio lookup. A nightly job runs the same checks against live YouTube. This change has no screen; run the pipeline below.', code: '.github/workflows/ci.yml; an androidTest run on assembleRelease with a test key; a scheduled canary workflow' },
+];
+
+const $ = id => document.getElementById(id);
+const phone = $('phone');
+const Q = (sel, root = phone) => root.querySelector(sel);
+const QA = (sel, root = phone) => [...root.querySelectorAll(sel)];
+const Time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const Count = n => `${n} song${n === 1 ? '' : 's'}`;
+const Mins = ids => `${Math.round(ids.reduce((t, id) => t + SONGS[id][2], 0) / 60)} min`;
+const Megabytes = ids => `${(ids.reduce((t, id) => t + SONGS[id][2], 0) * 0.016).toFixed(1)} MB`;
+const Svg = (name, cls = '') => `<svg data-icon="${name}"${cls ? ` class="${cls}"` : ''}></svg>`;
+const Flip = (set, id) => set.has(id) ? set.delete(id) : set.add(id);
+const Press = k => pressed === k ? ' press' : '';
+const Reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The MotionScheme.expressive() springs as CSS linear() curves: fast spatial, default spatial, fast effects.
+function Spring(damping, stiffness) {
+  const w = Math.sqrt(stiffness), wd = w * Math.sqrt(Math.max(1e-6, 1 - damping * damping));
+  const X = t => damping < 1 ? 1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + damping * w / wd * Math.sin(wd * t)) : 1 - Math.exp(-w * t) * (1 + w * t);
+  let end = 0.02;
+  for (let t = 0; t < 3; t += 0.004) if (Math.abs(1 - X(t)) > 0.002) end = t + 0.004;
+  const pts = Array.from({ length: 41 }, (_, i) => X(end * i / 40).toFixed(4));
+  pts[40] = '1';
+  return [`linear(${pts.join(', ')})`, `${Math.round(end * 1000)}ms`];
+}
+for (const [k, d, s] of [['fs', .6, 800], ['ds', .8, 380], ['fe', 1, 3800]]) {
+  const [curve, ms] = Spring(d, s);
+  phone.style.setProperty(`--${k}`, curve);
+  phone.style.setProperty(`--${k}-ms`, ms);
+}
+
+const on = Object.fromEntries(PROPS.map(p => [p.id, true]));
+const liked = new Set(), saved = new Set(), dl = {}, returns = [];
+let tab, scene, open, view, playing, queue, index, pos, err, sheet, pressed, autoplay, online, bot, batch, phase = 0, snackTimer, depth = 0;
+let ci = { shown: 0, running: false }, broken = true, ciTimer;
+
+function Init() {
+  tab = 'home'; scene = 'home'; open = false; view = 'player'; playing = false; sheet = null; pressed = null;
+  queue = [...ROAD]; index = 0; pos = .38; err = null; autoplay = true; online = true; bot = false; batch = null;
+  liked.clear(); saved.clear();
+  for (const k in dl) delete dl[k];
+  for (const id of ['dawn', 'boats']) liked.add(id);
+  for (const id of ['dawn', 'tide']) saved.add(id);
+}
+
+function Icons(root) {
+  for (const svg of root.querySelectorAll('svg[data-icon]')) {
+    const d = ICONS[svg.dataset.icon];
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    if (d.startsWith('S:')) {
+      const [stroke, fill] = d.slice(2).split('#');
+      svg.innerHTML = `<path d="${stroke}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${fill ? `<path d="${fill}"/>` : ''}`;
+    } else svg.innerHTML = `<path fill-rule="evenodd" d="${d}"/>`;
+  }
+}
+
+// Why a song cannot play right now, or null.
+function Problem(id) {
+  if (saved.has(id)) return null;
+  if (!online) return 'offline';
+  if (bot) return 'bot';
+  return id === 'lanterns' ? 'unavailable' : null;
+}
+const Gated = () => on.offline && !online;
+const Similar = () => SIMILAR.filter(id => !queue.includes(id)).slice(0, 3);
+const Busy = () => Object.keys(dl).filter(id => !dl[id].fail);
+const Failed = () => Object.keys(dl).filter(id => dl[id].fail);
+const Saved = () => ORDER.filter(id => saved.has(id));
+
+function Ring(p) {
+  const c = 2 * Math.PI * 6;
+  return `<svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="trk" cx="8" cy="8" r="6"/><circle class="act" cx="8" cy="8" r="6" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - Math.max(.04, p))).toFixed(2)}"/></svg>`;
+}
+
+function WavyLine(w, f, still) {
+  const a = Math.max(0, w * f), pts = [];
+  for (let x = 2; x <= a - 2; x += 2) pts.push(`${x},${(5 + (still ? 0 : 3) * Math.sin(2 * Math.PI * (x - phase) / 40)).toFixed(2)}`);
+  const active = pts.length > 1 ? `<polyline class="wv" points="${pts.join(' ')}"/>` : '';
+  const from = a + 8;
+  const track = from < w - 8 ? `<line class="wt" x1="${from}" y1="5" x2="${w - 8}" y2="5"/>` : '';
+  return `<svg viewBox="0 0 ${w} 10" aria-hidden="true">${active}${track}<circle cx="${w - 2}" cy="5" r="2" fill="var(--p)"/></svg>`;
+}
+
+function Details(id) {
+  const text = [SONGS[id][1], Time(SONGS[id][2])], d = dl[id];
+  let marks = liked.has(id) ? Svg('favorite', 'lk') + '<i class="sr">Liked. </i>' : '';
+  if (saved.has(id)) marks += Svg('download_done') + '<i class="sr">Downloaded. </i>';
+  else if (!on.downloads) { if (d) text.unshift(d.fail ? 'Download failed' : 'Downloading'); }
+  else if (d?.fail) { marks += Svg('error', 'bad'); text.unshift(d.fail); }
+  else if (d) { marks += Ring(d.p) + `<i class="sr">Downloading, ${Math.round(d.p * 100)}%. </i>`; if (!online) text.unshift('Waiting for a connection'); }
+  if (Gated() && !saved.has(id) && !d) text.unshift('Not downloaded');
+  return `<span class="sub det">${marks}<span class="clip">${text.join(' · ')}</span></span>`;
+}
+
+function Row(id, list, i) {
+  const off = Gated() && !saved.has(id);
+  return `<div class="row${queue[index] === id ? ' now' : ''}${off ? ' off' : ''}"><button class="rmain" data-act="play" data-list="${list}" data-i="${i}"${off ? ' aria-disabled="true"' : ''}><span class="art ${id}"></span><span class="txt"><b class="clip">${SONGS[id][0]}</b>${Details(id)}</span></button><button class="ib" data-act="songmenu" data-id="${id}" aria-label="More options for ${SONGS[id][0]}">${Svg('more_vert')}</button></div>`;
+}
+
+const Quad = ids => `<span class="quad">${ids.slice(0, 4).map(id => `<span class="art ${id}"></span>`).join('')}</span>`;
+
+function DlBar(label) {
+  const busy = Busy();
+  if (!on.downloads || !batch || !busy.length) return '';
+  const f = (batch.done + dl[busy[0]].p) / batch.total, width = Math.max(200, phone.clientWidth - 34);
+  const text = online ? `Downloading ${Math.min(batch.total, batch.done + 1)} of ${batch.total}` : `Waiting for a connection · ${batch.done} of ${batch.total} done`;
+  return `<div class="dlbar" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(f * 100)}" aria-valuetext="${text}"><span>${text}</span>${WavyLine(width, f, !online)}</div>`;
+}
+
+const Empty = (title, text, act) => `<div class="empty">${Svg('error')}<b>${title}</b><span class="sub">${text}</span><button class="btn tonal" data-act="${act}">Try again</button></div>`;
+
+function Home() {
+  const top = `<div class="top"><h1 class="grow">Home</h1></div>`;
+  if (!online && !on.offline) return top + `<div class="scroll">${Empty('Couldn’t load Home', 'Check your connection.', 'reload')}</div>`;
+  if (!online) {
+    const have = ROAD.filter(id => saved.has(id)).length;
+    return top + `<div class="scroll"><div class="note" role="status">${Svg('wifi_off')}<span><b>You’re offline</b>Downloads and the saved copies of followed playlists still play. Mixes come back with the connection.</span></div>
+      <div class="sec"><h2>Ready offline</h2></div><div class="seglist">
+      <button class="lrow" data-act="go" data-scene="downloads"><span class="blobs">${Svg('download_done')}</span><span class="txt"><b class="clip">Downloads</b><span class="clip sub">${Count(saved.size)}</span></span></button>
+      <button class="lrow" data-act="go" data-scene="playlist">${Quad(ROAD)}<span class="txt"><b class="clip">Road trip</b><span class="clip sub">${have} of ${ROAD.length} downloaded</span></span></button></div></div>`;
+  }
+  const Mix = (id, why) => `<button class="mix" data-act="radio" data-id="${id}"><span class="art ${id}"></span><b class="clip">${SONGS[id][0]}</b><span class="clip sub">Mix · ${why}</span></button>`;
+  return top + `<div class="scroll"><div class="sec"><h2>Your mixes</h2></div><div class="mixes">${Mix('dawn', 'Your latest song')}${Mix('boats', 'You like it')}</div>
+    <div class="sec"><h2>Jump back in</h2></div><div class="seglist"><button class="lrow" data-act="go" data-scene="playlist">${Quad(ROAD)}<span class="txt"><b class="clip">Road trip</b><span class="clip sub">Following · ${Count(ROAD.length)}</span></span></button></div></div>`;
+}
+
+function Library() {
+  const dlSub = on.downloads && batch ? (online ? `Downloading ${Math.min(batch.total, batch.done + 1)} of ${batch.total}` : 'Waiting for a connection') : Count(saved.size);
+  return `<div class="top"><h1 class="grow">Library</h1></div><div class="scroll">
+    <div class="tiles"><button class="tile liked" data-act="na" data-what="Liked songs">${Svg('favorite')}<span><b>Liked songs</b><span>${Count(liked.size)}</span></span></button><button class="tile" data-act="go" data-scene="downloads">${Svg('download_done')}<span><b>Downloads</b><span>${dlSub}</span></span></button></div>
+    <div class="sec"><h2>Playlists</h2></div>
+    <div class="seglist"><button class="lrow" data-act="go" data-scene="playlist">${Quad(ROAD)}<span class="txt"><b class="clip">Road trip</b><span class="clip sub">Following · ${Count(ROAD.length)}</span></span></button></div></div>`;
+}
+
+function Playlist() {
+  const top = `<div class="top"><button class="ib" data-act="back" aria-label="Back">${Svg('arrow_back')}</button></div>`;
+  if (!online && !on.offline) return top + `<div class="scroll">${Empty('Couldn’t load Road trip', 'Check your connection.', 'reload')}</div>`;
+  const have = ROAD.filter(id => saved.has(id)).length;
+  return top + `<div class="scroll"><div class="head">${Quad(ROAD)}<b>Road trip</b><span class="sub">Following · ${Count(ROAD.length)} · ${Gated() ? `${have} downloaded` : Mins(ROAD)}</span></div>
+    <div class="pbtns"><button class="wide${Press('play')}" data-press="play" data-act="playall" data-list="road">${Svg('play_arrow')}Play</button><button class="ib${Press('more')}" data-press="more" data-act="listmenu" aria-label="More options for Road trip">${Svg('more_vert')}</button></div>
+    ${DlBar('Downloading Road trip')}<div class="seglist">${ROAD.map((id, i) => Row(id, 'road', i)).join('')}</div></div>`;
+}
+
+function Downloads() {
+  const ids = Saved(), failed = Failed();
+  let body = `<div class="seglist">${ids.map((id, i) => Row(id, 'saved', i)).join('')}</div>`;
+  if (on.downloads) {
+    const busy = Busy();
+    const going = busy.length ? `<div class="sec"><h2>In progress</h2></div>${DlBar('Downloads')}<div class="seglist">${busy.map(id => Row(id, 'busy', 0)).join('')}</div>` : '';
+    const fails = failed.length ? `<div class="sec"><h2>Couldn’t download</h2><button class="btn tonal${Press('retryall')}" data-press="retryall" data-act="retryall">Retry all</button></div><div class="seglist">${failed.map(id => Row(id, 'busy', 0)).join('')}</div>` : '';
+    body = `${going}${fails}<div class="sec"><h2>Downloaded</h2></div>${body}`;
+  }
+  return `<div class="top"><button class="ib" data-act="back" aria-label="Back">${Svg('arrow_back')}</button></div><div class="scroll">
+    <div class="head"><span class="blob">${Svg('download_done')}</span><b>Downloads</b><span class="sub">${Count(ids.length)} · ${Megabytes(ids)}</span></div>
+    <div class="pbtns"><button class="wide${Press('playdl')}" data-press="playdl" data-act="playall" data-list="saved">${Svg('play_arrow')}Play</button></div>${body}</div>`;
+}
+
+function Mini() {
+  const id = queue[index], [title, artist] = SONGS[id];
+  const sub = err?.kind === 'retry' ? 'Trying again…' : err?.kind === 'bot' ? 'YouTube bot check' : err ? err.msg : artist;
+  return `<button class="mmain" data-act="open" aria-label="Open player. ${title}, ${sub}"><span class="art ${id}"></span><span class="txt"><b class="clip">${title}</b><span class="clip">${sub}</span></span></button><button class="ib" data-act="skip" data-d="-1" aria-label="Previous">${Svg('skip_previous')}</button><button class="pp" data-act="toggleplay" aria-label="${playing ? 'Pause' : 'Play'}">${Svg(playing ? 'pause' : 'play_arrow')}</button><button class="ib" data-act="skip" data-d="1" aria-label="Next">${Svg('skip_next')}</button>`;
+}
+
+function QRow(id, i, dim, note) {
+  const sub = note ?? `${SONGS[id][1]} · ${Time(SONGS[id][2])}`;
+  return i < 0 ? `<div class="qrow${dim ? ' dim' : ''}"><span class="art ${id}"></span><span class="txt"><b class="clip">${SONGS[id][0]}</b><span class="clip sub">${sub}</span></span></div>`
+    : `<button class="qrow" data-act="jump" data-i="${i}"><span class="art ${id}"></span><span class="txt"><b class="clip">${SONGS[id][0]}</b>${Details(id)}</span></button>`;
+}
+
+function Queue() {
+  const up = queue.slice(index + 1);
+  let html = `<div class="qlbl">Up next</div>${up.map((id, k) => QRow(id, index + 1 + k)).join('')}`;
+  if (!on.radio) return html + (up.length ? '' : '<p class="qend">End of the queue</p>');
+  const more = Similar(), quiet = !autoplay || !online;
+  html += `<div class="qhead"><span class="grow"><b>Autoplay</b><span class="sub">${online ? `Songs like ${SONGS[queue[queue.length - 1]][0]}` : 'Waits for a connection'}</span></span><button class="sw" role="switch" data-act="autoplay" aria-checked="${autoplay}" aria-label="Autoplay"></button></div>`;
+  return html + (more.length ? more.map(id => QRow(id, -1, quiet)).join('') : '<p class="qend">No more similar songs</p>');
+}
+
+function Status() {
+  if (!err) return '<div class="status"></div>';
+  if (err.kind === 'retry') return `<div class="status" role="status">Trying again…</div>`;
+  if (err.kind === 'bot') return `<div class="note" role="alert">${Svg('error')}<span><b>YouTube wants to check you’re not a bot</b>Songs you downloaded still play. Try again later, or on another network.<span class="pair2"><button class="btn fill" data-act="playdl">Play downloads</button><button class="btn tonal" data-act="retry">Try again</button></span></span></div>`;
+  return `<div class="status bad" role="alert">${Svg('error')}${err.msg}<button class="btn tonal" data-act="retry">Retry</button></div>`;
+}
+
+function Player() {
+  const id = queue[index], [title, artist, secs] = SONGS[id], loading = err?.kind === 'retry';
+  const body = view === 'queue' ? `<div class="qlist">${Queue()}</div>` : `<div class="cover"><div class="art ${id}"></div></div>`;
+  return `<div class="backdrop art ${id}"></div><button id="handle" data-act="close" aria-label="Close player"><i></i></button>${body}
+    <div class="meta"><span class="txt"><b class="clip">${title}</b><span class="clip">${artist}</span></span><button class="ib" data-act="like" data-id="${id}" aria-label="${liked.has(id) ? 'Unlike' : 'Like'}">${Svg(liked.has(id) ? 'favorite' : 'favorite_outline')}</button><button class="ib" data-act="playermenu" data-id="${id}" aria-label="More options">${Svg('more_vert')}</button></div>
+    <div class="seek" aria-hidden="true"><i style="--f: ${(pos * 100).toFixed(1)}%"></i><div class="times"><span>${Time(Math.round(secs * pos))}</span><span>${Time(secs)}</span></div></div>
+    <div class="controls"><button class="skip" data-act="skip" data-d="-1" aria-label="Previous">${Svg('skip_previous')}</button><button class="bigplay" data-act="toggleplay" aria-label="${loading ? 'Loading' : playing ? 'Pause' : 'Play'}">${loading ? '<span class="li" aria-hidden="true"></span>' : Svg(playing ? 'pause' : 'play_arrow')}</button><button class="skip" data-act="skip" data-d="1" aria-label="Next">${Svg('skip_next')}</button></div>
+    ${Status()}<div class="prow"><button class="ghost" data-act="view" aria-pressed="${view === 'queue'}">${Svg('queue_music')}Queue</button></div>`;
+}
+
+function SongSheet(id, player) {
+  const [title, artist, secs] = SONGS[id], d = dl[id];
+  const Act = (icon, label, act, extra = '', cls = '', dis = false) => `<button class="act ${cls}" data-act="${act}" data-id="${id}"${dis ? ' aria-disabled="true"' : ''}>${Svg(icon)}<span class="grow">${label}${extra}</span></button>`;
+  const download = saved.has(id) ? Act('delete', 'Remove download', 'save', '', 'danger') : d?.fail ? Act('download', 'Try download again', 'retry1') : d ? '' : Act('download', 'Download', 'save');
+  const radio = on.radio ? Act('radio', 'Start radio', 'radio', Gated() ? '<small>Needs a connection</small>' : '', '', Gated()) : '';
+  return `<i></i><header><span class="art ${id}"></span><div><b class="clip">${title}</b><span class="clip sub">${artist} · ${Time(secs)}</span></div></header>
+    ${radio}${player ? Act('music_note', 'Go to artist', 'na') : Act('queue_music', 'Play next', 'na')}${Act('playlist_add', 'Add to playlist', 'na')}${download}`;
+}
+
+function ListSheet() {
+  const all = ROAD.every(id => saved.has(id) || (dl[id] && !dl[id].fail));
+  return `<i></i><header>${Quad(ROAD)}<div><b class="clip">Road trip</b><span class="clip sub">Following · ${Count(ROAD.length)}</span></div></header>
+    ${all ? '' : `<button class="act" data-act="saveall">${Svg('download')}<span>Download all</span></button>`}<button class="act" data-act="na" data-what="Unfollow">${Svg('close')}<span>Unfollow</span></button>`;
+}
+
+function Snack(text) {
+  const el = $('snack');
+  el.textContent = text;
+  el.classList.add('on');
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => el.classList.remove('on'), 2800);
+}
+
+function Go(s) {
+  sheet = null;
+  if (s === 'player' || s === 'queue') { open = true; view = s; return; }
+  open = false; scene = s; tab = s === 'home' ? 'home' : 'library';
+}
+
+function Start(i) {
+  index = i; pos = 0; playing = true; err = null;
+  const p = Problem(queue[i]);
+  if (!p) return;
+  playing = false;
+  if (!on.recover) err = { kind: 'stopped', msg: 'Check your connection' };
+  else err = p === 'bot' ? { kind: 'bot' } : { kind: 'retry', t: 0 };
+}
+
+// After one more try, skip ahead to a song that can play, at most 3 songs.
+function Resolve() {
+  const p = Problem(queue[index]);
+  if (!p) { err = null; playing = true; return; }
+  if (p === 'bot') { err = { kind: 'bot' }; return; }
+  const title = SONGS[queue[index]][0];
+  for (let k = 1; k <= 3 && index + k < queue.length; k++) {
+    if (Problem(queue[index + k])) continue;
+    index += k; pos = 0; playing = true; err = null;
+    Snack(k === 1 ? `Skipped ${title}. ${REASON[p]}` : `Skipped ${k} songs. ${REASON[p]}`);
+    return;
+  }
+  err = { kind: 'stopped', msg: p === 'offline' ? 'Offline, and nothing ahead is downloaded' : 'Nothing ahead can play' };
+}
+
+function Next() {
+  if (index + 1 < queue.length) return Start(index + 1);
+  if (on.radio && autoplay && online && !bot && Similar().length) {
+    Snack(`Autoplay: songs like ${SONGS[queue[index]][0]}`);
+    queue.push(...Similar());
+    return Start(index + 1);
+  }
+  playing = false; pos = 0;
+  Snack(on.radio && autoplay && !online ? 'Autoplay needs a connection' : 'End of the queue');
+}
+
+function PlayFrom(list, i, all) {
+  let ids = list === 'road' ? ROAD : list === 'saved' ? Saved() : [];
+  if (!ids.length) return;
+  if (Gated()) {
+    if (!all && !saved.has(ids[i])) return Snack('Not downloaded. Connect to the internet to play it.');
+    const id = ids[i];
+    ids = ids.filter(x => saved.has(x));
+    if (!ids.length) return Snack('Nothing here is downloaded yet');
+    i = all ? 0 : ids.indexOf(id);
+    if (all && list === 'road') Snack(`Playing the ${Count(ids.length)} you downloaded`);
+  }
+  queue = [...ids]; Start(all ? 0 : i);
+}
+
+function Radio(id) {
+  sheet = null;
+  if (Gated()) return Snack('Radio needs a connection');
+  queue = [id, ...SIMILAR.filter(x => x !== id)];
+  Start(0);
+  Snack(`Radio from ${SONGS[id][0]}`);
+}
+
+function Fetch(ids) {
+  if (!ids.length) return;
+  for (const id of ids) dl[id] = { p: 0, tries: dl[id] ? dl[id].tries + 1 : 0 };
+  batch = batch ? { ...batch, total: batch.total + ids.length } : { total: ids.length, done: 0 };
+}
+
+function Finish(id, fail) {
+  if (fail) dl[id].fail = fail; else { saved.add(id); delete dl[id]; }
+  batch.done++;
+  if (Busy().length) return;
+  const n = Failed().length;
+  Snack(n ? `Downloads finished. ${n} failed.` : 'Downloads finished');
+  batch = null;
+}
+
+const ACT = {
+  play: d => PlayFrom(d.list, +d.i, false),
+  playall: d => PlayFrom(d.list, 0, true),
+  jump: d => Start(+d.i),
+  radio: d => Radio(d.id),
+  songmenu: d => { sheet = { kind: 'song', id: d.id }; },
+  playermenu: d => { sheet = { kind: 'player', id: d.id }; },
+  listmenu: () => { sheet = { kind: 'list' }; },
+  closesheet: () => { sheet = null; },
+  like: d => Flip(liked, d.id),
+  save: d => { if (saved.has(d.id)) saved.delete(d.id); else Fetch([d.id]); sheet = null; },
+  retry1: d => { Fetch([d.id]); sheet = null; },
+  retryall: () => Fetch(Failed()),
+  saveall: () => { Fetch(ROAD.filter(id => !saved.has(id) && !(dl[id] && !dl[id].fail))); sheet = null; },
+  retry: () => Start(index),
+  playdl: () => { queue = Saved(); Start(0); },
+  autoplay: () => { autoplay = !autoplay; },
+  view: () => { view = view === 'queue' ? 'player' : 'queue'; },
+  reload: () => Snack(online ? 'Loaded' : 'Still offline'),
+  go: d => Go(d.scene),
+  tab: d => d.scene === 'search' ? Snack('Search is not in this mockup') : Go(d.scene),
+  back: () => Go('library'),
+  open: () => { open = true; },
+  close: () => { open = false; },
+  skip: d => +d.d > 0 ? Next() : index > 0 ? Start(index - 1) : (pos = 0),
+  toggleplay: () => { if (err) return Start(index); playing = !playing; },
+  na: d => Snack(`${d.what ?? 'This action'} is not in this mockup`),
+};
+
+// Patch keeps unchanged nodes, so a press animation, focus, and scroll positions survive each render.
+function Patch(old, neu) {
+  if (old.isEqualNode(neu)) return;
+  if (old.nodeType !== 1 || old.tagName !== neu.tagName || old.childNodes.length !== neu.childNodes.length) { old.replaceWith(neu); return; }
+  for (const a of [...old.attributes]) if (!neu.hasAttribute(a.name)) old.removeAttribute(a.name);
+  for (const a of [...neu.attributes]) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+  const kids = [...neu.childNodes];
+  [...old.childNodes].forEach((o, i) => o.nodeType === 3 ? (o.data !== kids[i].data && (o.data = kids[i].data)) : Patch(o, kids[i]));
+}
+function Fill(el, html) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  Icons(t.content);
+  const kids = [...t.content.childNodes];
+  if (kids.length !== el.childNodes.length) el.replaceChildren(...kids);
+  else [...el.childNodes].forEach((o, i) => o.nodeType === 3 ? (o.data = kids[i].data) : Patch(o, kids[i]));
+}
+
+function Layer() { return sheet ? $('sheet') : open ? $('player') : Q(`.scene[data-scene="${scene}"]`); }
+
+function Render() {
+  const before = depth, active = document.activeElement, opener = active && phone.contains(active) ? active : null;
+  const pages = { home: Home, library: Library, playlist: Playlist, downloads: Downloads };
+  for (const el of QA('.scene[data-scene]')) {
+    Fill(el, el.dataset.scene === scene ? pages[scene]() : '');
+    el.hidden = el.dataset.scene !== scene;
+    el.inert = open || !!sheet;
+  }
+  Fill($('mini'), Mini());
+  $('mini').style.setProperty('--f', `${(pos * 100).toFixed(1)}%`);
+  Fill($('nav'), TABS.map(([k, label, icon]) => `<button class="tab" data-act="tab" data-scene="${k}"${k === tab ? ' aria-current="page"' : ''} aria-label="${label}">${Svg(icon)}<span>${label}</span></button>`).join(''));
+  Fill($('player'), Player());
+  Fill($('sheet'), !sheet ? '' : sheet.kind === 'list' ? ListSheet() : SongSheet(sheet.id, sheet.kind === 'player'));
+  $('chrome').inert = open || !!sheet;
+  $('player').inert = !open || !!sheet;
+  $('player').classList.toggle('closed', !open);
+  $('sheet').hidden = $('scrim').hidden = !sheet;
+  phone.classList.toggle('open', open);
+  phone.classList.toggle('sheeted', !!sheet);
+  depth = +open + +!!sheet;
+  if (depth > before && opener) returns.push(opener);
+  const focus = document.activeElement;
+  if (depth > before && opener) Layer().querySelector('button')?.focus({ preventScroll: true });
+  else if (depth < before) { let r = returns.pop(); while (r && !r.isConnected) r = returns.pop(); (r ?? Layer().querySelector('button'))?.focus({ preventScroll: true }); }
+  else if (opener && (!focus || focus === document.body)) Layer().querySelector('button')?.focus({ preventScroll: true });
+  const shown = open ? view : scene, count = PROPS.filter(p => on[p.id]).length;
+  for (const r of document.querySelectorAll('input[name=screen]')) r.checked = r.value === shown;
+  for (const r of document.querySelectorAll('input[name=mode]')) r.checked = r.value === (count === PROPS.length ? 'all' : count ? '' : 'today');
+  for (const r of document.querySelectorAll('input[name=net]')) r.checked = r.value === (online ? 'on' : 'off');
+  for (const r of document.querySelectorAll('input[name=yt]')) r.checked = r.value === (bot ? 'bot' : 'ok');
+}
+
+function Tick() {
+  const busy = Busy();
+  let dirty = busy.length > 0;
+  if (busy.length && online) {
+    const id = busy[0], d = dl[id];
+    if (bot) Finish(id, 'YouTube asked for a bot check');
+    else {
+      d.p = Math.min(1, d.p + 0.03);
+      if (id === 'boats' && d.tries === 0 && d.p >= .5) Finish(id, 'Connection dropped');
+      else if (d.p >= 1) Finish(id, id === 'lanterns' ? 'Not available on YouTube' : null);
+    }
+  }
+  if (err?.kind === 'retry') { if (++err.t >= 20) Resolve(); dirty = true; }
+  else if (playing && !err) { pos += 0.004; if (pos >= 1) Next(); dirty = true; }
+  if (!Reduced() && online) phase = (phase + 1.2) % 40;
+  if (dirty) Render();
+}
+
+// Release pipeline in the panel. A step after a failure is skipped, as in GitHub Actions.
+function CiSteps() {
+  const s = [['Version and changelog check'], ['Unit and screenshot tests'], ['Lint'], ['Release build with R8']];
+  if (on.release) s.push(['Smoke test on the release APK: album page, Home mixes, audio lookup', 'smoke']);
+  s.push(['Publish the APK', 'publish']);
+  return s;
+}
+function CiResults(steps) {
+  let failed = false;
+  return steps.map(([, k]) => failed ? 'skip' : k === 'smoke' && broken ? (failed = true, 'fail') : 'pass');
+}
+function CiOutcome(results) {
+  if (!on.release) return broken ? 'Published. On phones, Home mixes come back empty and album pages fail, because R8 removed classes that NewPipeExtractor needs.' : 'Published.';
+  return results.includes('fail') ? 'Not published. The smoke test found 0 of 4 Home mixes in the release build.' : 'Published. The release build opened an album page, built 4 mixes, and found audio.';
+}
+function RenderCi() {
+  const steps = CiSteps(), results = CiResults(steps), label = { wait: 'Waiting', run: 'Running', pass: 'Passed', fail: 'Failed', skip: 'Skipped' };
+  const items = steps.map(([name, k], i) => {
+    const s = i < ci.shown ? results[i] : ci.running && i === ci.shown ? 'run' : 'wait';
+    return `<li data-s="${s}" data-k="${k ?? ''}"><i aria-hidden="true"></i><span>${name}${k === 'smoke' ? '<em>new</em>' : ''}</span><small>${label[s]}</small></li>`;
+  }).join('');
+  const done = !ci.running && ci.shown >= steps.length;
+  $('ci').innerHTML = `<div class="bar"><button data-ci="run">Run the release</button><label><input type="checkbox" data-ci="broken"${broken ? ' checked' : ''}>R8 removes a NewPipeExtractor class</label></div>
+    <ol aria-label="Release pipeline">${items}</ol>${done ? `<p class="res" role="status">${CiOutcome(results)}</p>` : ''}
+    ${on.release ? '<p>Nightly canary: the same checks against live YouTube. A failure opens a GitHub issue before users report the break.</p>' : ''}`;
+}
+function CiRun(sync) {
+  clearTimeout(ciTimer);
+  const total = CiSteps().length;
+  ci = { shown: 0, running: true };
+  const Step = () => { ci.shown++; if (ci.shown >= total) ci.running = false; if (!sync) { RenderCi(); if (ci.running) ciTimer = setTimeout(Step, 450); } };
+  if (sync) { while (ci.running) Step(); RenderCi(); } else { RenderCi(); ciTimer = setTimeout(Step, 450); }
+}
+function CiReset() { clearTimeout(ciTimer); ci = { shown: 0, running: false }; RenderCi(); }
+
+function SetAll(v) { for (const p of PROPS) { on[p.id] = v; $('p-' + p.id).checked = v; } CiReset(); Render(); }
+function SetTheme(t) { phone.dataset.theme = t; document.querySelector(`input[name=theme][value=${t}]`).checked = true; }
+
+function BuildPanel() {
+  $('screens').innerHTML = SCREENS.map(([k, label]) => `<label><input type="radio" name="screen" value="${k}"><span>${label}</span></label>`).join('');
+  $('props').innerHTML = PROPS.map(p => `<div class="prop"><input type="checkbox" role="switch" id="p-${p.id}" checked><div><label for="p-${p.id}">${p.title}</label><p><b>Today:</b> ${p.today}</p><p><b>v2:</b> ${p.next}</p><p><code>${p.code}</code></p>${p.id === 'release' ? '<div class="ci" id="ci"></div>' : ''}</div></div>`).join('');
+  for (const p of PROPS) $('p-' + p.id).addEventListener('change', e => { on[p.id] = e.target.checked; if (p.scene) Go(p.scene); if (p.id === 'release') CiReset(); Render(); });
+  for (const r of document.querySelectorAll('input[name=screen]')) r.addEventListener('change', () => { Go(r.value); Render(); });
+  for (const r of document.querySelectorAll('input[name=mode]')) r.addEventListener('change', () => SetAll(r.value === 'all'));
+  for (const r of document.querySelectorAll('input[name=theme]')) r.addEventListener('change', () => SetTheme(r.value));
+  for (const r of document.querySelectorAll('input[name=net]')) r.addEventListener('change', () => { online = r.value === 'on'; Render(); });
+  for (const r of document.querySelectorAll('input[name=yt]')) r.addEventListener('change', () => { bot = r.value === 'bot'; Render(); });
+  $('ci').addEventListener('click', e => { if (e.target.closest('[data-ci=run]')) CiRun(false); });
+  $('ci').addEventListener('change', e => { if (e.target.dataset.ci === 'broken') { broken = e.target.checked; CiReset(); } });
+}
+
+phone.addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-press]');
+  if (b) { pressed = b.dataset.press; Render(); }
+});
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) phone.addEventListener(type, () => { if (pressed) { pressed = null; Render(); } });
+phone.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || !phone.contains(b)) return;
+  if (b.getAttribute('aria-disabled') === 'true' && b.dataset.act !== 'play' && b.dataset.act !== 'radio') return;
+  ACT[b.dataset.act](b.dataset);
+  Render();
+});
+phone.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !(sheet || open)) return;
+  if (sheet) sheet = null; else if (view === 'queue') view = 'player'; else open = false;
+  Render();
+});
+
+function SelfTest() {
+  const Check = (ok, msg) => { if (!ok) throw new Error('selftest failed: ' + msg); };
+  const Click = sel => { const el = Q(sel); Check(el, 'no element ' + sel); el.click(); };
+  const Text = sel => Q(sel)?.textContent ?? '';
+  const Show = s => { Go(s); Render(); };
+  const Run = n => { for (let i = 0; i < n; i++) Tick(); };
+  const Net = (o, b = false) => { online = o; bot = b; Render(); };
+  for (const all of [true, false]) for (const [o, b] of [[true, false], [false, false], [true, true]]) {
+    SetAll(all); Net(o, b);
+    for (const [s] of SCREENS) {
+      Show(s);
+      for (const name of new Set(QA('svg[data-icon]').map(x => x.dataset.icon))) Check(ICONS[name], `unknown icon ${name}`);
+      Check(QA('button').every(x => x.textContent.trim() || x.getAttribute('aria-label')), `${s}: a button has no name`);
+    }
+  }
+
+  // 1. Radio and Autoplay
+  Init(); SetAll(false); Show('playlist');
+  Click('[data-act=songmenu][data-id=tide]');
+  Check(!Q('#sheet [data-act=radio]'), 'today: no Start radio');
+  Click('#scrim');
+  queue = ['dawn']; Start(0); Show('queue');
+  Check(Text('.qlist').includes('End of the queue') && !Q('.sw'), 'today: queue ends');
+  ACT.skip({ d: 1 });
+  Check(!playing && queue.length === 1, 'today: playback stops after the last song');
+  Init(); SetAll(true); Show('playlist');
+  Click('[data-act=songmenu][data-id=tide]'); Click('#sheet [data-act=radio]');
+  Check(queue[0] === 'tide' && queue.includes('ember') && playing && $('snack').textContent === 'Radio from Slow Tide', 'radio: starts from the song');
+  queue = ['dawn']; Start(0); Show('queue');
+  Check(Q('.sw[aria-checked=true]') && QA('.qlist .qrow.dim').length === 0 && Text('.qlist').includes('Ember Road'), 'autoplay: preview');
+  ACT.skip({ d: 1 });
+  Check(playing && queue.length === 4 && queue[index] === 'ember', 'autoplay: continues');
+  Click('.sw');
+  Check(Q('.sw[aria-checked=false]') && QA('.qlist .qrow.dim').length > 0, 'autoplay: switch off dims');
+
+  // 2. Recovery
+  Init(); SetAll(false);
+  queue = ['lanterns', 'tide']; Start(0); Run(40);
+  Check(!playing && index === 0 && err?.msg === 'Check your connection', 'today: stops on an unavailable song');
+  Init(); SetAll(true); Show('player');
+  queue = ['lanterns', 'tide']; Start(0); Render();
+  Check(Q('.bigplay .li') && Text('#player .status').includes('Trying again'), 'recover: loading while it retries');
+  Run(25);
+  Check(playing && index === 1 && $('snack').textContent === 'Skipped Lanterns. Not available on YouTube.', 'recover: skips with a reason');
+  queue = ['lanterns']; Start(0); Run(25);
+  Check(!playing && err?.msg === 'Nothing ahead can play' && Q('#player [data-act=retry]'), 'recover: stops when nothing can play');
+  Net(true, true);
+  queue = ['boats', 'tide']; Start(0); Render();
+  Check(err?.kind === 'bot' && Q('#player .note [data-act=playdl]'), 'recover: bot check offers downloads');
+  Click('#player [data-act=playdl]');
+  Check(playing && queue.every(id => saved.has(id)), 'recover: plays downloads');
+
+  // 3. Offline
+  Init(); SetAll(false); Net(false);
+  Check(Text('[data-scene=home]').includes('Couldn’t load Home'), 'today: Home fails offline');
+  Show('playlist');
+  Check(Text('[data-scene=playlist]').includes('Couldn’t load Road trip'), 'today: followed playlist fails offline');
+  Init(); SetAll(true); Net(false); Show('home');
+  Check(Text('[data-scene=home]').includes('You’re offline') && Text('[data-scene=home]').includes('2 of 4 downloaded'), 'offline: ready offline');
+  Show('playlist');
+  Check(QA('[data-scene=playlist] .row.off').length === 2 && Text('[data-scene=playlist]').includes('Not downloaded'), 'offline: dims songs');
+  Click('[data-scene=playlist] .row.off .rmain');
+  Check($('snack').textContent.startsWith('Not downloaded'), 'offline: a dimmed song explains');
+  Click('[data-act=playall]');
+  Check(playing && queue.length === 2 && queue.every(id => saved.has(id)), 'offline: Play takes downloads');
+  Click('[data-act=songmenu][data-id=boats]');
+  Check(Q('#sheet [data-act=radio][aria-disabled=true]'), 'offline: radio disabled');
+
+  // 4. Downloads
+  Init(); SetAll(false); Show('playlist');
+  Click('[data-act=listmenu]'); Click('[data-act=saveall]'); Run(10);
+  Check(Text('[data-scene=playlist] .seglist').includes('Downloading') && !Q('.dlbar') && !Q('.ring'), 'today: Downloading text');
+  Run(80); Show('downloads');
+  Check(!Text('[data-scene=downloads]').includes('Lanterns') && !Q('[data-act=retryall]'), 'today: Downloads hides failures');
+  Init(); SetAll(true); Show('playlist');
+  Click('[data-act=listmenu]'); Click('[data-act=saveall]'); Run(10);
+  Check(Text('.dlbar').includes('Downloading 1 of 2') && QA('[data-scene=playlist] .ring').length === 2, 'downloads: bar and rings');
+  Net(false); Run(5);
+  Check(Text('.dlbar').includes('Waiting for a connection'), 'downloads: waits offline');
+  Net(true); Run(80); Show('downloads');
+  Check(dl.boats?.fail === 'Connection dropped' && dl.lanterns?.fail === 'Not available on YouTube' && Q('[data-act=retryall]'), 'downloads: failures with reasons');
+  Check(Text('[data-scene=downloads]').includes('Connection dropped'), 'downloads: reason on the row');
+  Click('[data-act=retryall]'); Run(80);
+  Check(saved.has('boats') && dl.lanterns?.fail, 'downloads: retry all');
+
+  // 5. Release checks
+  SetAll(false); broken = true; CiRun(true);
+  Check(Q('#ci li[data-k=publish]', document).dataset.s === 'pass' && !Q('#ci li[data-k=smoke]', document) && $('ci').textContent.includes('Home mixes come back empty'), 'today: broken release ships');
+  SetAll(true); broken = true; CiRun(true);
+  Check(Q('#ci li[data-k=smoke]', document).dataset.s === 'fail' && Q('#ci li[data-k=publish]', document).dataset.s === 'skip' && $('ci').textContent.includes('Not published'), 'release: smoke test blocks');
+  broken = false; CiRun(true);
+  Check(Q('#ci li[data-k=publish]', document).dataset.s === 'pass', 'release: clean build publishes');
+
+  phone.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  SetTheme('light');
+  Check(getComputedStyle(phone).backgroundColor === 'rgb(254, 247, 255)', 'light theme');
+  SetTheme('dark');
+  Init(); broken = true; SetAll(true);
+  $('snack').classList.remove('on');
+  document.title = 'selftest ok';
+}
+
+Init();
+BuildPanel();
+RenderCi();
+Render();
+const args = new Set(location.hash.slice(1).split(/\W+/));
+if (args.has('light')) SetTheme('light');
+if (args.has('today')) SetAll(false);
+if (args.has('offline')) online = false;
+if (args.has('botcheck')) { bot = true; Start(2); }
+for (const [s] of SCREENS) if (args.has(s)) Go(s);
+if (args.has('downloading')) { Go('downloads'); ACT.saveall(); for (let i = 0; i < 12; i++) Tick(); }
+Render();
+requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.remove('boot')));
+if (args.has('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+setInterval(Tick, 60);
+})();
+</script>
+</html>

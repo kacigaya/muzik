@@ -32,6 +32,8 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
@@ -58,6 +60,7 @@ import coil3.toBitmap
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,6 +68,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.guava.future
@@ -180,6 +184,8 @@ suspend fun runSleepTimer(sleep: MutableStateFlow<Sleep>, now: () -> Long, pause
     }
 }
 
+private class AudioLookupException(cause: Throwable) : IOException("Could not resolve audio.", cause)
+
 private const val AUDIO_CACHE_BYTES = 256L * 1024 * 1024
 private const val ITAG_KEY = "muzik-itag"
 private const val VIDEO_KEY = "muzik-video"
@@ -267,7 +273,7 @@ class AudioResolver(
                 val source = try {
                     lookup(id, tracks[id])
                 } catch (cause: Exception) {
-                    throw IOException("Could not resolve audio.", cause)
+                    throw AudioLookupException(cause)
                 }
                 sources[id] = source
                 return source
@@ -319,8 +325,15 @@ class PlaybackService : MediaLibraryService() {
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         }
         val upstream = DefaultDataSource.Factory(this) { cached.createDataSource() }
+        val mediaSources = DefaultMediaSourceFactory(ResolvingDataSource.Factory(upstream, app.resolver::resolve))
+            .setLoadErrorHandlingPolicy(object : DefaultLoadErrorHandlingPolicy() {
+                override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+                    if (loadErrorInfo.exception is AudioLookupException) return C.TIME_UNSET
+                    return super.getRetryDelayMsFor(loadErrorInfo)
+                }
+            })
         val player = ExoPlayer.Builder(this, MusicRenderers(this, app.resolver::isAlternative))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(ResolvingDataSource.Factory(upstream, app.resolver::resolve)))
+            .setMediaSourceFactory(mediaSources)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -330,24 +343,123 @@ class PlaybackService : MediaLibraryService() {
                     .build(),
             )
             .build()
+        val status = app.playback
+        val recovery = Recovery()
+        var automaticSeek = false
+        var waitingForRadio = false
+        val started = MutableStateFlow(false)
+        var preparedQueue: List<Track>? = null
+
+        fun continueQueue() {
+            if (!waitingForRadio || !status.autoplay.value || !app.online.value || preparedQueue != queue.value) return
+            val more = status.suggestions.value
+            if (more == null) {
+                status.notices.tryEmit("Couldn’t load more songs.")
+                return
+            }
+            waitingForRadio = false
+            if (more.isEmpty() || !player.playWhenReady || player.playbackState != Player.STATE_ENDED ||
+                player.repeatMode != Player.REPEAT_MODE_OFF || app.sleep.value == Sleep.EndOfTrack
+            ) return
+            val start = player.mediaItemCount
+            player.addMediaItems(more.map { it.toMediaItem() })
+            player.seekToDefaultPosition(start)
+            player.prepare()
+        }
+
+        scope.launch {
+            var previous: Track? = null
+            var candidates = emptyList<Track>()
+            combine(queue, status.autoplay, app.online, started) { tracks, enabled, online, active ->
+                tracks?.takeIf { active && enabled && online && it.isNotEmpty() }
+            }.collectLatest { tracks ->
+                preparedQueue = null
+                status.suggestions.value = null
+                if (tracks == null) {
+                    if (!status.autoplay.value || queue.value.isNullOrEmpty()) waitingForRadio = false
+                    return@collectLatest
+                }
+                val more = try {
+                    if (previous != tracks.last()) {
+                        candidates = YouTube.radio(tracks.last())
+                        previous = tracks.last()
+                    }
+                    radioTracks(tracks, candidates, app.dao.hiddenList())
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                preparedQueue = tracks
+                status.suggestions.value = more?.take(10)
+                continueQueue()
+            }
+        }
         player.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) = app.resolver.forget()
+            override fun onPlayerError(error: PlaybackException) {
+                app.resolver.forget()
+                val failure = playbackFailure(error)
+                val index = player.currentMediaItemIndex
+                val target = recovery.target(failure, index, player.mediaItemCount)
+                if (target == null || !player.playWhenReady) {
+                    status.failure.value = failure
+                    recovery.reset()
+                    return
+                }
+                status.failure.value = PlaybackFailure.RETRYING
+                scope.launch {
+                    delay(350)
+                    if (player.playerError !== error || !player.playWhenReady || player.currentMediaItemIndex != index) return@launch
+                    if (target != index && target < player.mediaItemCount) {
+                        val title = player.currentMediaItem?.mediaMetadata?.title
+                        val reason = if (app.online.value) failure.message else "Not downloaded."
+                        status.notices.tryEmit("Skipped $title. $reason")
+                        automaticSeek = true
+                        player.seekToDefaultPosition(target)
+                    }
+                    player.prepare()
+                }
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState != Player.STATE_ENDED) waitingForRadio = false
+                if (playbackState == Player.STATE_READY) {
+                    recovery.reset()
+                    started.value = true
+                }
+                if (playbackState != Player.STATE_IDLE) status.failure.value = null
+                if (playbackState == Player.STATE_ENDED && player.playWhenReady && status.autoplay.value) {
+                    waitingForRadio = true
+                    continueQueue()
+                }
+            }
 
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                 val window = Timeline.Window()
                 val tracks = (0 until timeline.windowCount).map { timeline.getWindow(it, window).mediaItem.toTrack() }
+                if (tracks != queue.value) waitingForRadio = false
                 queue.value = tracks
                 app.resolver.remember(tracks)
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) {
+                    waitingForRadio = false
+                    if (status.failure.value == PlaybackFailure.RETRYING) {
+                        status.failure.value = player.playerError?.let(::playbackFailure)
+                        recovery.reset()
+                    }
+                }
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && app.sleep.value == Sleep.EndOfTrack) {
                     app.sleep.value = Sleep.Off
                 }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                val skipped = skips.transition(reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, SystemClock.elapsedRealtime())
+                if (!automaticSeek) recovery.reset()
+                status.failure.value = null
+                val skipped = skips.transition(!automaticSeek && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, SystemClock.elapsedRealtime())
+                automaticSeek = false
                 if (skipped != null && recommendations.getBoolean(LEARN_FROM_SKIPS, true)) scope.launch { app.dao.markSkipped(skipped) }
             }
 
@@ -444,6 +556,10 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         session?.player?.let(::savePosition)
         val app = application as MuzikApp
+        (application as MuzikApp).playback.run {
+            failure.value = null
+            suggestions.value = null
+        }
         scope.cancel()
         app.sleep.value = Sleep.Off
         session?.run {

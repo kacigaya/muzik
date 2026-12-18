@@ -65,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.semantics
@@ -252,6 +253,8 @@ class TrackActions(
     val onExport: (Track) -> Unit,
     val onNotInterested: (Track) -> Unit = {},
     val onSuggestLess: (Track) -> Unit = {},
+    val online: Boolean = true,
+    val onRadio: (Track) -> Unit = {},
     val artistPlays: suspend (String) -> Int = { 0 },
 )
 
@@ -360,15 +363,16 @@ fun TrackRow(
     showArtist: Boolean = true,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
+    val unavailable = !actions.online && download != DownloadState.DONE
+    val dim = if (unavailable) Modifier.alpha(0.38f) else Modifier
     val reason = pick?.reason(mix)
+    val downloadInfo = LocalDownloadInfo.current
     val details = if (pick != null) track.artist else buildList {
+        if (download == DownloadState.FAILED) add(downloadInfo.reasons[track.id] ?: "Download failed")
+        if (download == DownloadState.QUEUED && !downloadInfo.online) add("Waiting for a connection")
+        if (unavailable && download == null) add("Not downloaded")
         if (showArtist) add(track.artist)
         if (track.durationSeconds > 0) add(formatTime(track.durationSeconds * 1000))
-        when (download) {
-            DownloadState.QUEUED -> add("Downloading")
-            DownloadState.FAILED -> add("Download failed")
-            DownloadState.DONE, null -> Unit
-        }
     }.joinToString(" · ")
     val motion = MaterialTheme.motionScheme
     val scheme = MaterialTheme.colorScheme
@@ -410,16 +414,22 @@ fun TrackRow(
             headlineContent = {
                 Text(
                     track.title,
+                    dim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium,
                 )
             },
             supportingContent = {
-                Column {
+                Column(dim) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (liked) Icon(painterResource(R.drawable.ic_favorite), "Liked", Modifier.size(16.dp), tint = if (playing) supporting else scheme.primary)
-                        if (download == DownloadState.DONE) Icon(painterResource(R.drawable.ic_download_done), "Downloaded", Modifier.size(16.dp))
+                        when (download) {
+                            DownloadState.DONE -> Icon(painterResource(R.drawable.ic_download_done), "Downloaded", Modifier.size(16.dp))
+                            DownloadState.QUEUED -> DownloadRing(downloadInfo.progress[track.id] ?: 0f)
+                            DownloadState.FAILED -> Icon(painterResource(R.drawable.ic_error), "Download failed", Modifier.size(16.dp), tint = if (playing) supporting else scheme.error)
+                            null -> Unit
+                        }
                         Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (pick != null && reason != null) ReasonChip(pick, reason, playing, newArtist = mix == null && pick.newArtist)
@@ -427,12 +437,12 @@ fun TrackRow(
             },
             leadingContent = {
                 if (number != null) {
-                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Box(dim.size(40.dp), contentAlignment = Alignment.Center) {
                         if (!playing) Text("$number", style = MaterialTheme.typography.titleMedium, color = supporting)
                         PlayingBars(playing, paused, Modifier.matchParentSize().clip(CircleShape))
                     }
                 } else {
-                    Box {
+                    Box(dim) {
                         Artwork(track.thumbnail, 56.dp)
                         PlayingBars(playing, paused, Modifier.matchParentSize().clip(artworkShape(56.dp)))
                     }
@@ -460,6 +470,7 @@ fun TrackRow(
                 if (pick != null) WhyCard(pick, actions.artistPlays)
             },
             actions = buildList {
+                add(actions.radioAction(track))
                 add(SheetAction("Play next", R.drawable.ic_queue_play_next) { actions.onPlayNext(track) })
                 add(SheetAction("Add to queue", R.drawable.ic_add_to_queue) { actions.onEnqueue(track) })
                 add(
@@ -467,7 +478,8 @@ fun TrackRow(
                     else SheetAction("Add to liked songs", R.drawable.ic_favorite_outline) { actions.onLike(track) },
                 )
                 add(SheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
-                if (download == null || download == DownloadState.FAILED) add(SheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
+                if (download == null) add(SheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
+                if (download == DownloadState.FAILED) add(SheetAction("Try download again", R.drawable.ic_download) { actions.onDownload(track) })
                 if (download == DownloadState.DONE) add(SheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
                 if (download == DownloadState.DONE || download == DownloadState.QUEUED) {
                     add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) { actions.onRemoveDownload(track) })
@@ -530,7 +542,10 @@ private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier) {
 
 private val BARS = listOf(0.011f to 0f, 0.017f to 1.3f, 0.013f to 2.4f)
 
-class SheetAction(val label: String, val icon: Int, val destructive: Boolean = false, val onClick: () -> Unit)
+internal fun TrackActions.radioAction(track: Track) =
+    SheetAction(if (online) "Start radio" else "Start radio · Needs a connection", R.drawable.ic_radio, enabled = online) { onRadio(track) }
+
+class SheetAction(val label: String, val icon: Int, val destructive: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -563,7 +578,8 @@ fun ActionSheet(onDismiss: () -> Unit, actions: List<SheetAction>, header: @Comp
 private fun SheetItem(action: SheetAction, onClick: () -> Unit) {
     val color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).alpha(if (action.enabled) 1f else 0.38f)
+            .clickable(enabled = action.enabled, role = Role.Button, onClick = onClick).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {

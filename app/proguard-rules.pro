@@ -7,3 +7,22 @@
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
 -keepnames class * extends java.lang.Throwable
 -keep class org.schabi.newpipe.extractor.** { *; }
+-keep class app.muzik.data.YouTube {
+    public static ** INSTANCE;
+    public *** searchAlbums(...);
+    public *** tracks(...);
+    public *** radio(...);
+    public *** audio(app.muzik.data.Track,boolean);
+}
+-keep class app.muzik.data.Track
+-keep class app.muzik.data.MusicCollection
+-keep class app.muzik.data.AudioSource {
+    public *** getUrl();
+    public int getItag();
+}
+-keep class kotlinx.coroutines.BuildersKt { public static *** runBlocking(...); }
+-keep class kotlin.coroutines.EmptyCoroutineContext { public static ** INSTANCE; }
+-keep interface kotlin.coroutines.CoroutineContext
+-keep interface kotlin.coroutines.Continuation
+-keep interface kotlinx.coroutines.CoroutineScope
+-keep interface kotlin.jvm.functions.Function2 { public *** invoke(...); }
