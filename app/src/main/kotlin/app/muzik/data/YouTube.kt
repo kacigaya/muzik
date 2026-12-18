@@ -4,6 +4,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -12,6 +13,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -64,6 +67,11 @@ private const val MAX_CACHED_COVERS = 512
 internal val ARTIST_AFFIX = Regex("^Official |(?: - (?:Topic|Official|Officiel)| (?:Official|Officiel|Music)|VEVO)+$", RegexOption.IGNORE_CASE)
 private const val MAX_ALTERNATE_TRIES = 6
 private const val MAX_CACHED_ALTERNATES = 256
+private const val ALBUM_SEARCH = "Eg-KAQwIABAAGAEgACgAMABqChAEEAUQAxAKEAk="
+private const val MAX_PREMIUM_ALBUMS = 2
+private val YEAR = Regex("\\d{4}")
+
+internal data class AlbumHit(val album: MusicCollection, val premium: Boolean)
 
 /** Whole albums can be YouTube Music Premium only; play a matching public upload instead. */
 private val ALTERNATE_REJECTS = setOf(
@@ -82,12 +90,13 @@ object YouTube {
 
     suspend fun search(query: String): SearchResults = coroutineScope {
         val songs = async { searchSongs(query) }
-        val albums = async { searchAlbums(query) }
+        val albums = async { albumHits(query) }
         val playlists = async { searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS) }
         val artists = async { searchArtists(query) }
+        val hits = albums.await()
         SearchResults(
-            songs.await(),
-            albums.await(),
+            (premiumSongs(query, hits) + songs.await()).distinctBy { it.id },
+            hits.map { it.album },
             playlists.await().filterIsInstance<PlaylistInfoItem>().mapNotNull { it.toCollection(CollectionKind.PLAYLIST) },
             artists.await(),
         )
@@ -116,6 +125,30 @@ object YouTube {
     }
 
     private suspend fun browseAlbums(artist: Artist): List<MusicCollection> = withContext(Dispatchers.IO) {
+        artistAlbums(musicApi("browse") { put("browseId", artist.id) }, artist.name)
+    }
+
+    /** NewPipe drops premium-only albums from search, so Muzik reads the album results itself. */
+    private suspend fun albumHits(query: String): List<AlbumHit> = withContext(Dispatchers.IO) {
+        albumResults(musicApi("search") { put("query", query); put("params", ALBUM_SEARCH) })
+    }
+
+    /** Song search hides premium-only songs, so take the songs named in the query from premium albums. */
+    private suspend fun premiumSongs(query: String, hits: List<AlbumHit>): List<Track> = coroutineScope {
+        hits.filter { it.premium }.take(MAX_PREMIUM_ALBUMS).map { hit ->
+            async {
+                try {
+                    tracks(hit.album)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+        }.awaitAll().flatten().filter { namesSong(query, it) }
+    }
+
+    private fun musicApi(endpoint: String, fields: JsonObjectBuilder.() -> Unit): String {
         val body = buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
@@ -124,16 +157,15 @@ object YouTube {
                     put("hl", "en")
                 }
             }
-            put("browseId", artist.id)
+            fields()
         }
-        val json = YoutubeParsingHelper.getValidJsonResponseBody(
+        return YoutubeParsingHelper.getValidJsonResponseBody(
             NewPipe.getDownloader().postWithContentTypeJson(
-                "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false",
+                "https://music.youtube.com/youtubei/v1/$endpoint?prettyPrint=false",
                 YoutubeParsingHelper.getYoutubeMusicHeaders(),
                 body.toString().toByteArray(),
             ),
         )
-        artistAlbums(json, artist.name)
     }
 
     suspend fun tracks(collection: MusicCollection): List<Track> = withContext(Dispatchers.IO) {
@@ -161,9 +193,7 @@ object YouTube {
         searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS).filterIsInstance<StreamInfoItem>()
             .mapNotNull { it.toTrack(null) }.also(::rememberCovers)
 
-    internal suspend fun searchAlbums(query: String): List<MusicCollection> =
-        searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).filterIsInstance<PlaylistInfoItem>()
-            .mapNotNull { it.toCollection(CollectionKind.ALBUM) }
+    internal suspend fun searchAlbums(query: String): List<MusicCollection> = albumHits(query).map { it.album }
 
     internal suspend fun searchArtists(query: String): List<Artist> =
         searchItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS).filterIsInstance<ChannelInfoItem>()
@@ -418,18 +448,33 @@ private fun queryParam(url: String, name: String): String? = url.toUri().getQuer
 fun channelId(url: String?): String? =
     url?.substringAfter("/channel/", "")?.substringBefore('/')?.substringBefore('?')?.takeIf { CHANNEL_ID.matches(it) }
 
-internal fun artistAlbums(json: String, artist: String): List<MusicCollection> {
-    val items = mutableListOf<JsonObject>()
-    fun collect(element: JsonElement) {
-        when (element) {
-            is JsonObject -> element.forEach { (key, value) ->
-                if (key == "musicTwoRowItemRenderer" && value is JsonObject) items += value else collect(value)
-            }
-            is JsonArray -> element.forEach(::collect)
-            else -> Unit
+internal fun albumResults(json: String): List<AlbumHit> =
+    Json.parseToJsonElement(json).find("musicResponsiveListItemRenderer").filterIsInstance<JsonObject>().mapNotNull { item ->
+        val page = item.path("navigationEndpoint", "browseEndpoint", "browseEndpointContextSupportedConfigs",
+            "browseEndpointContextMusicConfig", "pageType")?.jsonPrimitive?.contentOrNull
+        if (page != "MUSIC_PAGE_TYPE_ALBUM") return@mapNotNull null
+        val id = item.find("playlistId").firstNotNullOfOrNull { value ->
+            (value as? JsonPrimitive)?.contentOrNull?.takeIf { it.startsWith("OLAK5uy_") && LIST_ID.matches(it) }
+        } ?: return@mapNotNull null
+        val columns = (item["flexColumns"] as? JsonArray).orEmpty().map {
+            (it as? JsonObject)?.path("musicResponsiveListItemFlexColumnRenderer") as? JsonObject
         }
-    }
-    collect(Json.parseToJsonElement(json))
+        val title = columns.getOrNull(0)?.runs("text").orEmpty().ifBlank { return@mapNotNull null }
+        val artist = columns.getOrNull(1)?.runs("text").orEmpty().split(" • ").drop(1).dropLastWhile { YEAR.matches(it) }
+        val cover = (item.path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails") as? JsonArray)
+            ?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+        val play = item.path("overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer",
+            "playNavigationEndpoint", "watchPlaylistEndpoint")
+        AlbumHit(MusicCollection(id, CollectionKind.ALBUM, title, artist.joinToString(" · "), trustedArtworkUrl(cover)), play == null)
+    }.distinctBy { it.album.id }
+
+internal fun namesSong(query: String, track: Track): Boolean {
+    val wanted = normalizedWords(query) - normalizedWords(track.artist)
+    return wanted.isNotEmpty() && normalizedWords(track.title).containsAll(wanted)
+}
+
+internal fun artistAlbums(json: String, artist: String): List<MusicCollection> {
+    val items = Json.parseToJsonElement(json).find("musicTwoRowItemRenderer").filterIsInstance<JsonObject>()
     return items.mapNotNull { item ->
         val id = item.path("thumbnailOverlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer",
             "playNavigationEndpoint", "watchPlaylistEndpoint", "playlistId")?.jsonPrimitive?.contentOrNull
@@ -439,6 +484,12 @@ internal fun artistAlbums(json: String, artist: String): List<MusicCollection> {
             ?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
         MusicCollection(id, CollectionKind.ALBUM, title, listOf(artist, item.runs("subtitle").replace(" • ", " · ")).filter { it.isNotBlank() }.joinToString(" · "), trustedArtworkUrl(cover))
     }.distinctBy { it.id }
+}
+
+private fun JsonElement.find(name: String): List<JsonElement> = when (this) {
+    is JsonObject -> flatMap { (key, value) -> if (key == name) listOf(value) else value.find(name) }
+    is JsonArray -> flatMap { it.find(name) }
+    else -> emptyList()
 }
 
 private fun JsonObject.path(vararg keys: String): JsonElement? =
