@@ -53,7 +53,8 @@ fun newestUpdate(releasesJson: String, current: String): AppUpdate? {
             val version = tag.removePrefix("v")
             val apk = asset("muzik-$version.apk") ?: return@mapNotNull null
             val sums = asset("SHA256SUMS.txt") ?: return@mapNotNull null
-            key to AppUpdate(version, release.optString("body").take(4_000), apk, sums)
+            val notes = release.optString("body").lines().filterNot { it.startsWith("Requires Android") }.joinToString("\n").trim()
+            key to AppUpdate(version, notes.take(4_000), apk, sums)
         }
         .maxWithOrNull(compareBy(keyOrder) { it.first })?.second
 }
