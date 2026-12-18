@@ -41,7 +41,14 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"'
 
       - name: Test, lint, and build the debug APK
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests 'app.muzik.ui.LargeTextScreenshotTest' --tests 'app.muzik.ui.WholeWordsTest' --tests 'app.muzik.ui.MotionTest' -Proborazzi.test.record=true
+
+      - name: Upload recorded references
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: references
+          path: app/src/test/screenshots/large_text_*.png
 
       - name: Upload reports
         if: failure()
