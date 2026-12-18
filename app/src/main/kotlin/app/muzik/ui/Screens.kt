@@ -1867,7 +1867,7 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                         full("actions") { PlayButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
                         searchSection("Top songs", !allSongs && page.songs.size > TOP_SONGS) { allSongs = true }
                         full("songs") {
-                            SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, if (allSongs) page.songs.size else TOP_SONGS)
+                            SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, limit = if (allSongs) page.songs.size else TOP_SONGS)
                         }
                     }
                     if (page.albums.isNotEmpty()) {

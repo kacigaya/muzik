@@ -22,7 +22,10 @@ import app.muzik.data.trustedArtworkUrl
 import app.muzik.data.artworkUrl
 import app.muzik.data.bestAudio
 import app.muzik.data.channelId
+import app.muzik.data.AlbumHit
+import app.muzik.data.albumResults
 import app.muzik.data.artistAlbums
+import app.muzik.data.namesSong
 import app.muzik.data.alternatePicks
 import app.muzik.data.currentLine
 import app.muzik.data.parseLrc
@@ -278,6 +281,49 @@ class MuzikTest {
             ),
             artistAlbums(json, "Nekfeu"),
         )
+    }
+
+    @Test
+    fun readsPremiumAlbumsFromSearch() {
+        fun item(title: String, subtitle: String, page: String, overlay: String, menu: String) = """{"musicResponsiveListItemRenderer":{
+            "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[
+                {"url":"https://yt3.googleusercontent.com/a=w226-h226-l90-rj"},{"url":"https://yt3.googleusercontent.com/a=w544-h544-l90-rj"}]}}},
+            "overlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{"playNavigationEndpoint":$overlay}}}},
+            "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$title"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$subtitle"}]}}}],
+            "menu":{"menuRenderer":{"items":[{"toggleMenuServiceItemRenderer":{"toggledServiceEndpoint":{"likeEndpoint":{"target":{"playlistId":"$menu"}}}}}]}},
+            "navigationEndpoint":{"browseEndpoint":{"browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"$page"}}}}}}"""
+        val free = "OLAK5uy_kVe22OQB8Qt8uLdwT2pdXX1wTZrYvWhQs"
+        val premium = "OLAK5uy_mHQiAK1MsFIu5U4sG29NauB_Jt86KaP6c"
+        val play = """{"watchPlaylistEndpoint":{"playlistId":"$free"}}"""
+        val upsell = """{"showDialogCommand":{"panelLoadingStrategy":{"requestTemplate":{"panelId":"PApremium_upsell"}}}}"""
+        val album = "MUSIC_PAGE_TYPE_ALBUM"
+        val json = """{"contents":[
+            ${item("Cyborg", "Album • Nekfeu • 2016", album, play, "")},
+            ${item("Les étoiles vagabondes : expansion", "Album • Nekfeu • 2019", album, upsell, premium)},
+            ${item("Duplicate", "Album • Nekfeu • 2016", album, play, "")},
+            ${item("Mauvais dans le fond", "Single • S-Crew, PLK & Doums", album, upsell, "OLAK5uy_mcH1Xv0aOCNOPQuQ2cz7chNKOZsC1OJXU")},
+            ${item("A playlist", "Playlist • Someone", "MUSIC_PAGE_TYPE_PLAYLIST", upsell, "OLAK5uy_lcNY7rNU392ZK4uuvp54frcmbNphth_EY")},
+            ${item("Bad ID", "Album • Nekfeu • 2020", album, upsell, "OLAK5uy_../../etc")}]}"""
+        val cover = "https://yt3.googleusercontent.com/a=w544-h544-l90-rj"
+        assertEquals(
+            listOf(
+                AlbumHit(MusicCollection(free, CollectionKind.ALBUM, "Cyborg", "Nekfeu", cover), premium = false),
+                AlbumHit(MusicCollection(premium, CollectionKind.ALBUM, "Les étoiles vagabondes : expansion", "Nekfeu", cover), premium = true),
+                AlbumHit(MusicCollection("OLAK5uy_mcH1Xv0aOCNOPQuQ2cz7chNKOZsC1OJXU", CollectionKind.ALBUM, "Mauvais dans le fond", "S-Crew, PLK & Doums", cover), premium = true),
+            ),
+            albumResults(json),
+        )
+    }
+
+    @Test
+    fun findsPremiumSongsNamedInTheQuery() {
+        val cheum = Track("aaaaaaaaaa1", "Cheum", "Nekfeu", "Les étoiles vagabondes : expansion", null, 197)
+        assertTrue(namesSong("Nekfeu cheum", cheum))
+        assertTrue(namesSong("CHEUM", cheum))
+        assertFalse(namesSong("Nekfeu", cheum))
+        assertFalse(namesSong("Nekfeu mauvaise graine", cheum))
+        assertTrue(namesSong("etoiles vagabondes", cheum.copy(title = "Les étoiles vagabondes")))
     }
 
     @Test
