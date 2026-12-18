@@ -20,9 +20,9 @@ import java.io.IOException
 
 private const val DOWNLOADS = "https://github.com/kacigaya/muzik/releases/download"
 
-private fun release(tag: String, draft: Boolean = false, host: String = DOWNLOADS): String {
+private fun release(tag: String, draft: Boolean = false, host: String = DOWNLOADS, body: String = "Notes ${tag.removePrefix("v")}"): String {
     val version = tag.removePrefix("v")
-    return """{"tag_name":"$tag","draft":$draft,"body":"Notes $version","assets":[
+    return """{"tag_name":"$tag","draft":$draft,"body":"$body","assets":[
         {"name":"muzik-$version.apk","browser_download_url":"$host/$tag/muzik-$version.apk"},
         {"name":"SHA256SUMS.txt","browser_download_url":"$host/$tag/SHA256SUMS.txt"}]}"""
 }
@@ -38,6 +38,12 @@ class UpdatesTest {
         assertEquals("$DOWNLOADS/v0.9.0/muzik-0.9.0.apk", update?.apkUrl)
         assertEquals("Notes 0.9.0", update?.notes)
         assertNull(newestUpdate(json, "0.9.0"))
+    }
+
+    @Test
+    fun dropsTheInstallFooterFromTheNotes() {
+        val body = "- New About page.\\r\\n\\r\\nRequires Android 8.0 or later. Install `muzik-0.9.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file."
+        assertEquals("- New About page.", newestUpdate("[${release("v0.9.0", body = body)}]", "0.6.0")?.notes)
     }
 
     @Test
