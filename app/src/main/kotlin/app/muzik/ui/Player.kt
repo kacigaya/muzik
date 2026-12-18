@@ -316,6 +316,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
         if (!waving && !sweepRuns) return@LaunchedEffect
         var last = -1L
         while (true) {
+            if (awaitMotion()) last = -1L
             withInfiniteAnimationFrameMillis { now ->
                 if (last >= 0) {
                     if (waving) morph.phase.floatValue += (now - last) / 1800f

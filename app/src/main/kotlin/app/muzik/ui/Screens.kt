@@ -80,6 +80,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -987,7 +988,7 @@ private fun SearchResultList(
                                     onFilter(option)
                                 },
                                 contentPadding = ButtonDefaults.SmallContentPadding,
-                                modifier = Modifier.height(40.dp),
+                                modifier = Modifier.heightIn(min = 40.dp),
                             ) { Text(option.label) }
                         }
                     }
@@ -1198,7 +1199,7 @@ private fun MoodTiles(onSearch: (String) -> Unit) {
         val columns = (maxWidth / 180.dp).toInt().coerceAtLeast(2)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MOODS.chunked(columns).forEachIndexed { row, chunk ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     chunk.forEachIndexed { column, (label, query, shape) ->
                         val (container, content) = palettes[(row * columns + column) % palettes.size]
                         Surface(
@@ -1206,7 +1207,7 @@ private fun MoodTiles(onSearch: (String) -> Unit) {
                             color = container,
                             contentColor = content,
                             shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier.weight(1f).height(88.dp),
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 88.dp),
                         ) {
                             Box(Modifier.fillMaxSize()) {
                                 Box(
@@ -1742,7 +1743,7 @@ private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Uni
 private fun MixWideCard(mix: Mix, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick,
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(160.dp).semantics { if (selected) stateDescription = "Open" },
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 160.dp).semantics { if (selected) stateDescription = "Open" },
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = if (selected) BorderStroke(4.dp, MaterialTheme.colorScheme.primary) else null,
@@ -2428,7 +2429,7 @@ private fun CollectionScreen(
             ),
             border = if (following) null else BorderStroke(1.dp, scheme.outlineVariant),
             contentPadding = ButtonDefaults.SmallContentPadding,
-            modifier = Modifier.padding(start = 4.dp, end = 8.dp).height(40.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(min = 40.dp),
         ) {
             Icon(
                 painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
