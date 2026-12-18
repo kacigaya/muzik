@@ -269,6 +269,45 @@ class DatabaseTest {
     }
 
     @Test
+    fun migratesFromVersionFiveAndKeepsFollows() {
+        migrations.createDatabase("migration5.db", 5).use { db ->
+            db.execSQL("INSERT INTO tracks (id, title, artist, durationSeconds) VALUES ('aaaaaaaaaa1', 'A', 'Artist', 120)")
+            db.execSQL("INSERT INTO follows (id, kind, title, subtitle) VALUES ('PLfollowed01', 'PLAYLIST', 'Road trip', '')")
+        }
+        migrations.runMigrationsAndValidate("migration5.db", 6, true).use { db ->
+            db.execSQL("INSERT INTO follow_tracks (collectionId, position, trackId) VALUES ('PLfollowed01', 0, 'aaaaaaaaaa1')")
+            db.query("SELECT COUNT(*) FROM follows").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(1, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun keepsASavedCopyOfEachFollowedCollection() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        val road = MusicCollection("PLfollowed01", CollectionKind.PLAYLIST, "Road trip", "", null)
+        assertEquals(false, dao.saveFollowTracks(road.id, listOf(a)))
+        assertEquals(emptyList<Track>(), dao.followTracks(road.id))
+        dao.follow(road)
+        assertEquals(true, dao.saveFollowTracks(road.id, listOf(c, a, b)))
+        dao.saveFollowTracks(road.id, listOf(b, a, b))
+        dao.setDownload(Download(b.id, DownloadState.DONE, 1))
+        dao.setDownload(Download(a.id, DownloadState.QUEUED, 1))
+        assertEquals(listOf(b, a, b), dao.followTracks(road.id))
+        assertEquals(listOf(OfflineCollection(road, 3, 2)), dao.offlineCollections().first())
+        dao.setDownloadState(a.id, DownloadState.FAILED, "Connection dropped")
+        assertEquals("Connection dropped", dao.download(a.id)?.failure)
+        dao.setDownloadState(a.id, DownloadState.QUEUED)
+        assertEquals(null, dao.download(a.id)?.failure)
+        dao.unfollow(road.id)
+        assertEquals(emptyList<Track>(), dao.followTracks(road.id))
+        assertEquals(emptyList<OfflineCollection>(), dao.offlineCollections().first())
+        db.close()
+    }
+
+    @Test
     fun reportsWhetherAnyCollectionIsFollowed() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
         val dao = db.music()

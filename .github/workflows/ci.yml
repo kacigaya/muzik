@@ -5,9 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -15,6 +17,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'schedule'
     name: Test, lint, build APK
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -60,3 +63,54 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  smoke:
+    name: Smoke test the release APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      MUZIK_KEYSTORE_PASSWORD: smoke-only
+      MUZIK_KEY_ALIAS: smoke
+      MUZIK_KEY_PASSWORD: smoke-only
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Install Android SDK packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"'
+
+      - name: Make a throwaway signing key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/smoke.p12" -storetype PKCS12 -alias "$MUZIK_KEY_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 1 -dname CN=Smoke \
+            -storepass "$MUZIK_KEYSTORE_PASSWORD" -keypass "$MUZIK_KEY_PASSWORD"
+          echo "MUZIK_KEYSTORE=$RUNNER_TEMP/smoke.p12" >> "$GITHUB_ENV"
+
+      - name: Build the R8 release APK and its smoke test
+        run: ./gradlew --no-daemon -Pmuzik.testBuildType=release :app:assembleRelease :app:assembleReleaseAndroidTest
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the smoke test with live YouTube at night and fixtures otherwise
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: sh tools/smoke.sh ${{ github.event_name == 'schedule' && 'live' || 'replay' }}

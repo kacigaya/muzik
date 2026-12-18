@@ -3,6 +3,10 @@ package app.muzik
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import androidx.annotation.VisibleForTesting
 import androidx.room.Room
 import androidx.work.Configuration
 import androidx.work.Constraints
@@ -28,6 +32,7 @@ import app.muzik.download.SyncWorker
 import app.muzik.download.alternateFile
 import app.muzik.download.partialFile
 import app.muzik.playback.AudioResolver
+import app.muzik.playback.PlaybackStatus
 import app.muzik.playback.Sleep
 import app.muzik.playback.openAudioCache
 import coil3.ImageLoader
@@ -38,6 +43,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -62,7 +69,10 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
         private set
     lateinit var updates: Updates
         private set
+    internal val playback by lazy { PlaybackStatus(getSharedPreferences("playback", MODE_PRIVATE)) }
     val sleep = MutableStateFlow<Sleep>(Sleep.Off)
+    private val network = MutableStateFlow(true)
+    val online: StateFlow<Boolean> = network.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val dao get() = database.music()
     internal val controls by lazy { PlaybackControls(this) }
@@ -76,6 +86,7 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
             .followSslRedirects(false)
             .build()
         YouTube.init(http)
+        watchNetwork()
         database = Room.databaseBuilder(this, MuzikDatabase::class.java, "muzik.db").build()
         lyrics = LyricsRepository(http, "Muzik/${BuildConfig.VERSION_NAME} ( https://github.com/kacigaya/muzik )", downloadsDir)
         resolver = AudioResolver(::downloadFile, { openAudioCache(this) }) { id, track ->
@@ -104,22 +115,42 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
         }
     }
 
+    private fun watchNetwork() {
+        val manager = getSystemService(ConnectivityManager::class.java) ?: return
+        network.value = manager.activeNetwork != null
+        manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                this@MuzikApp.network.value = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            }
+
+            override fun onLost(network: Network) {
+                this@MuzikApp.network.value = false
+            }
+        })
+    }
+
+    @VisibleForTesting
+    internal fun setOnline(online: Boolean) {
+        network.value = online
+    }
+
     fun downloadFile(id: String): File {
         require(VIDEO_ID.matches(id)) { "Invalid video ID." }
         val file = File(downloadsDir, "$id.m4a")
         return alternateFile(file).takeIf { it.isFile } ?: file
     }
 
-    suspend fun queueDownloads(tracks: List<Track>) {
+    suspend fun queueDownloads(tracks: List<Track>, followId: String? = null) {
         dao.upsertTracks(tracks)
         val existing = tracks.mapNotNull { dao.download(it.id) }.filter { it.state != DownloadState.FAILED }.map { it.trackId }.toSet()
         val work = WorkManager.getInstance(this)
         for (track in tracks.filter { it.id !in existing }) {
+            if (followId != null && !dao.isFollowed(followId)) return
             dao.setDownload(Download(track.id, DownloadState.QUEUED, System.currentTimeMillis()))
             work.enqueueUniqueWork(
                 "download-${track.id}",
                 ExistingWorkPolicy.REPLACE,
-                OneTimeWorkRequestBuilder<DownloadWorker>().setConstraints(network).setInputData(workDataOf("id" to track.id)).build(),
+                OneTimeWorkRequestBuilder<DownloadWorker>().setConstraints(connected).setInputData(workDataOf("id" to track.id)).build(),
             )
         }
     }
@@ -137,13 +168,13 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
         WorkManager.getInstance(this).enqueueUniqueWork(
             "follow-${collection.id}",
             ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(network).setInputData(workDataOf("id" to collection.id)).build(),
+            OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(connected).setInputData(workDataOf("id" to collection.id)).build(),
         )
     }
 
     companion object {
         const val RELEASES_CHANNEL = "releases"
-        private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        private val connected = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         private val sync = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresBatteryNotLow(true).build()
     }
 }

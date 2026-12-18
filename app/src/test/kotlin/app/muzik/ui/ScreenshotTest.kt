@@ -52,6 +52,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.BuildConfig
 import app.muzik.MuzikApp
+import app.muzik.playback.PlaybackFailure
 import app.muzik.download.FOLLOW_STATUS
 import app.muzik.MuzikTheme
 import app.muzik.data.AppUpdate
@@ -968,12 +969,68 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun downloadManager() {
+        runBlocking {
+            app.dao.upsertTracks(tracks)
+            app.dao.setDownload(Download(tracks[0].id, DownloadState.QUEUED, 1))
+            app.dao.setDownload(Download(tracks[1].id, DownloadState.QUEUED, 2))
+            app.dao.setDownload(Download(tracks[2].id, DownloadState.FAILED, 3))
+        }
+        show()
+        openTab("Library")
+        awaitRoom { model.downloadInfo.value.batch?.active?.size == 2 }
+        compose.onNodeWithText("Downloads").performClick()
+        awaitRoom { model.downloadQueue.value.size == 3 }
+        compose.onNodeWithText("Retry all").assertExists()
+        capture("download_manager")
+        app.setOnline(false)
+        awaitRoom { !model.downloadInfo.value.online }
+        assertTrue(model.downloadInfo.value.label == "Waiting for a connection · 0 of 2 done")
+    }
+
+    @Test
+    fun offlineLibrary() {
+        app.setOnline(false)
+        runBlocking {
+            app.dao.follow(playlist)
+            app.dao.saveFollowTracks(playlist.id, tracks)
+            tracks.take(2).forEach { app.dao.setDownload(Download(it.id, DownloadState.DONE, 0)) }
+        }
+        show()
+        awaitRoom { model.offlineCollections.value.isNotEmpty() && model.downloadedTracks.value.size == 2 }
+        compose.onNodeWithText("2 of 4 downloaded").assertExists()
+        capture("offline_home")
+        compose.onNodeWithText(playlist.title).performClick()
+        awaitRoom { model.collection.value is Loadable.Ready }
+        capture("offline_playlist")
+    }
+
+    @Test
+    fun blockedPlayback() {
+        runBlocking {
+            app.dao.upsertTracks(tracks)
+            app.dao.setDownload(Download(tracks.last().id, DownloadState.DONE, 0))
+        }
+        model.showPlayer(PlayerState(queue = tracks, index = 0, failure = PlaybackFailure.BLOCKED))
+        show()
+        awaitRoom { model.downloadedTracks.value.isNotEmpty() }
+        compose.onNodeWithText("Morning Light").performClick()
+        compose.onNodeWithText("Play downloads").assertExists()
+        capture("blocked", wholeScreen = true)
+    }
+
+    @Test
     fun queue() {
+        model.playback.suggestions.value = mixSongs.take(2)
         model.showPlayer(PlayerState(queue = tracks, index = 1, playing = true, positionMs = 62_000, durationMs = 187_000, hasNext = true))
         show()
         compose.onNodeWithText("Slow Tide").performClick()
         compose.onNodeWithText("Queue").performClick()
         capture("queue", wholeScreen = true)
+        compose.onNodeWithText("Cold Water").assertExists()
+        compose.onNodeWithContentDescription("Autoplay").performClick()
+        compose.onNodeWithText("Cold Water").assertDoesNotExist()
+        assertTrue(!app.getSharedPreferences("playback", Context.MODE_PRIVATE).getBoolean("autoplay", true))
         compose.onNodeWithText("Morning Light").assertDoesNotExist()
         compose.onNodeWithText("History · 1 song").performClick()
         compose.onNodeWithText("Morning Light").assertExists()

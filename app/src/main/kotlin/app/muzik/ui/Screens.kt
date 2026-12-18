@@ -203,7 +203,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
@@ -310,8 +312,12 @@ fun MuzikRoot(model: MuzikViewModel) {
         }
     }
     val exportStatus by model.exportStatus.collectAsStateWithLifecycle()
+    val downloadInfo by model.downloadInfo.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(model) {
+        model.playback.notices.collect { snackbar.showSnackbar(it) }
+    }
     LaunchedEffect(exportStatus) {
         when (val status = exportStatus) {
             Loadable.Idle -> Unit
@@ -326,8 +332,11 @@ fun MuzikRoot(model: MuzikViewModel) {
             }
         }
     }
-    val actions = remember(model) {
+    val online by model.online.collectAsStateWithLifecycle()
+    val actions = remember(model, online) {
         TrackActions(
+            online = online,
+            onRadio = model::startRadio,
             onPlayNext = { track ->
                 model.playNext(track)
                 scope.launch { snackbar.showSnackbar("${track.title} plays next") }
@@ -449,7 +458,7 @@ fun MuzikRoot(model: MuzikViewModel) {
             containerColor = if (twoPane) paneColor else NavigationSuiteScaffoldDefaults.containerColor,
         ) {
             Box(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalMiniPlayerInset provides miniSpace + barSpace) {
+                CompositionLocalProvider(LocalMiniPlayerInset provides miniSpace + barSpace, LocalDownloadInfo provides downloadInfo) {
                     NavDisplay(
                         backStack = backStack,
                         onBack = { backStack.removeAt(backStack.lastIndex) },
@@ -468,6 +477,8 @@ fun MuzikRoot(model: MuzikViewModel) {
                                     onSearch = openSearch,
                                     onImport = { model.imports.reset(); openDetail(ImportPlaylistKey) },
                                     onRestore = { model.clearBackupStatus(); openDetail(SettingsKey) },
+                                    openDownloads = { openDetail(DownloadsKey) },
+                                    openCollection = { openDetail(CollectionKey(it)) },
                                 )
                             }
                             entry<SearchKey>(metadata = tabMetadata.getValue(SearchKey)) {
@@ -535,7 +546,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                             .onGloballyPositioned { miniSlot = it.boundsInRoot() },
                     )
                 }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = miniSpace + barSpace))
+                if (!nowPlaying) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = miniSpace + barSpace))
                 if (floatingBar) {
                     FloatingNavBar(
                         currentTab,
@@ -547,6 +558,7 @@ fun MuzikRoot(model: MuzikViewModel) {
         }
         miniSlot?.takeIf { player.current != null }?.let { slot ->
             PlayerSheet(model, actions, slot, nowPlaying, openArtist) { nowPlaying = it }
+            if (nowPlaying) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
         }
     }
     UpdateDialog(model)
@@ -1352,8 +1364,11 @@ private fun HomeScreen(
     onSearch: () -> Unit,
     onImport: () -> Unit,
     onRestore: () -> Unit,
+    openDownloads: () -> Unit,
+    openCollection: (MusicCollection) -> Unit,
 ) {
     val recent by model.recentlyPlayed.collectAsStateWithLifecycle()
+    val online by model.online.collectAsStateWithLifecycle()
     val most by model.mostPlayed.collectAsStateWithLifecycle()
     val suggestions by model.suggestions.collectAsStateWithLifecycle()
     val liked by model.likedIds.collectAsStateWithLifecycle()
@@ -1373,6 +1388,10 @@ private fun HomeScreen(
     Screen("", null, leading = { Logo() }, contentScroll = bar) { modifier ->
         if (!historyLoaded) {
             Box(modifier.padding(listPadding()), contentAlignment = Alignment.Center) { Loading() }
+            return@Screen
+        }
+        if (!online) {
+            OfflineHome(model, modifier.nestedScroll(bar.nestedScrollConnection), openDownloads, openCollection)
             return@Screen
         }
         PullToRefreshBox(
@@ -1445,6 +1464,61 @@ private fun HomeScreen(
                     tracks(model, most, liked, downloads, player.current?.id, !player.playing, actions, "most")
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OfflineHome(model: MuzikViewModel, modifier: Modifier, openDownloads: () -> Unit, openCollection: (MusicCollection) -> Unit) {
+    val downloaded by model.downloadedTracks.collectAsStateWithLifecycle()
+    val saved by model.offlineCollections.collectAsStateWithLifecycle()
+    val scheme = MaterialTheme.colorScheme
+    LazyVerticalGrid(GridCells.Fixed(1), modifier, contentPadding = listPadding()) {
+        full("offline-note") {
+            Surface(
+                color = scheme.tertiaryContainer,
+                contentColor = scheme.onTertiaryContainer,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            ) {
+                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(painterResource(R.drawable.ic_wifi_off), null)
+                    Column {
+                        Text("You're offline", style = MaterialTheme.typography.titleSmallEmphasized)
+                        Text(
+                            "Downloads and the saved copies of followed playlists still play. Mixes come back with the connection.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        }
+        sectionTitle("Ready offline")
+        val rows = 1 + saved.size
+        full("offline-downloads") {
+            SegmentedListItem(
+                onClick = openDownloads,
+                shapes = ListItemDefaults.segmentedShapes(0, rows),
+                colors = segmentColors(),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
+                leadingContent = {
+                    Box(Modifier.size(56.dp).background(scheme.secondaryContainer, MaterialShapes.Cookie4Sided.toShape()), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_download_done), null, tint = scheme.onSecondaryContainer)
+                    }
+                },
+                supportingContent = { Text(count(downloaded.size, "song")) },
+            ) { Text("Downloads", style = MaterialTheme.typography.titleMedium) }
+        }
+        itemsIndexed(saved, key = { _, item -> "offline-${item.collection.id}" }) { index, item ->
+            SegmentedListItem(
+                onClick = { openCollection(item.collection) },
+                shapes = ListItemDefaults.segmentedShapes(index + 1, rows),
+                colors = segmentColors(),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
+                leadingContent = { Artwork(item.collection.thumbnail, 56.dp) },
+                supportingContent = { Text("${item.downloaded} of ${item.size} downloaded", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            ) { Text(item.collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) }
         }
     }
 }
@@ -1963,7 +2037,7 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
                         MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary, Modifier.weight(1f),
                     ) { open(LikedKey) }
                     LibraryCard(
-                        "Downloads", count(downloaded.size, "song"), R.drawable.ic_download_done, MaterialShapes.Cookie4Sided.toShape(),
+                        "Downloads", LocalDownloadInfo.current.run { batch?.let { if (online) label else "Waiting for a connection" } } ?: count(downloaded.size, "song"), R.drawable.ic_download_done, MaterialShapes.Cookie4Sided.toShape(),
                         MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
                         MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, Modifier.weight(1f),
                     ) { open(DownloadsKey) }
@@ -2161,6 +2235,10 @@ private fun TrackListScreen(
     val liked by model.likedIds.collectAsStateWithLifecycle()
     val states by model.downloads.collectAsStateWithLifecycle()
     val player by model.player.collectAsStateWithLifecycle()
+    val queue by model.downloadQueue.collectAsStateWithLifecycle()
+    val info = LocalDownloadInfo.current
+    val busy = if (downloads) queue.filter { states[it.id] == DownloadState.QUEUED } else emptyList()
+    val failed = if (downloads) queue.filter { states[it.id] == DownloadState.FAILED } else emptyList()
     var sort by rememberSaveable { mutableStateOf(SongSort.Added) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
@@ -2183,12 +2261,35 @@ private fun TrackListScreen(
                     }
                 }
             }
-            if (tracks.isEmpty()) full("empty") { Message(empty) } else {
-                full("actions") {
+            if (tracks.isEmpty() && busy.isEmpty() && failed.isEmpty()) full("empty") { Message(empty) } else {
+                if (tracks.isNotEmpty()) full("actions") {
                     PlayButtons(onPlay = { model.play(sorted) }, onShuffle = { model.play(sorted.shuffled()) }) {
                         if (downloads) PlayExtra(R.drawable.ic_more_vert, "More for downloads", menu = true) { menu = true }
                     }
                 }
+                if (busy.isNotEmpty()) {
+                    sectionTitle("In progress")
+                    full("download-bar") { DownloadBar(info, "Downloads") }
+                    tracks(model, busy, liked, states, player.current?.id, !player.playing, actions, "busy", grouped = true)
+                }
+                if (failed.isNotEmpty()) {
+                    full("failed-title") {
+                        Row(
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Couldn’t download",
+                                Modifier.weight(1f).semantics { heading() },
+                                style = MaterialTheme.typography.headlineMediumEmphasized,
+                            )
+                            FilledTonalButton({ model.download(failed) }, shapes = ButtonDefaults.shapes()) { Text("Retry all") }
+                        }
+                    }
+                    tracks(model, failed, liked, states, player.current?.id, !player.playing, actions, "failed", grouped = true)
+                }
+                if (tracks.isEmpty()) return@LazyVerticalGrid
+                if (busy.isNotEmpty() || failed.isNotEmpty()) sectionTitle("Downloaded")
                 full("sort") { SortButtons(sort) { sort = it } }
                 tracks(model, sorted, liked, states, player.current?.id, !player.playing, actions, "list", grouped = true)
             }
@@ -2302,6 +2403,7 @@ private fun CollectionScreen(
     val downloads by model.downloads.collectAsStateWithLifecycle()
     val player by model.player.collectAsStateWithLifecycle()
     val following = follows.any { it.id == collection.id }
+    val online by model.online.collectAsStateWithLifecycle()
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val tracks = (state as? Loadable.Ready)?.value.orEmpty()
     val haptics = LocalHapticFeedback.current
@@ -2338,7 +2440,8 @@ private fun CollectionScreen(
     }) { modifier ->
         LazyVerticalGrid(PAGE, modifier, contentPadding = listPadding()) {
             full("header") {
-                val songs = if (state is Loadable.Ready) listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)) else emptyList()
+                val length = if (online) lengthLabel(tracks) else "${tracks.count { downloads[it.id] == DownloadState.DONE }} downloaded"
+                val songs = if (state is Loadable.Ready) listOfNotNull(count(tracks.size, "song"), length) else emptyList()
                 PageHeader(collection.title, (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · ")) {
                     Artwork(collection.thumbnail, 240.dp)
                 }
@@ -2355,8 +2458,23 @@ private fun CollectionScreen(
                 is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openCollection(collection) } }
                 is Loadable.Ready -> {
                     full("actions") {
-                        PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
+                        PlayButtons(
+                            onPlay = { model.play(tracks) },
+                            onShuffle = { model.play(tracks.shuffled()) },
+                            enabled = tracks.isNotEmpty(),
+                        ) {
                             PlayExtra(R.drawable.ic_download, "Download all", enabled = tracks.isNotEmpty()) { model.download(tracks) }
+                        }
+                    }
+                    if (following) {
+                        full("follow-progress") {
+                            val info = LocalDownloadInfo.current
+                            val ids = tracks.mapTo(mutableSetOf()) { it.id }
+                            val batch = info.batch
+                            val active = batch?.active.orEmpty().intersect(ids)
+                            if (batch != null && active.isNotEmpty()) {
+                                DownloadBar(info.copy(batch = DownloadBatch(batch.ids.intersect(ids), active)), collection.title)
+                            }
                         }
                     }
                     if (tracks.isEmpty()) full("empty") { Message("This collection has no playable tracks.") }
@@ -2531,7 +2649,11 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
                 PageHeader(name, listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)).joinToString(" · ")) { PlaylistCover(tracks, 240.dp) }
             }
             full("actions") {
-                PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
+                PlayButtons(
+                    onPlay = { model.play(tracks) },
+                    onShuffle = { model.play(tracks.shuffled()) },
+                    enabled = tracks.isNotEmpty(),
+                ) {
                     PlayExtra(R.drawable.ic_more_vert, "More for $name", menu = true) { menu = true }
                 }
             }

@@ -194,6 +194,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.Switch
+import app.muzik.playback.PlaybackFailure
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -758,14 +760,15 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
         val now = latest
         val step = if (dragged < 0f) 1 else -1
         val target = neighborIndex(now.index, step, now.queue.size, now.repeatMode == Player.REPEAT_MODE_ALL)
+        val song = if (target != null) now.queue[target] else now.nextSuggestion.takeIf { step == 1 }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            if (target == null) {
+            if (song == null) {
                 incoming = null
                 page.snapTo(0f)
                 pull.snapTo(dragged * 0.25f)
             } else {
                 direction = step
-                incoming = MiniPage(target, now.queue[target])
+                incoming = MiniPage(target ?: now.queue.size, song)
                 pull.snapTo(0f)
                 page.snapTo((abs(dragged) / width).coerceAtMost(1f))
             }
@@ -1381,8 +1384,18 @@ private fun Playing(
         }
         SleepStatus(model)
         state.error?.let { error ->
-            Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            TextButton(model::retry) { Text("Retry") }
+            if (state.failure == PlaybackFailure.RETRYING) {
+                Text(error)
+            } else {
+                Text(error, textAlign = TextAlign.Center)
+                Row {
+                    if (state.failure == PlaybackFailure.BLOCKED) {
+                        val saved by model.downloadedTracks.collectAsStateWithLifecycle()
+                        if (saved.isNotEmpty()) TextButton({ model.play(saved) }) { Text("Play downloads") }
+                    }
+                    TextButton(model::retry) { Text("Retry") }
+                }
+            }
         }
     }
     if (menu) {
@@ -1391,6 +1404,7 @@ private fun Playing(
             onDismiss = { menu = false },
             header = { TrackSheetHeader(track) },
             actions = buildList {
+                add(actions.radioAction(track))
                 add(SheetAction("Go to artist", R.drawable.ic_music_note) { openArtist(track) })
                 add(SheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
                 if (download == null || download == DownloadState.FAILED) add(SheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
@@ -1703,6 +1717,9 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
     var offset by remember { mutableFloatStateOf(0f) }
     var history by rememberSaveable { mutableStateOf(false) }
     val current = state.index
+    val enabled by model.playback.autoplay.collectAsStateWithLifecycle()
+    val online by model.online.collectAsStateWithLifecycle()
+    val suggestions by model.playback.suggestions.collectAsStateWithLifecycle()
     val upNext = state.queue.drop(current + 1)
     val first = current + 1
     val haptics = LocalHapticFeedback.current
@@ -1783,6 +1800,41 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
                         )
                     },
             )
+        }
+        item(key = "autoplay") {
+            ListItem(
+                headlineContent = { Text("Autoplay") },
+                supportingContent = {
+                    Text(when {
+                        !enabled -> "Stop after the last song"
+                        !online -> "Waits for a connection"
+                        suggestions?.isEmpty() == true -> "No more similar songs"
+                        else -> "Songs like ${state.queue.lastOrNull()?.title.orEmpty()}"
+                    }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                trailingContent = {
+                    Switch(enabled, { checked ->
+                        haptics.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                        model.playback.setAutoplay(checked)
+                    }, Modifier.semantics { contentDescription = "Autoplay" })
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+        }
+        if (enabled && online) {
+            itemsIndexed(suggestions.orEmpty(), key = { _, song -> "radio-${song.id}" }) { _, song ->
+                ListItem(
+                    headlineContent = { Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingContent = { Artwork(song.thumbnail, 48.dp) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.padding(horizontal = 8.dp).clickable(role = Role.Button, onClickLabel = "Play next") {
+                        model.playNext(song)
+                        model.next()
+                    },
+                )
+            }
         }
     }
 }

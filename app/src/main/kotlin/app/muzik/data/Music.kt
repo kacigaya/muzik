@@ -5,6 +5,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.DeleteTable
 import androidx.room.Database
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -50,6 +51,19 @@ data class MusicCollection(
     val thumbnail: String?,
 )
 
+@Entity(
+    tableName = "follow_tracks",
+    primaryKeys = ["collectionId", "position"],
+    foreignKeys = [
+        ForeignKey(MusicCollection::class, ["id"], ["collectionId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Track::class, ["id"], ["trackId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("trackId")],
+)
+data class FollowTrack(val collectionId: String, val position: Int, val trackId: String)
+
+data class OfflineCollection(@Embedded val collection: MusicCollection, val size: Int, val downloaded: Int)
+
 @Serializable
 @Entity(
     tableName = "likes",
@@ -81,7 +95,7 @@ enum class DownloadState { QUEUED, DONE, FAILED }
     tableName = "downloads",
     foreignKeys = [ForeignKey(Track::class, ["id"], ["trackId"], onDelete = ForeignKey.CASCADE)],
 )
-data class Download(@PrimaryKey val trackId: String, val state: DownloadState, val createdAt: Long)
+data class Download(@PrimaryKey val trackId: String, val state: DownloadState, val createdAt: Long, val failure: String? = null)
 
 @Entity(
     tableName = "queue",
@@ -203,14 +217,20 @@ interface MusicDao {
     )
     fun downloadedTracks(): Flow<List<Track>>
 
+    @Query(
+        "SELECT tracks.* FROM tracks JOIN downloads ON downloads.trackId = tracks.id " +
+            "WHERE downloads.state != 'DONE' ORDER BY downloads.createdAt, tracks.id",
+    )
+    fun unfinishedDownloads(): Flow<List<Track>>
+
     @Query("SELECT * FROM downloads WHERE trackId = :id")
     suspend fun download(id: String): Download?
 
     @Upsert
     suspend fun setDownload(download: Download)
 
-    @Query("UPDATE downloads SET state = :state WHERE trackId = :id")
-    suspend fun setDownloadState(id: String, state: DownloadState)
+    @Query("UPDATE downloads SET state = :state, failure = :failure WHERE trackId = :id")
+    suspend fun setDownloadState(id: String, state: DownloadState, failure: String? = null)
 
     @Query("DELETE FROM downloads WHERE trackId = :id")
     suspend fun removeDownload(id: String)
@@ -229,6 +249,38 @@ interface MusicDao {
 
     @Query("DELETE FROM follows WHERE id = :id")
     suspend fun unfollow(id: String)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM follows WHERE id = :id)")
+    suspend fun isFollowed(id: String): Boolean
+
+    @Query(
+        "SELECT tracks.* FROM tracks JOIN follow_tracks ON follow_tracks.trackId = tracks.id " +
+            "WHERE follow_tracks.collectionId = :id ORDER BY follow_tracks.position",
+    )
+    suspend fun followTracks(id: String): List<Track>
+
+    @Query("DELETE FROM follow_tracks WHERE collectionId = :id")
+    suspend fun clearFollowTracks(id: String)
+
+    @Insert
+    suspend fun insertFollowTracks(rows: List<FollowTrack>)
+
+    @Transaction
+    suspend fun saveFollowTracks(id: String, tracks: List<Track>): Boolean {
+        if (!isFollowed(id)) return false
+        upsertTracks(tracks.distinctBy { it.id })
+        clearFollowTracks(id)
+        insertFollowTracks(tracks.mapIndexed { position, track -> FollowTrack(id, position, track.id) })
+        return true
+    }
+
+    @Query(
+        "SELECT follows.*, COUNT(follow_tracks.trackId) AS size, COUNT(downloads.trackId) AS downloaded FROM follows " +
+            "JOIN follow_tracks ON follow_tracks.collectionId = follows.id " +
+            "LEFT JOIN downloads ON downloads.trackId = follow_tracks.trackId AND downloads.state = 'DONE' " +
+            "GROUP BY follows.id ORDER BY follows.title COLLATE NOCASE",
+    )
+    fun offlineCollections(): Flow<List<OfflineCollection>>
 
     @Query("SELECT tracks.* FROM tracks JOIN queue ON queue.trackId = tracks.id ORDER BY queue.position")
     suspend fun queue(): List<Track>
@@ -380,9 +432,9 @@ interface MusicDao {
 class DropPendingListens : AutoMigrationSpec
 
 @Database(
-    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class, Hidden::class],
-    version = 5,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5, spec = DropPendingListens::class)],
+    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class, Hidden::class, FollowTrack::class],
+    version = 6,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5, spec = DropPendingListens::class), AutoMigration(from = 5, to = 6)],
 )
 abstract class MuzikDatabase : RoomDatabase() {
     abstract fun music(): MusicDao

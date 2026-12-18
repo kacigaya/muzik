@@ -29,7 +29,10 @@ android {
         targetSdk = 37
         versionCode = 33
         versionName = "1.11.0"
+        testInstrumentationRunner = "app.muzik.data.SmokeRunner"
     }
+
+    testBuildType = providers.gradleProperty("muzik.testBuildType").getOrElse("debug")
 
     signingConfigs {
         if (listOf(releaseKeystore, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
@@ -64,6 +67,13 @@ android {
     sourceSets {
         named("debug") {
             assets.directories.add("$projectDir/schemas")
+        }
+        named("test") {
+            java.directories.add("$projectDir/src/smoke/java")
+        }
+        named("androidTest") {
+            java.directories.add("$projectDir/src/smoke/java")
+            assets.directories.add("$projectDir/src/smoke/assets")
         }
     }
 

@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import app.muzik.MuzikApp
 import app.muzik.R
 import app.muzik.data.DownloadState
@@ -22,6 +23,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -59,6 +62,29 @@ fun forgetFollowStatus(context: Context, id: String) {
     }
 }
 private const val MAX_BYTES = 300L * 1024 * 1024
+const val DOWNLOAD_ID = "id"
+const val DOWNLOAD_PROGRESS = "progress"
+
+private class FileTooLargeException : IOException("The file is too large.")
+
+internal enum class DownloadFailure(val message: String, val retry: Boolean = false) {
+    BLOCKED("YouTube bot check"),
+    UNAVAILABLE("Not available on YouTube"),
+    TOO_LARGE("File too large"),
+    CONNECTION("Connection dropped", retry = true),
+    OTHER("Download failed", retry = true),
+}
+
+internal fun downloadFailure(cause: Throwable): DownloadFailure {
+    val causes = generateSequence(cause) { it.cause }.toList()
+    return when {
+        causes.any { it is SignInConfirmNotBotException || it is ReCaptchaException } -> DownloadFailure.BLOCKED
+        causes.any { it is ContentNotAvailableException } -> DownloadFailure.UNAVAILABLE
+        causes.any { it is FileTooLargeException } -> DownloadFailure.TOO_LARGE
+        causes.any { it is IOException } -> DownloadFailure.CONNECTION
+        else -> DownloadFailure.OTHER
+    }
+}
 
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -71,19 +97,16 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 withContext(Dispatchers.IO) {
                     val source = YouTube.audio(track, m4aOnly = true)
                     if (source.videoId != id) target = alternateFile(target)
-                    fetchInChunks(app.http, source.url, target)
+                    fetchInChunks(app.http, source.url, target) { setProgress(workDataOf(DOWNLOAD_ID to id, DOWNLOAD_PROGRESS to it)) }
                 }
             } catch (cause: CancellationException) {
                 discardIfRemoved(app, id, target)
                 throw cause
-            } catch (cause: ContentNotAvailableException) {
+            } catch (cause: Exception) {
+                val failure = downloadFailure(cause)
+                if (failure.retry && runAttemptCount < 2) return Result.retry()
                 partialFile(target).delete()
-                app.dao.setDownloadState(id, DownloadState.FAILED)
-                return Result.failure()
-            } catch (_: Exception) {
-                if (runAttemptCount < 2) return Result.retry()
-                partialFile(target).delete()
-                app.dao.setDownloadState(id, DownloadState.FAILED)
+                app.dao.setDownloadState(id, DownloadState.FAILED, failure.message)
                 return Result.failure()
             }
         }
@@ -110,7 +133,7 @@ internal fun alternateFile(target: File) = File(target.parentFile, target.nameWi
 fun partialFile(target: File) = File(target.parentFile, target.name.replace(ALTERNATE_SUFFIX, ".m4a") + ".part")
 
 // Small ranges keep googlevideo from throttling one long response.
-suspend fun fetchInChunks(client: OkHttpClient, url: String, target: File, maxBytes: Long = MAX_BYTES) {
+suspend fun fetchInChunks(client: OkHttpClient, url: String, target: File, maxBytes: Long = MAX_BYTES, onProgress: suspend (Float) -> Unit = {}) {
     val partial = partialFile(target)
     partial.delete()
     var position = 0L
@@ -128,8 +151,10 @@ suspend fun fetchInChunks(client: OkHttpClient, url: String, target: File, maxBy
                 if (written == 0L) throw IOException("Empty media response.")
                 position += written
                 total = if (response.code == 200) position else contentRangeTotal(response.header("Content-Range")) ?: throw IOException("Missing Content-Range.")
-                if (total > maxBytes || position > maxBytes) throw IOException("The file is too large.")
+                if (total > maxBytes || position > maxBytes) throw FileTooLargeException()
+                if (position > total) throw IOException("Invalid media length.")
             }
+            onProgress(position.toFloat() / total)
         }
     }
     if (!partial.renameTo(target)) throw IOException("Could not save the file.")
@@ -160,12 +185,18 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             status.edit { putLong("checking-${collection.id}", System.currentTimeMillis()) }
             try {
                 val tracks = YouTube.tracks(collection)
+                if (!app.dao.saveFollowTracks(collection.id, tracks)) continue
                 val known = tracks.mapNotNull { app.dao.download(it.id) }.filter { it.state != DownloadState.FAILED }.map { it.trackId }.toSet()
                 val added = tracks.filter { it.id !in known }
-                app.queueDownloads(added)
+                app.queueDownloads(added, collection.id)
+                if (!app.dao.isFollowed(collection.id)) continue
                 status.edit {
                     putLong("checked-${collection.id}", System.currentTimeMillis())
                     putInt("added-${collection.id}", if (only == null) added.size else 0)
+                }
+                if (!app.dao.isFollowed(collection.id)) {
+                    forgetFollowStatus(app, collection.id)
+                    continue
                 }
                 if (only == null && added.isNotEmpty()) notify(collection.title, added.size)
             } catch (cause: CancellationException) {

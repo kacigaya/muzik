@@ -1,0 +1,47 @@
+{
+  "playabilityStatus": {
+    "status": "OK"
+  },
+  "videoDetails": {
+    "title": "Smoke test",
+    "videoId": "lYBUbBu4W08",
+    "lengthSeconds": "200",
+    "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa",
+    "author": "Test",
+    "viewCount": "100",
+    "isLiveContent": false,
+    "thumbnail": {
+      "thumbnails": [
+        {
+          "url": "https://example.com/cover.jpg",
+          "width": 128,
+          "height": 128
+        }
+      ]
+    }
+  },
+  "streamingData": {
+    "expiresInSeconds": "21600",
+    "adaptiveFormats": [
+      {
+        "itag": 140,
+        "url": "https://example.googlevideo.com/videoplayback?itag=140",
+        "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+        "bitrate": 128000,
+        "averageBitrate": 128000,
+        "contentLength": "3200000",
+        "audioSampleRate": "44100",
+        "audioChannels": 2,
+        "approxDurationMs": "200000",
+        "initRange": {
+          "start": "0",
+          "end": "640"
+        },
+        "indexRange": {
+          "start": "641",
+          "end": "1200"
+        }
+      }
+    ]
+  }
+}
