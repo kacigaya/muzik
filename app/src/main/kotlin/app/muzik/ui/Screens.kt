@@ -208,6 +208,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -988,7 +989,7 @@ private fun SearchResultList(
                                     onFilter(option)
                                 },
                                 contentPadding = ButtonDefaults.SmallContentPadding,
-                                modifier = Modifier.heightIn(min = 40.dp),
+                                modifier = Modifier.heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
                             ) { Text(option.label) }
                         }
                     }
@@ -1731,7 +1732,7 @@ private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Uni
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
                 if (mix.seed.track.id == selected) Box(Modifier.fillMaxSize().border(4.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    Text(mix.seed.track.title, style = MaterialTheme.typography.titleLargeEmphasized, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(mix.seed.track.title, style = MaterialTheme.typography.titleLargeEmphasized.copy(hyphens = Hyphens.Auto), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("Mix · ${mix.seed.reason.label}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -2429,7 +2430,7 @@ private fun CollectionScreen(
             ),
             border = if (following) null else BorderStroke(1.dp, scheme.outlineVariant),
             contentPadding = ButtonDefaults.SmallContentPadding,
-            modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(min = 40.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
         ) {
             Icon(
                 painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),

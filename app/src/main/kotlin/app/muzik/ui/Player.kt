@@ -588,6 +588,7 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, miniContent
     val titleTo = morph.full["title"]
     if (titleFrom != null && titleTo != null) {
         MorphDrawn(morph, "title")
+        val miniArtist = miniFitsTwoLines()
         val measurer = rememberTextMeasurer()
         val type = MaterialTheme.typography
         Spacer(
@@ -599,7 +600,7 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, miniContent
                 val title = measurer.measure(track.title, lerp(type.titleSmallEmphasized, type.headlineMediumEmphasized, p), TextOverflow.Ellipsis, maxLines = 1, constraints = width)
                 val artist = measurer.measure(track.artist, lerp(type.bodyMedium, type.bodyLarge, p), TextOverflow.Ellipsis, maxLines = 1, constraints = width)
                 drawText(title, color, bounds.topLeft)
-                drawText(artist, color.copy(alpha = lerp(0.75f, 0.8f, p)), bounds.topLeft + Offset(0f, title.size.height.toFloat()))
+                drawText(artist, color.copy(alpha = lerp(0.75f, 0.8f, p) * if (miniArtist) 1f else p), bounds.topLeft + Offset(0f, title.size.height.toFloat()))
             },
         )
     }
@@ -873,14 +874,23 @@ private fun MiniInfo(track: Track, error: String?, modifier: Modifier, cover: Mo
     Row(modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Artwork(track.thumbnail, 48.dp, Modifier.padding(end = 12.dp).then(cover))
         Column(Modifier.weight(1f).then(titles)) {
-            Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (error != null) {
+            if (!miniFitsTwoLines()) {
+                Text(error ?: track.title, style = MaterialTheme.typography.titleSmallEmphasized, color = if (error != null) colors.error else Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else if (error != null) {
+                Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(error, style = MaterialTheme.typography.bodyMedium, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } else {
+                Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
+}
+
+@Composable
+private fun miniFitsTwoLines(): Boolean {
+    val type = MaterialTheme.typography
+    return with(LocalDensity.current) { type.titleSmallEmphasized.lineHeight.toDp() + type.bodyMedium.lineHeight.toDp() <= MINI_PLAYER_HEIGHT }
 }
 
 @Composable
