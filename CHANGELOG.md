@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0
+
+- Autoplay adds the next songs before the last song ends, so the music keeps playing with no gap and no end.
+- Radios and mixes have more songs.
+- A song from "Suggested for you" on Home starts a long queue of songs picked for you, not only the three that Home shows.
+- With Remove animations turned on in Android, the player and the playing bars stop moving.
+- At 200% font size, titles and button labels no longer break inside a word.
+
+Requires Android 8.0 or later. Install `muzik-2.1.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.0.0
 
 - Start radio from any song. Autoplay adds similar songs when the queue ends, and a switch in the queue turns it off.
