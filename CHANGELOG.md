@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+
+- More buttons give haptic feedback: removing a download or a song, deleting a playlist, the confirm button in dialogs, Save, Done, Retry, and Download all.
+- The like item in song menus, the Lyric timing clock, and the queue's History row give the same feedback as other switches.
+- Releasing the seek bar, See all in Search, and the Move up and Move down actions for TalkBack also give feedback.
+
+Requires Android 8.0 or later. Install `muzik-2.2.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.1.0
 
 - Autoplay adds the next songs before the last song ends, so the music keeps playing with no gap and no end.

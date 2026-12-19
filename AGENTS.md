@@ -114,7 +114,7 @@ With the four signing variables set, run `./gradlew -Pmuzik.testBuildType=releas
 
 ### Screenshot tests
 
-- `ScreenshotTest` and `LargeScreenshotTest` (`app/src/test/kotlin/app/muzik/ui/`) use Robolectric 4.18.1 with native graphics and Roborazzi 1.81.0. They render `MuzikRoot` on SDK 35, US English, at 411dp by 891dp (xxhdpi) and 1280dp by 800dp (xhdpi), in light and dark.
+- `ScreenshotTest` and `LargeScreenshotTest` (`app/src/test/kotlin/app/muzik/ui/`) use Robolectric 4.18.1 with native graphics and Roborazzi 1.82.0. They render `MuzikRoot` on SDK 35, US English, at 411dp by 891dp (xxhdpi) and 1280dp by 800dp (xhdpi), in light and dark.
 - `LargeTextScreenshotTest` renders Search, an album with the mini player, Home mixes, and the full player at 200% font scale (`@Config(fontScale = 2f)`). Text must not clip or split inside a word there.
 - Compose's `enableAccessibilityChecks()` (ATF) does nothing under Robolectric, so the tests do not use it. Compose already expands every clickable to a 48dp touch target.
 - They compare against `app/src/test/screenshots/`. Differences go to `app/build/outputs/roborazzi/`. Each capture also checks that every clickable node has a name.
