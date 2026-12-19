@@ -98,6 +98,7 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
     var renaming by rememberSaveable { mutableStateOf(false) }
     var finding by rememberSaveable { mutableStateOf<Int?>(null) }
     var link by rememberSaveable { mutableStateOf("") }
+    val haptics = LocalHapticFeedback.current
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) model.imports.loadCsv(it)
     }
@@ -129,7 +130,10 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
                 LoadingIndicator(Modifier.padding(end = 8.dp).size(40.dp))
             } else {
                 Button(
-                    onClick = { model.imports.save(name, chosen) },
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        model.imports.save(name, chosen)
+                    },
                     enabled = name.isNotBlank() && chosen.isNotEmpty(),
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.padding(end = 8.dp),
@@ -218,7 +222,10 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
                     }
                     item {
                         ImportSection("Found · ${found.size}") {
-                            TextButton(onClick = model.imports::reset, enabled = !saving) { Text("Start over") }
+                            TextButton(onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                model.imports.reset()
+                            }, enabled = !saving) { Text("Start over") }
                         }
                     }
                     itemsIndexed(found, key = { _, index -> "found-$index" }) { position, index ->
@@ -421,6 +428,7 @@ private fun FindSongSheet(model: MuzikViewModel, song: SongQuery, onDismiss: () 
         value = if (submitted.isBlank()) Loadable.Ready(emptyList()) else model.imports.findSongs(submitted)
     }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = LocalHapticFeedback.current
     ModalBottomSheet(onDismiss, sheetState = sheet) {
         SheetTitle("Find a song")
         OutlinedTextField(
@@ -439,7 +447,10 @@ private fun FindSongSheet(model: MuzikViewModel, song: SongQuery, onDismiss: () 
             is Loadable.Ready -> if (state.value.isEmpty()) Message("No songs found. Try other words.") else LazyColumn {
                 items(state.value, key = { it.id }) { track ->
                     Row(
-                        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Use this song") { onPick(track) }
+                        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Use this song") {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onPick(track)
+                        }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),

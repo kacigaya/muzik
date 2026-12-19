@@ -1086,10 +1086,14 @@ private fun SearchResultList(
 }
 
 private fun LazyGridScope.searchSection(title: String, more: Boolean, onMore: () -> Unit) = full("title-$title") {
+    val haptics = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
         if (more) {
-            TextButton(onMore, Modifier.semantics { contentDescription = "See all ${title.lowercase()}" }) { Text("See all") }
+            TextButton({
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onMore()
+            }, Modifier.semantics { contentDescription = "See all ${title.lowercase()}" }) { Text("See all") }
         }
     }
 }
@@ -1160,7 +1164,11 @@ private fun SearchBrowse(model: MuzikViewModel, recent: List<String>, onSearch: 
             item(key = 0) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Recent searches", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
-                    TextButton(model.search::clearRecent) { Text("Clear all") }
+                    val haptics = LocalHapticFeedback.current
+                    TextButton({
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        model.search.clearRecent()
+                    }) { Text("Clear all") }
                 }
             }
             items(recent, key = { "term-$it" }) { item ->
@@ -1281,12 +1289,16 @@ internal fun SearchTermRow(
     onEdit: (() -> Unit)?,
     compact: Boolean = false,
 ) {
+    val haptics = LocalHapticFeedback.current
     val leading: @Composable () -> Unit = {
         Icon(painterResource(if (past) R.drawable.ic_history else R.drawable.ic_search), null)
     }
     val trailing: (@Composable () -> Unit)? = when {
         onRemove != null -> {
-            { WithTooltip("Remove from recent searches") { IconButton(onRemove) { Icon(painterResource(R.drawable.ic_close), "Remove $term from recent searches") } } }
+            { WithTooltip("Remove from recent searches") { IconButton({
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onRemove()
+                }) { Icon(painterResource(R.drawable.ic_close), "Remove $term from recent searches") } } }
         }
         onEdit != null -> {
             { WithTooltip("Edit search") { IconButton(onEdit) { Icon(painterResource(R.drawable.ic_arrow_back), "Edit $term", Modifier.rotate(45f)) } } }
@@ -2260,6 +2272,7 @@ private fun TrackListScreen(
     val player by model.player.collectAsStateWithLifecycle()
     val queue by model.downloadQueue.collectAsStateWithLifecycle()
     val info = LocalDownloadInfo.current
+    val haptics = LocalHapticFeedback.current
     val busy = if (downloads) queue.filter { states[it.id] == DownloadState.QUEUED } else emptyList()
     val failed = if (downloads) queue.filter { states[it.id] == DownloadState.FAILED } else emptyList()
     var sort by rememberSaveable { mutableStateOf(SongSort.Added) }
@@ -2306,7 +2319,10 @@ private fun TrackListScreen(
                                 Modifier.weight(1f).semantics { heading() },
                                 style = MaterialTheme.typography.headlineMediumEmphasized,
                             )
-                            FilledTonalButton({ model.download(failed) }, shapes = ButtonDefaults.shapes()) { Text("Retry all") }
+                            FilledTonalButton({
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                model.download(failed)
+                            }, shapes = ButtonDefaults.shapes()) { Text("Retry all") }
                         }
                     }
                     tracks(model, failed, liked, states, player.current?.id, !player.playing, actions, "failed", grouped = true)
@@ -2330,7 +2346,13 @@ private fun TrackListScreen(
             onDismissRequest = { removing = false },
             title = { Text("Remove all downloads?") },
             text = { Text("This deletes ${count(tracks.size, "song")} from this phone. They stay in your liked songs and playlists.") },
-            confirmButton = { TextButton({ removing = false; model.removeDownloads(tracks) }) { Text("Remove") } },
+            confirmButton = {
+                TextButton({
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    removing = false
+                    model.removeDownloads(tracks)
+                }) { Text("Remove") }
+            },
             dismissButton = { TextButton({ removing = false }) { Text("Cancel") } },
         )
     }
@@ -2488,7 +2510,10 @@ private fun CollectionScreen(
                             onShuffle = { model.play(tracks.shuffled()) },
                             enabled = tracks.isNotEmpty(),
                         ) {
-                            PlayExtra(R.drawable.ic_download, "Download all", enabled = tracks.isNotEmpty()) { model.download(tracks) }
+                            PlayExtra(R.drawable.ic_download, "Download all", enabled = tracks.isNotEmpty()) {
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                model.download(tracks)
+                            }
                         }
                     }
                     if (following) {
@@ -2524,6 +2549,7 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
     var offset by remember { mutableFloatStateOf(0f) }
     val back = rememberNavigationEventState(NavigationEventInfo.None)
     var discarding by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     val leave = { if (draftName != name || draft.map { it.id } != tracks.map { it.id }) discarding = true else onCancel() }
     NavigationBackHandler(back, isBackEnabled = true, onBackCompleted = leave)
     Screen(
@@ -2531,7 +2557,10 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
         null,
         leading = { WithTooltip("Cancel", below = true) { IconButton(leave) { Icon(painterResource(R.drawable.ic_close), "Cancel") } } },
         actions = {
-            Button({ onSave(draftName, draft.toList()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(end = 8.dp)) { Text("Done") }
+            Button({
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onSave(draftName, draft.toList())
+            }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(end = 8.dp)) { Text("Done") }
         },
     ) { modifier ->
         LazyColumn(modifier, contentPadding = listPadding()) {
@@ -2560,14 +2589,16 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
             }
             itemsIndexed(draft, key = { _, track -> track.id }) { index, track ->
                 val moving = dragged == index
-                val haptics = LocalHapticFeedback.current
                 ListItem(
                     headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             WithTooltip("Remove song") {
-                                IconButton({ draft.removeAt(index) }) {
+                                IconButton({
+                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    draft.removeAt(index)
+                                }) {
                                     Icon(painterResource(R.drawable.ic_remove), "Remove ${track.title}", tint = MaterialTheme.colorScheme.error)
                                 }
                             }
@@ -2619,8 +2650,16 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
                         }
                         .semantics {
                             customActions = listOfNotNull(
-                                if (index > 0) CustomAccessibilityAction("Move up") { draft.add(index - 1, draft.removeAt(index)); true } else null,
-                                if (index < draft.lastIndex) CustomAccessibilityAction("Move down") { draft.add(index + 1, draft.removeAt(index)); true } else null,
+                                if (index > 0) CustomAccessibilityAction("Move up") {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                    draft.add(index - 1, draft.removeAt(index))
+                                    true
+                                } else null,
+                                if (index < draft.lastIndex) CustomAccessibilityAction("Move down") {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                    draft.add(index + 1, draft.removeAt(index))
+                                    true
+                                } else null,
                             )
                         },
                 )
@@ -2644,7 +2683,13 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
             onDismissRequest = { discarding = false },
             title = { Text("Discard changes?") },
             text = { Text("Your changes to $name are not saved.") },
-            confirmButton = { TextButton({ discarding = false; onCancel() }) { Text("Discard") } },
+            confirmButton = {
+                TextButton({
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    discarding = false
+                    onCancel()
+                }) { Text("Discard") }
+            },
             dismissButton = { TextButton({ discarding = false }) { Text("Keep editing") } },
         )
     }
@@ -2661,6 +2706,7 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
     var menu by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     if (editing) {
         PlaylistEditor(name, tracks, onCancel = { editing = false }) { newName, newTracks ->
             model.savePlaylist(id, newName, newTracks)
@@ -2695,7 +2741,12 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
             header = { SheetTitle(name) },
             actions = listOfNotNull(
                 SheetAction("Edit playlist", R.drawable.ic_edit) { editing = true },
-                if (tracks.isNotEmpty()) SheetAction("Download all", R.drawable.ic_download) { model.download(tracks) } else null,
+                if (tracks.isNotEmpty()) {
+                    SheetAction("Download all", R.drawable.ic_download) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        model.download(tracks)
+                    }
+                } else null,
                 SheetAction("Delete playlist", R.drawable.ic_delete, destructive = true) { deleting = true },
             ),
         )
@@ -2705,7 +2756,14 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
             onDismissRequest = { deleting = false },
             title = { Text("Delete \"$name\"?") },
             text = { Text("The songs stay in your liked songs and downloads.") },
-            confirmButton = { TextButton({ deleting = false; model.deletePlaylist(id); onDeleted() }) { Text("Delete") } },
+            confirmButton = {
+                TextButton({
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    deleting = false
+                    model.deletePlaylist(id)
+                    onDeleted()
+                }) { Text("Delete") }
+            },
             dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
         )
     }

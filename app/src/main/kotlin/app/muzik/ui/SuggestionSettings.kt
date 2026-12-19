@@ -48,6 +48,7 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
     val newArtists by model.newArtists.collectAsStateWithLifecycle()
     val hidden by model.hidden.collectAsStateWithLifecycle()
     var clearing by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp + LocalMiniPlayerInset.current)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SettingSwitch("Learn from skips", "A song you skip in the first 30 seconds counts against it.", learnFromSkips, segmentShape(0, 2), model::setLearnFromSkips)
@@ -76,7 +77,10 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
                     },
                     leadingContent = { Artwork(item.thumbnail, 48.dp, shape = if (artist) CircleShape else artworkShape(48.dp)) },
                     trailingContent = {
-                        WithTooltip("Show again") { IconButton({ model.unhide(item) }) { Icon(painterResource(R.drawable.ic_close), "Show ${item.title} again") } }
+                        WithTooltip("Show again") { IconButton({
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            model.unhide(item)
+                        }) { Icon(painterResource(R.drawable.ic_close), "Show ${item.title} again") } }
                     },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                     modifier = Modifier.clip(segmentShape(index, hidden.size)),
@@ -102,7 +106,13 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
             onDismissRequest = { clearing = false },
             title = { Text("Clear skip history?") },
             text = { Text("Songs you skipped can show up in your suggestions again.") },
-            confirmButton = { TextButton({ clearing = false; model.clearSkips() }) { Text("Clear") } },
+            confirmButton = {
+                TextButton({
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    clearing = false
+                    model.clearSkips()
+                }) { Text("Clear") }
+            },
             dismissButton = { TextButton({ clearing = false }) { Text("Cancel") } },
         )
     }

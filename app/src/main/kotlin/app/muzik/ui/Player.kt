@@ -1317,7 +1317,7 @@ private fun Playing(
         LaunchedEffect(slider, positionMs) { if (!slider.isDragging) slider.value = positionMs.toFloat() }
         val shown = slider.value
         val seekInteraction = remember { MutableInteractionSource() }
-        val seekHaptics = LocalHapticFeedback.current
+        val haptics = LocalHapticFeedback.current
         var seekEdge by remember { mutableStateOf<Float?>(null) }
         DisposableEffect(morph) { onDispose { MORPH_PLAYING_KEYS.forEach(morph.full::remove) } }
         val seekHeard = remember { HeardPosition() }
@@ -1335,11 +1335,12 @@ private fun Playing(
                 state = slider,
                 onValueChange = {
                     val edge = it.takeIf { value -> value == 0f || value == duration.toFloat() }
-                    if (edge != null && edge != seekEdge) seekHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    if (edge != null && edge != seekEdge) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     seekEdge = edge
                     slider.value = it
                 },
                 onValueChangeFinished = {
+                    if (seekEdge == null) haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
                     seekEdge = null
                     model.seek(slider.value.toLong())
                 },
@@ -1402,15 +1403,24 @@ private fun Playing(
                 Row {
                     if (state.failure == PlaybackFailure.BLOCKED) {
                         val saved by model.downloadedTracks.collectAsStateWithLifecycle()
-                        if (saved.isNotEmpty()) TextButton({ model.play(saved) }) { Text("Play downloads") }
+                        if (saved.isNotEmpty()) {
+                            TextButton({
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                model.play(saved)
+                            }) { Text("Play downloads") }
+                        }
                     }
-                    TextButton(model::retry) { Text("Retry") }
+                    TextButton({
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        model.retry()
+                    }) { Text("Retry") }
                 }
             }
         }
     }
     if (menu) {
         val download = downloads[track.id]
+        val haptics = LocalHapticFeedback.current
         ActionSheet(
             onDismiss = { menu = false },
             header = { TrackSheetHeader(track) },
@@ -1422,7 +1432,10 @@ private fun Playing(
                 if (download == DownloadState.DONE) add(SheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
                 add(SheetAction("Sleep timer", R.drawable.ic_bedtime) { sleeping = true })
                 if (download == DownloadState.DONE || download == DownloadState.QUEUED) {
-                    add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) { actions.onRemoveDownload(track) })
+                    add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        actions.onRemoveDownload(track)
+                    })
                 }
             },
         )
@@ -1606,6 +1619,7 @@ private fun LyricsClock(model: MuzikViewModel, open: Boolean, onToggle: () -> Un
     if ((lyrics as? Loadable.Ready)?.value?.synced != true) return
     val offset by model.lyricsOffset.collectAsStateWithLifecycle()
     val content = LocalContentColor.current
+    val haptics = LocalHapticFeedback.current
     val background by animateColorAsState(
         content.copy(alpha = if (open) 0.12f else 0f),
         MaterialTheme.motionScheme.fastEffectsSpec(),
@@ -1613,7 +1627,10 @@ private fun LyricsClock(model: MuzikViewModel, open: Boolean, onToggle: () -> Un
     )
     WithTooltip("Lyric timing") {
         IconButton(
-            onToggle,
+            {
+                haptics.performHapticFeedback(if (open) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                onToggle()
+            },
             Modifier.semantics { stateDescription = if (open) "Open" else formatOffset(offset) },
             colors = IconButtonDefaults.iconButtonColors(containerColor = background),
         ) {
@@ -1805,9 +1822,21 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
                     }
                     .semantics {
                         customActions = listOfNotNull(
-                            if (local > 0) CustomAccessibilityAction("Move up") { model.moveInQueue(index, index - 1); true } else null,
-                            if (local < upNext.lastIndex) CustomAccessibilityAction("Move down") { model.moveInQueue(index, index + 1); true } else null,
-                            CustomAccessibilityAction("Remove from queue") { model.removeFromQueue(index); true },
+                            if (local > 0) CustomAccessibilityAction("Move up") {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                model.moveInQueue(index, index - 1)
+                                true
+                            } else null,
+                            if (local < upNext.lastIndex) CustomAccessibilityAction("Move down") {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                model.moveInQueue(index, index + 1)
+                                true
+                            } else null,
+                            CustomAccessibilityAction("Remove from queue") {
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                model.removeFromQueue(index)
+                                true
+                            },
                         )
                     },
             )
@@ -1861,13 +1890,17 @@ private fun QueueLabel(text: String, action: @Composable () -> Unit = {}) {
 @Composable
 private fun HistoryRow(songs: Int, open: Boolean, onToggle: () -> Unit) {
     val content = MaterialTheme.colorScheme.onPrimaryContainer
+    val haptics = LocalHapticFeedback.current
     ListItem(
         headlineContent = { Text("History · ${count(songs, "song")}", style = MaterialTheme.typography.labelLarge) },
         leadingContent = { Icon(painterResource(R.drawable.ic_history), null) },
         trailingContent = { Text(if (open) "Hide" else "Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = content, leadingIconColor = content),
         modifier = Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
-            .clickable(role = Role.Button, onClickLabel = if (open) "Hide played songs" else "Show played songs", onClick = onToggle)
+            .clickable(role = Role.Button, onClickLabel = if (open) "Hide played songs" else "Show played songs") {
+                haptics.performHapticFeedback(if (open) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                onToggle()
+            }
             .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
     )
 }
