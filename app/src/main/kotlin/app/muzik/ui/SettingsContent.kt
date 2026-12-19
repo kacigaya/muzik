@@ -28,6 +28,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -46,11 +48,18 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
     val backup by model.backup.collectAsStateWithLifecycle()
     val updateCheck by model.updates.lastCheck.collectAsStateWithLifecycle()
     val busy = backup == Loadable.Loading
+    val haptics = LocalHapticFeedback.current
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
-        if (it != null) model.saveBackup(it)
+        if (it != null) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            model.saveBackup(it)
+        }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        if (it != null) model.restoreBackup(it)
+        if (it != null) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            model.restoreBackup(it)
+        }
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp + LocalMiniPlayerInset.current)) {
         GroupLabel("Music")
@@ -95,7 +104,10 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
                     if (updateCheck == Loadable.Loading) {
                         CheckingIndicator()
                     } else {
-                        SmallTonalButton("Check", R.drawable.ic_download, "Check for updates") { model.updates.check(force = true) }
+                        SmallTonalButton("Check", R.drawable.ic_download, "Check for updates") {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            model.updates.check(force = true)
+                        }
                     }
                 }
             }

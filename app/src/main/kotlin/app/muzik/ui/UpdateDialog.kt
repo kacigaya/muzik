@@ -17,6 +17,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -42,6 +44,7 @@ internal fun UpdateDialog(model: MuzikViewModel) {
         is UpdateState.Failed -> current.update
     }
     val downloading = state as? UpdateState.Downloading
+    val haptics = LocalHapticFeedback.current
     AlertDialog(
         onDismissRequest = { if (downloading == null) model.updates.dismiss() },
         icon = { Icon(painterResource(R.drawable.ic_download), null) },
@@ -70,7 +73,10 @@ internal fun UpdateDialog(model: MuzikViewModel) {
             }
         },
         confirmButton = {
-            Button(model.updates::install, enabled = downloading == null, shapes = ButtonDefaults.shapes()) {
+            Button({
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                model.updates.install()
+            }, enabled = downloading == null, shapes = ButtonDefaults.shapes()) {
                 Text(if (state is UpdateState.Failed) "Try again" else "Update")
             }
         },

@@ -478,17 +478,28 @@ fun TrackRow(
                 add(SheetAction("Play next", R.drawable.ic_queue_play_next) { actions.onPlayNext(track) })
                 add(SheetAction("Add to queue", R.drawable.ic_add_to_queue) { actions.onEnqueue(track) })
                 add(
-                    if (liked) SheetAction("Remove from liked songs", R.drawable.ic_favorite) { actions.onLike(track) }
-                    else SheetAction("Add to liked songs", R.drawable.ic_favorite_outline) { actions.onLike(track) },
+                    if (liked) SheetAction("Remove from liked songs", R.drawable.ic_favorite) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
+                        actions.onLike(track)
+                    } else SheetAction("Add to liked songs", R.drawable.ic_favorite_outline) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        actions.onLike(track)
+                    },
                 )
                 add(SheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
                 if (download == null) add(SheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
                 if (download == DownloadState.FAILED) add(SheetAction("Try download again", R.drawable.ic_download) { actions.onDownload(track) })
                 if (download == DownloadState.DONE) add(SheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
                 if (download == DownloadState.DONE || download == DownloadState.QUEUED) {
-                    add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) { actions.onRemoveDownload(track) })
+                    add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        actions.onRemoveDownload(track)
+                    })
                 }
-                if (onRemove != null) add(SheetAction(removeLabel, R.drawable.ic_remove, destructive = true, onClick = onRemove))
+                if (onRemove != null) add(SheetAction(removeLabel, R.drawable.ic_remove, destructive = true) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onRemove()
+                })
                 if (pick != null) {
                     add(SheetAction("Not interested", R.drawable.ic_remove, destructive = true) {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -656,13 +667,19 @@ fun lengthLabel(tracks: List<Track>): String? {
 fun NameDialog(title: String, initial: String = "", confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }
     val valid = name.isNotBlank() && name.trim().length <= 100
+    val haptics = LocalHapticFeedback.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, isError = name.trim().length > 100)
         },
-        confirmButton = { TextButton({ onConfirm(name) }, enabled = valid) { Text(confirm) } },
+        confirmButton = {
+            TextButton({
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onConfirm(name)
+            }, enabled = valid) { Text(confirm) }
+        },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
     )
 }
@@ -679,6 +696,7 @@ fun AddToPlaylistDialog(
         NameDialog("New playlist", confirm = "Create", onDismiss = onDismiss, onConfirm = onCreate)
         return
     }
+    val haptics = LocalHapticFeedback.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add to playlist") },
@@ -686,7 +704,10 @@ fun AddToPlaylistDialog(
             LazyColumn {
                 items(playlists, key = { it.id }) { playlist ->
                     Row(
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(playlist.id) }.padding(vertical = 16.dp),
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onPick(playlist.id)
+                        }.padding(vertical = 16.dp),
                     ) {
                         Text(playlist.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${playlist.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
