@@ -142,4 +142,36 @@ class RecommendationsTest {
         assertEquals(known.take(2) + fresh, recommend(radios, known.map { stats(it, 1) }, emptyList(), emptySet()).tracks())
         assertEquals(known.take(1), recommend(radios, known.map { stats(it, 1) }, emptyList(), emptySet(), limit = 1).tracks())
     }
+
+    @Test
+    fun continuesWithTheRankedSongsAfterThePicks() {
+        val known = (1..4).map { track(it, "Known $it") }
+        val fresh = track(7, "Fresh")
+        val result = recommend(listOf(seed(track(8)) to known + fresh), known.map { stats(it, 1) }, emptyList(), emptySet())
+        assertEquals(known.take(2) + fresh, result.tracks())
+        assertEquals(known.drop(2), result.continuation)
+    }
+
+    @Test
+    fun continuationSkipsHiddenExcludedAndThirdSongsOfAnArtist() {
+        val same = (1..3).map { track(it, "Same") }
+        val others = (4..9).map { track(it) }
+        val result = recommend(
+            radios = listOf(seed(track(20)) to others.take(3) + same + others.drop(3)),
+            stats = emptyList(),
+            hidden = listOf(others[4].toHidden(HiddenKind.TRACK, now)),
+            exclude = setOf(others[3].id),
+            newArtists = false,
+        )
+        assertEquals(others.take(3), result.tracks())
+        assertEquals(same.take(2) + others[5], result.continuation)
+    }
+
+    @Test
+    fun continuationStopsAtTheQueueCap() {
+        val radio = (1..80).map { track(it) }
+        val result = recommend(listOf(seed(track(99)) to radio), emptyList(), emptyList(), emptySet(), newArtists = false)
+        assertEquals(radio.take(3), result.tracks())
+        assertEquals(radio.subList(3, SUGGESTED_QUEUE), result.continuation)
+    }
 }

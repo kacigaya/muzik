@@ -23,13 +23,14 @@ data class Pick(val track: Track, val mixes: List<Track>, val favoriteArtist: Bo
 
 data class Mix(val seed: Seed, val picks: List<Pick>)
 
-data class Recommendations(val mixes: List<Mix>, val picks: List<Pick>)
+data class Recommendations(val mixes: List<Mix>, val picks: List<Pick>, val continuation: List<Track> = emptyList())
 
 const val RECOMMENDATION_PREFS = "recommendations"
 const val LEARN_FROM_SKIPS = "learn_from_skips"
 const val NEW_ARTISTS = "new_artists"
 const val MIX_TARGET = 4
 const val SEED_CANDIDATES = MIX_TARGET * 2
+const val SUGGESTED_QUEUE = 50
 
 const val HALF_LIFE_MS = 14 * 86_400_000.0
 const val LIKE_HALF_LIFE_MS = 90 * 86_400_000.0
@@ -104,5 +105,5 @@ fun recommend(
         chosen += next
     }
     val mixes = radios.map { (seed, radio) -> Mix(seed, radio.filter(allowed).distinctBy { it.id }.map { picks.getValue(it.id) }) }
-    return Recommendations(mixes, chosen)
+    return Recommendations(mixes, chosen, ranked.take((SUGGESTED_QUEUE - chosen.size).coerceAtLeast(0)).map { it.track })
 }

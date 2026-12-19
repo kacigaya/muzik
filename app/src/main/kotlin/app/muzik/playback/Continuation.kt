@@ -2,6 +2,7 @@ package app.muzik.playback
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import androidx.media3.common.C
 import app.muzik.data.Hidden
 import app.muzik.data.HiddenKind
 import app.muzik.data.Track
@@ -23,6 +24,22 @@ internal class PlaybackStatus(private val preferences: SharedPreferences) {
         preferences.edit { putBoolean("autoplay", enabled) }
         autoplay.value = enabled
     }
+}
+
+internal const val AUTOPLAY_LEAD_MS = 30_000L
+
+internal sealed interface AutoplayStep {
+    data object None : AutoplayStep
+    data object Early : AutoplayStep
+    data object AfterEnd : AutoplayStep
+    data class Wait(val delayMs: Long) : AutoplayStep
+}
+
+internal fun autoplayStep(ended: Boolean, last: Boolean, durationMs: Long, positionMs: Long, speed: Float): AutoplayStep {
+    if (ended) return AutoplayStep.AfterEnd
+    if (!last || durationMs == C.TIME_UNSET || speed <= 0f) return AutoplayStep.None
+    val wait = ((durationMs - positionMs).coerceAtLeast(0) / speed).toLong() - AUTOPLAY_LEAD_MS
+    return if (wait <= 0) AutoplayStep.Early else AutoplayStep.Wait(wait.coerceAtLeast(1_000))
 }
 
 internal fun radioTracks(queue: List<Track>, candidates: List<Track>, hidden: List<Hidden>): List<Track> {

@@ -63,6 +63,8 @@ data class ArtistPage(val songs: List<Track>, val albums: List<MusicCollection>)
 data class AudioSource(val url: String, val expiresAt: Long, val itag: Int, val videoId: String)
 
 private const val MAX_COLLECTION_TRACKS = 1000
+internal const val MAX_RADIO_TRACKS = 50
+internal const val MAX_RADIO_PAGES = 2
 private const val MAX_CACHED_COVERS = 512
 internal val ARTIST_AFFIX = Regex("^Official |(?: - (?:Topic|Official|Officiel)| (?:Official|Officiel|Music)|VEVO)+$", RegexOption.IGNORE_CASE)
 private const val MAX_ALTERNATE_TRIES = 6
@@ -233,7 +235,9 @@ object YouTube {
     suspend fun radio(track: Track): List<Track> = withContext(Dispatchers.IO) {
         require(VIDEO_ID.matches(track.id)) { "Invalid video ID." }
         val info = PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=${track.id}&list=RDAMVM${track.id}")
-        val tracks = info.relatedItems.mapNotNull { it.toTrack(null) }.filter { it.id != track.id }.distinctBy { it.id }
+        val tracks = radioPages(track.id, info.relatedItems.mapNotNull { it.toTrack(null) }, info.nextPage) { page ->
+            PlaylistInfo.getMoreItems(ServiceList.YouTube, info.url, page).let { more -> more.items.mapNotNull { it.toTrack(null) } to more.nextPage }
+        }
         synchronized(covers) {
             tracks.map { song -> covers[song.id]?.let { song.copy(thumbnail = it) } ?: song }
         }
@@ -297,6 +301,26 @@ fun bestAudio(streams: List<AudioStream>, m4aOnly: Boolean): AudioStream? = stre
     .filter { !m4aOnly || it.format == MediaFormat.M4A }
     .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
     .maxByOrNull { it.averageBitrate }
+
+internal suspend fun <P : Any> radioPages(seed: String, first: List<Track>, next: P?, load: suspend (P) -> Pair<List<Track>, P?>): List<Track> {
+    val tracks = LinkedHashMap<String, Track>()
+    fun add(items: List<Track>) = items.count { it.id != seed && tracks.putIfAbsent(it.id, it) == null }
+    add(first)
+    var page = next
+    var loads = 0
+    while (page != null && tracks.size < MAX_RADIO_TRACKS && loads++ < MAX_RADIO_PAGES) {
+        currentCoroutineContext().ensureActive()
+        val (items, following) = try {
+            load(page)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            break
+        }
+        page = following.takeIf { add(items) > 0 }
+    }
+    return tracks.values.take(MAX_RADIO_TRACKS)
+}
 
 private fun alternateQuery(track: Track): String =
     listOf(track.artist.takeUnless { it.isBlank() || it == "Unknown artist" }, track.title)
