@@ -349,22 +349,39 @@ class PlaybackService : MediaLibraryService() {
         var waitingForRadio = false
         val started = MutableStateFlow(false)
         var preparedQueue: List<Track>? = null
+        var autoplayWait: Job? = null
+        var earlyAppended: MediaItem? = null
 
         fun continueQueue() {
-            if (!waitingForRadio || !status.autoplay.value || !app.online.value || preparedQueue != queue.value) return
+            autoplayWait?.cancel()
+            autoplayWait = null
+            val ended = player.playbackState == Player.STATE_ENDED
+            if (ended && !waitingForRadio || !status.autoplay.value || !app.online.value || preparedQueue != queue.value) return
             val more = status.suggestions.value
             if (more == null) {
-                status.notices.tryEmit("Couldn’t load more songs.")
+                if (ended) status.notices.tryEmit("Couldn’t load more songs.")
                 return
             }
             waitingForRadio = false
-            if (more.isEmpty() || !player.playWhenReady || player.playbackState != Player.STATE_ENDED ||
-                player.repeatMode != Player.REPEAT_MODE_OFF || app.sleep.value == Sleep.EndOfTrack
-            ) return
-            val start = player.mediaItemCount
-            player.addMediaItems(more.map { it.toMediaItem() })
-            player.seekToDefaultPosition(start)
-            player.prepare()
+            if (more.isEmpty() || !player.playWhenReady || player.repeatMode != Player.REPEAT_MODE_OFF || app.sleep.value == Sleep.EndOfTrack) return
+            when (val step = autoplayStep(ended, !player.hasNextMediaItem() && earlyAppended !== player.currentMediaItem, player.duration, player.currentPosition, player.playbackParameters.speed)) {
+                AutoplayStep.None -> Unit
+                is AutoplayStep.Wait -> autoplayWait = scope.launch {
+                    delay(step.delayMs)
+                    continueQueue()
+                }
+                AutoplayStep.Early, AutoplayStep.AfterEnd -> {
+                    val start = player.mediaItemCount
+                    if (step == AutoplayStep.Early) earlyAppended = player.currentMediaItem
+                    preparedQueue = null
+                    status.suggestions.value = null
+                    player.addMediaItems(more.map { it.toMediaItem() })
+                    if (step == AutoplayStep.AfterEnd) {
+                        player.seekToDefaultPosition(start)
+                        player.prepare()
+                    }
+                }
+            }
         }
 
         scope.launch {
@@ -456,6 +473,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                earlyAppended = null
                 if (!automaticSeek) recovery.reset()
                 status.failure.value = null
                 val skipped = skips.transition(!automaticSeek && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, SystemClock.elapsedRealtime())
@@ -490,6 +508,16 @@ class PlaybackService : MediaLibraryService() {
                         Player.EVENT_IS_PLAYING_CHANGED,
                     )
                 ) savePosition(player)
+                if (player.playbackState != Player.STATE_ENDED && events.containsAny(
+                        Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_POSITION_DISCONTINUITY,
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                        Player.EVENT_PLAYBACK_STATE_CHANGED,
+                        Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+                        Player.EVENT_REPEAT_MODE_CHANGED,
+                    )
+                ) continueQueue()
                 watchPlayback(player)
             }
         })

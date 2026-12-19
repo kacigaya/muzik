@@ -1428,6 +1428,7 @@ private fun HomeScreen(
                     is Loadable.Ready -> {
                         val mixes = state.value.mixes.filter { it.picks.isNotEmpty() }
                         val picks = state.value.picks
+                        val more = state.value.continuation
                         if (mixes.size < MIX_TARGET) full("mixes-progress") { MixProgress(mixes.size) }
                         if (mixes.isNotEmpty()) {
                             sectionTitle("Your mixes")
@@ -1439,7 +1440,7 @@ private fun HomeScreen(
                         full("title-Suggested for you") {
                             SuggestedTitle { compact ->
                                 if (picks.isNotEmpty()) {
-                                    val playAll = { model.play(picks.map { it.track }) }
+                                    val playAll = { model.play(picks.map { it.track } + more) }
                                     if (compact) {
                                         WithTooltip("Play all suggestions") {
                                             FilledIconButton(playAll, shapes = IconButtonDefaults.shapes()) {
@@ -1456,7 +1457,7 @@ private fun HomeScreen(
                             }
                         }
                         if (picks.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
-                        else picks(model, picks, null, liked, downloads, player.current?.id, !player.playing, actions, "suggested", grouped = false)
+                        else picks(model, picks, null, liked, downloads, player.current?.id, !player.playing, actions, "suggested", grouped = false, more = more)
                     }
                 }
                 sectionTitle("Recently played")
@@ -1542,8 +1543,9 @@ private fun LazyGridScope.picks(
     actions: TrackActions,
     keyPrefix: String,
     grouped: Boolean = true,
+    more: List<Track> = emptyList(),
 ) {
-    val tracks = picks.map { it.track }
+    val tracks = picks.map { it.track } + more
     itemsIndexed(picks, key = { _, pick -> "$keyPrefix-${pick.track.id}" }) { index, pick ->
         TrackRow(
             pick.track, pick.track.id in liked, downloads[pick.track.id], pick.track.id == currentId, actions,

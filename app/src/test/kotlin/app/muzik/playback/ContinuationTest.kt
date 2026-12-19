@@ -1,5 +1,6 @@
 package app.muzik.playback
 
+import androidx.media3.common.C
 import app.muzik.data.HiddenKind
 import app.muzik.data.Track
 import app.muzik.data.toHidden
@@ -36,6 +37,19 @@ class ContinuationTest {
         recovery.reset()
         assertEquals(7, recovery.target(failure, 7, 8))
         assertNull(recovery.target(failure, 7, 8))
+    }
+
+    @Test
+    fun autoplayAppendsThirtySecondsBeforeTheLastSongEnds() {
+        assertEquals(AutoplayStep.Wait(150_000), autoplayStep(false, true, 200_000, 20_000, 1f))
+        assertEquals(AutoplayStep.Wait(60_000), autoplayStep(false, true, 200_000, 20_000, 2f))
+        assertEquals(AutoplayStep.Wait(1_000), autoplayStep(false, true, 200_000, 169_900, 1f))
+        assertEquals(AutoplayStep.Early, autoplayStep(false, true, 200_000, 170_000, 1f))
+        assertEquals(AutoplayStep.Early, autoplayStep(false, true, 200_000, 250_000, 1f))
+        assertEquals(AutoplayStep.Early, autoplayStep(false, true, 20_000, 0, 1f))
+        assertEquals(AutoplayStep.None, autoplayStep(false, false, 200_000, 190_000, 1f))
+        assertEquals(AutoplayStep.None, autoplayStep(false, true, C.TIME_UNSET, 190_000, 1f))
+        assertEquals(AutoplayStep.AfterEnd, autoplayStep(true, true, C.TIME_UNSET, 0, 1f))
     }
 
     @Test
