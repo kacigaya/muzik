@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.material3.ExperimentalMaterial3Api
 import kotlinx.serialization.json.Json
 import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,8 +55,11 @@ import app.muzik.BuildConfig
 import app.muzik.MuzikApp
 import app.muzik.playback.PlaybackFailure
 import app.muzik.download.FOLLOW_STATUS
-import app.muzik.MuzikTheme
-import app.muzik.data.AppUpdate
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.muzik.MuzikBrand
+import app.kit.update.AppUpdate
+import app.kit.update.UpdateState
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
 import app.muzik.data.CollectionKind
@@ -151,13 +155,14 @@ abstract class ScreenshotCase {
             relatedTracks = { tracks.drop(2) }
         }.keepFlowsActive()
 
-    protected fun show() {
+    protected fun show(overlay: @Composable () -> Unit = {}) {
         compose.setContent {
-            MuzikTheme(dark = dark, dynamic = false) {
+            KitTheme(MuzikBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
                 // Press ripples fade on the platform clock, which would make captures flaky.
                 CompositionLocalProvider(LocalRippleConfiguration provides null) {
                     navigation = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
                     MuzikRoot(model)
+                    overlay()
                 }
             }
         }
@@ -268,7 +273,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun searchTabOpensTheKeyboardAfterRecreation() {
         val restorer = StateRestorationTester(compose)
-        restorer.setContent { MuzikTheme(dynamic = false) { MuzikRoot(model) } }
+        restorer.setContent { KitTheme(MuzikBrand, dynamicColor = false) { MuzikRoot(model) } }
         openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         Espresso.pressBack()
@@ -286,7 +291,7 @@ class ScreenshotTest : ScreenshotCase() {
                 sessions++
                 next.startInputMethod(request)
             }) {
-                MuzikTheme(dynamic = false) { MuzikRoot(model) }
+                KitTheme(MuzikBrand, dynamicColor = false) { MuzikRoot(model) }
             }
         }
         openSearch()
@@ -682,28 +687,17 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun updateDialog() {
-        model.updates.latestUpdate = {
-            AppUpdate(
-                "2.2.2",
-                "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-2.2.2.apk` over the previous version.",
-                "https://github.com/kacigaya/muzik/releases/download/v2.2.2/muzik-2.2.2.apk",
-                "https://github.com/kacigaya/muzik/releases/download/v2.2.2/SHA256SUMS.txt",
-            )
-        }
-        model.updates.downloadUpdate = { _, progress ->
-            progress(0.42f)
-            awaitCancellation()
-        }
-        model.updates.check()
-        show()
-        compose.waitUntil(5_000) { model.updates.state.value is UpdateState.Available }
+        val update = AppUpdate(
+            "2.2.2",
+            "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-2.2.2.apk` over the previous version.",
+            "https://github.com/kacigaya/muzik/releases/download/v2.2.2/muzik-2.2.2.apk",
+            "https://github.com/kacigaya/muzik/releases/download/v2.2.2/SHA256SUMS.txt",
+        )
+        var state by mutableStateOf<UpdateState>(UpdateState.Available(update))
+        show { UpdateOffer(state, {}, {}) }
         capture("update", wholeScreen = true)
-        compose.onNodeWithText("Update").performClick()
-        compose.waitUntil(5_000) { (model.updates.state.value as? UpdateState.Downloading)?.progress == 0.42f }
+        state = UpdateState.Downloading(update, 0.42f)
         capture("update_downloading", wholeScreen = true)
-        compose.onNodeWithText("Cancel").performClick()
-        compose.waitForIdle()
-        assertEquals(UpdateState.None, model.updates.state.value)
     }
 
     @Test

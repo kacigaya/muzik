@@ -222,6 +222,10 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.util.lerp
 import androidx.graphics.shapes.Morph
+import app.kit.ui.Skeleton
+import app.kit.ui.Bone
+import androidx.compose.ui.res.stringResource
+import app.kit.theme.KitEasing
 import app.muzik.R
 import app.muzik.data.currentLine
 import app.muzik.data.formatOffset
@@ -1069,7 +1073,7 @@ private fun FullPlayer(
     )
     LaunchedEffect(back) {
         snapshotFlow { (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress }
-            .collect { swipe -> if (swipe != null && tab != 0) views.seekTo(PullEasing.transform(swipe) * VIEW_BACK_PREVIEW, 0) }
+            .collect { swipe -> if (swipe != null && tab != 0) views.seekTo(KitEasing.BackGesture.transform(swipe) * VIEW_BACK_PREVIEW, 0) }
     }
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     val closeFocus = remember { FocusRequester() }
@@ -1700,8 +1704,10 @@ private fun lyricFill(fill: Float, sung: Color, rest: Color): Brush {
 @Composable
 private fun LyricsSkeleton() {
     val color = LocalContentColor.current.copy(alpha = 0.14f)
-    Column(Modifier.fillMaxWidth().padding(24.dp).skeleton(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        for (width in listOf(0.72f, 0.5f, 0.84f, 0.6f, 0.42f, 0.68f)) Bone(width, 20.dp, color)
+    Skeleton(stringResource(R.string.loading), Modifier.fillMaxWidth().padding(24.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            for (width in listOf(0.72f, 0.5f, 0.84f, 0.6f, 0.42f, 0.68f)) Bone(Modifier.fillMaxWidth(width).height(20.dp), color = color)
+        }
     }
 }
 

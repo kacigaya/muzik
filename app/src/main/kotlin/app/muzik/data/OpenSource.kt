@@ -76,5 +76,5 @@ val OPEN_SOURCE: Map<LicenseKind, List<LicenseEntry>> = linkedMapOf(
         LicenseEntry("jsoup", "1.24.1"),
         LicenseEntry("Rhino number-to-string code", "1.8.1"),
     ),
-    LicenseKind.OFL to listOf(LicenseEntry("Allo typeface", "1.1.1 · kit 1.204")),
+    LicenseKind.OFL to listOf(LicenseEntry("Allo typeface", "1.204")),
 )

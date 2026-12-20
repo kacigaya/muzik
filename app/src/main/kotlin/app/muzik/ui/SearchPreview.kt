@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.kit.ui.Bone
 import app.muzik.R
 import app.muzik.data.Artist
 import app.muzik.data.DownloadState
@@ -266,8 +267,8 @@ private fun PreviewSkeleton(height: Dp) {
     ) {
         Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.small))
         Column(Modifier.widthIn(max = 136.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Bone(1f, 12.dp)
-            Bone(0.7f, 8.dp)
+            Bone(Modifier.fillMaxWidth(1f).height(12.dp))
+            Bone(Modifier.fillMaxWidth(0.7f).height(8.dp))
         }
     }
 }

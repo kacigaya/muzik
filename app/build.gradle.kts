@@ -129,6 +129,7 @@ dependencies {
     implementation(libs.newpipe.extractor)
     implementation(libs.jaudiotagger)
     implementation("app.kit:ui")
+    implementation("app.kit:update")
 
     constraints {
         implementation(libs.guava)

@@ -78,6 +78,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.kit.ui.Skeleton
+import app.kit.ui.Bone
+import androidx.compose.ui.res.stringResource
+import app.kit.ui.StatusMessage
 import app.muzik.R
 import app.muzik.data.DownloadState
 import app.muzik.data.PlaylistSummary
@@ -198,49 +202,22 @@ fun artworkShape(size: Dp): Shape = RoundedCornerShape(
 )
 
 @Composable
-fun Centered(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { content() }
-}
-
-@Composable
-fun Message(text: String, action: String? = null, onAction: () -> Unit = {}) {
-    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (action != null) TextButton(onAction) { Text(action) }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun Loading() = Centered { LoadingIndicator() }
-
-@Composable
-fun Modifier.skeleton(): Modifier {
-    val pulse = rememberInfiniteTransition(label = "skeleton")
-    val alpha by pulse.animateFloat(1f, 0.45f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "skeleton pulse")
-    return graphicsLayer { this.alpha = alpha }.clearAndSetSemantics {
-        contentDescription = "Loading"
-        progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-    }
-}
-
-@Composable
-fun Bone(width: Float, height: Dp, color: Color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth(width).height(height).background(color, CircleShape))
-}
+fun Message(text: String, action: String? = null, onAction: () -> Unit = {}) = StatusMessage(text, actionLabel = action, onAction = onAction)
 
 private val BONE_WIDTHS = listOf(0.62f, 0.48f, 0.7f, 0.54f, 0.66f, 0.44f)
 
 @Composable
 fun TrackSkeleton(count: Int, modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.surfaceContainerHighest
-    Column(modifier.fillMaxWidth().skeleton()) {
-        repeat(count) { index ->
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).background(color, artworkShape(56.dp)))
-                Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Bone(BONE_WIDTHS[index % BONE_WIDTHS.size], 14.dp, color)
-                    Bone(0.36f, 10.dp, color)
+    Skeleton(stringResource(R.string.loading), modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth()) {
+            repeat(count) { index ->
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(56.dp).background(color, artworkShape(56.dp)))
+                    Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Bone(Modifier.fillMaxWidth(BONE_WIDTHS[index % BONE_WIDTHS.size]).height(14.dp), color = color)
+                        Bone(Modifier.fillMaxWidth(0.36f).height(10.dp), color = color)
+                    }
                 }
             }
         }

@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
-import app.muzik.MuzikTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.muzik.MuzikBrand
 import app.muzik.data.Track
 import java.io.File
 import org.junit.Test
@@ -67,7 +69,7 @@ class NowPlayingMockups : MockupCase() {
         compose.setContent {
             CompositionLocalProvider(LocalRippleConfiguration provides null) {
                 Row {
-                    for (dark in listOf(false, true)) MuzikTheme(dark = dark, dynamic = false) { Surface { Panel(current, paused, label) } }
+                    for (dark in listOf(false, true)) KitTheme(MuzikBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) { Surface { Panel(current, paused, label) } }
                 }
             }
         }

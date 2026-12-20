@@ -73,7 +73,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.MuzikApp
-import app.muzik.MuzikTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.muzik.MuzikBrand
 import app.muzik.R
 import app.muzik.data.DownloadState
 import app.muzik.data.Track
@@ -532,7 +534,7 @@ abstract class MockupCase {
         compose.setContent {
             CompositionLocalProvider(LocalRippleConfiguration provides null) {
                 val pane: @Composable (Boolean) -> Unit = { dark ->
-                    Box(Modifier.size(width, height)) { MuzikTheme(dark = dark, dynamic = false) { Surface(content = content) } }
+                    Box(Modifier.size(width, height)) { KitTheme(MuzikBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) { Surface(content = content) } }
                 }
                 if (horizontal) Row { pane(false); pane(true) } else Column { pane(false); pane(true) }
             }

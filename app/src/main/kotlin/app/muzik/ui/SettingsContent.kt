@@ -37,8 +37,18 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.kit.theme.ThemeMode
+import app.kit.ui.DynamicColorRow
+import app.kit.update.LastCheck
+import app.kit.update.UpdateCheckRow
+import app.kit.ui.SettingsGroup
+import app.kit.ui.SettingsRow
+import app.kit.ui.ThemePicker
+import app.kit.ui.dynamicColorAvailable
 import app.muzik.BuildConfig
 import app.muzik.R
+
+private val GROUP = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)
 
 @Composable
 internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSuggestions: () -> Unit, openAbout: () -> Unit) {
@@ -47,6 +57,8 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
     val hidden by model.hidden.collectAsStateWithLifecycle()
     val backup by model.backup.collectAsStateWithLifecycle()
     val updateCheck by model.updates.lastCheck.collectAsStateWithLifecycle()
+    val themeMode by model.themeMode.collectAsStateWithLifecycle()
+    val dynamicColor by model.dynamicColor.collectAsStateWithLifecycle()
     val busy = backup == Loadable.Loading
     val haptics = LocalHapticFeedback.current
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
@@ -62,107 +74,84 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
         }
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp + LocalMiniPlayerInset.current)) {
-        GroupLabel("Music")
-        SettingsGroup {
-            val summary = listOfNotNull(
-                "Learns from skips".takeIf { learnFromSkips },
-                "Mixes in new artists".takeIf { newArtists },
-                "${hidden.size} hidden".takeIf { hidden.isNotEmpty() },
-            ).joinToString(" · ").ifEmpty { "Mixes and suggestions" }
-            SettingRow(0, 1, R.drawable.ic_queue_music, "Suggestions", summary, onClick = openSuggestions)
+        SettingsGroup(GROUP, title = stringResource(R.string.settings_appearance)) {
+            val count = if (dynamicColorAvailable) 2 else 1
+            ThemePicker(
+                themeMode,
+                {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    model.setThemeMode(it)
+                },
+                stringResource(R.string.theme),
+                {
+                    when (it) {
+                        ThemeMode.System -> stringResource(R.string.theme_system)
+                        ThemeMode.Light -> stringResource(R.string.theme_light)
+                        ThemeMode.Dark -> stringResource(R.string.theme_dark)
+                    }
+                },
+                count = count,
+            )
+            DynamicColorRow(
+                dynamicColor,
+                {
+                    haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                    model.setDynamicColor(it)
+                },
+                stringResource(R.string.dynamic_color),
+                stringResource(R.string.dynamic_color_summary),
+                index = 1,
+                count = count,
+            )
         }
-        GroupLabel("Your library")
-        SettingsGroup {
-            SettingRow(0, 2, R.drawable.ic_upload, "Save backup", "Liked songs, playlists, follows, and play history", enabled = !busy) {
+        SettingsGroup(GROUP, title = stringResource(R.string.settings_music)) {
+            val summary = listOfNotNull(
+                stringResource(R.string.suggestions_learns).takeIf { learnFromSkips },
+                stringResource(R.string.suggestions_new_artists).takeIf { newArtists },
+                stringResource(R.string.suggestions_hidden, hidden.size).takeIf { hidden.isNotEmpty() },
+            ).joinToString(" · ").ifEmpty { stringResource(R.string.suggestions_summary) }
+            SettingsRow(stringResource(R.string.suggestions), summary = summary, icon = painterResource(R.drawable.ic_queue_music), index = 0, count = 1, onClick = openSuggestions)
+        }
+        SettingsGroup(GROUP, title = stringResource(R.string.settings_library)) {
+            SettingsRow(stringResource(R.string.save_backup), summary = stringResource(R.string.save_backup_summary), icon = painterResource(R.drawable.ic_upload), index = 0, count = 2, enabled = !busy) {
                 model.clearBackupStatus()
                 save.launch("muzik-backup.json")
             }
-            SettingRow(1, 2, R.drawable.ic_history, "Restore backup", "Merges a backup file into this library", enabled = !busy) {
+            SettingsRow(stringResource(R.string.restore_backup), summary = stringResource(R.string.restore_backup_summary), icon = painterResource(R.drawable.ic_history), index = 1, count = 2, enabled = !busy) {
                 model.clearBackupStatus()
                 restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
             }
         }
-        Column(Modifier.padding(horizontal = 32.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
             when (val status = backup) {
                 Loadable.Idle -> Unit
-                Loadable.Loading -> Note("Working on your backup…", loading = true)
+                Loadable.Loading -> Note(stringResource(R.string.backup_working), loading = true)
                 is Loadable.Ready -> Note(status.value, R.drawable.ic_download_done, MaterialTheme.colorScheme.primary)
                 is Loadable.Failed -> Note(status.message, R.drawable.ic_info, MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.error)
             }
-            Note("A backup does not hold downloads. Restored follows download their new songs again.", R.drawable.ic_info)
+            Note(stringResource(R.string.backup_note), R.drawable.ic_info)
         }
-        GroupLabel("About")
-        SettingsGroup {
-            val status = when (val check = updateCheck) {
-                Loadable.Idle -> "Not checked yet"
-                Loadable.Loading -> "Checking for updates"
-                is Loadable.Ready -> "Last checked ${DateUtils.getRelativeTimeSpanString(check.value, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)}"
-                is Loadable.Failed -> check.message
-            }
-            SettingInfo(0, 2, R.drawable.ic_music_note, "Muzik ${BuildConfig.VERSION_NAME}", status) {
-                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                    if (updateCheck == Loadable.Loading) {
-                        CheckingIndicator()
-                    } else {
-                        SmallTonalButton("Check", R.drawable.ic_download, "Check for updates") {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            model.updates.check(force = true)
-                        }
-                    }
-                }
-            }
-            SettingRow(1, 2, R.drawable.ic_info, stringResource(R.string.about), stringResource(R.string.about_summary), onClick = openAbout)
+        SettingsGroup(GROUP, title = stringResource(R.string.about)) {
+            UpdateCheckRow(
+                stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
+                when (val check = updateCheck) {
+                    LastCheck.Never -> stringResource(R.string.update_never)
+                    LastCheck.Checking -> stringResource(R.string.update_checking)
+                    is LastCheck.Done -> stringResource(R.string.update_checked, DateUtils.getRelativeTimeSpanString(check.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS))
+                    LastCheck.Failed -> stringResource(R.string.update_check_failed)
+                },
+                checking = updateCheck == LastCheck.Checking,
+                checkLabel = stringResource(R.string.update_check),
+                checkDescription = stringResource(R.string.update_check_description),
+                checkIcon = painterResource(R.drawable.ic_download),
+                onCheck = { model.updates.check(force = true) },
+                icon = painterResource(R.drawable.ic_music_note),
+                index = 0,
+                count = 2,
+            )
+            SettingsRow(stringResource(R.string.about), summary = stringResource(R.string.about_summary), icon = painterResource(R.drawable.ic_info), index = 1, count = 2, onClick = openAbout)
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun CheckingIndicator() = LoadingIndicator(Modifier.size(32.dp))
-
-@Composable
-private fun GroupLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
-    )
-}
-
-@Composable
-internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap), content = content)
-}
-
-@Composable
-private fun SettingIcon(icon: Int) {
-    Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-}
-
-@Composable
-private fun SettingRow(index: Int, count: Int, icon: Int, title: String, detail: String, enabled: Boolean = true, onClick: () -> Unit) {
-    SegmentedListItem(
-        onClick = onClick,
-        enabled = enabled,
-        shapes = ListItemDefaults.segmentedShapes(index, count),
-        colors = segmentColors(),
-        leadingContent = { SettingIcon(icon) },
-        supportingContent = { Text(detail) },
-    ) { Text(title, style = MaterialTheme.typography.titleMedium) }
-}
-
-@Composable
-private fun SettingInfo(index: Int, count: Int, icon: Int, title: String, detail: String, trailing: @Composable () -> Unit) {
-    SegmentedListItem(
-        shapes = ListItemDefaults.segmentedShapes(index, count),
-        colors = segmentColors(),
-        leadingContent = { SettingIcon(icon) },
-        supportingContent = { Text(detail) },
-        trailingContent = trailing,
-    ) { Text(title, style = MaterialTheme.typography.titleMedium) }
 }
 
 @Composable
