@@ -27,7 +27,6 @@ val OPEN_SOURCE: Map<LicenseKind, List<LicenseEntry>> = linkedMapOf(
         LicenseEntry("AndroidX Concurrent", "1.2.0"),
         LicenseEntry("AndroidX Core", "1.19.1"),
         LicenseEntry("AndroidX CustomView", "1.0.0"),
-        LicenseEntry("AndroidX DataStore", "1.0.0"),
         LicenseEntry("AndroidX Emoji2", "1.7.0"),
         LicenseEntry("AndroidX ExifInterface", "1.4.2"),
         LicenseEntry("AndroidX Graphics", "Shapes 1.0.1 · Path 1.1.0"),
@@ -46,7 +45,6 @@ val OPEN_SOURCE: Map<LicenseKind, List<LicenseEntry>> = linkedMapOf(
         LicenseEntry("Coil", "3.7.0"),
         LicenseEntry("Compose Multiplatform", "1.12.0 · Lifecycle 2.9.6 · SavedState 1.3.6"),
         LicenseEntry("Error Prone annotations", "2.52.0"),
-        LicenseEntry("Glance", "1.2.0"),
         LicenseEntry("Guava", "33.8.0"),
         LicenseEntry("J2ObjC annotations", "3.1"),
         LicenseEntry("JetBrains Java annotations", "23.0.0"),
@@ -69,7 +67,7 @@ val OPEN_SOURCE: Map<LicenseKind, List<LicenseEntry>> = linkedMapOf(
     LicenseKind.GPL_2_CE to listOf(LicenseEntry("Java library desugaring", "2.1.5")),
     LicenseKind.MPL_2 to listOf(LicenseEntry("Rhino", "1.8.1")),
     LicenseKind.BSD_3 to listOf(
-        LicenseEntry("Protocol Buffers", "Java Lite 4.36.2 · Glance copy 1.2.0"),
+        LicenseEntry("Protocol Buffers", "Java Lite 4.36.2"),
         LicenseEntry("Rhino number conversion, from V8", "1.8.1"),
     ),
     LicenseKind.MIT to listOf(
