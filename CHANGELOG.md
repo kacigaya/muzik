@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.0
+
+- Settings has a new Appearance group: choose System, Light, or Dark, and turn Dynamic color on or off. The splash screen follows your choice on Android 12 and later.
+- About has a What's new button, a Report an issue link, and a Privacy link.
+- Album and playlist pages take the colors of their cover. The header shrinks into the top bar as you scroll.
+- Lyrics show your place with size and brightness, and the current line fills with the cover color.
+- While a song plays on a phone, the player cover reaches the screen edges.
+- When you scroll down, the tab bar and the mini player share one row.
+- Text uses a lighter weight. With Dynamic color off, the colors are softer.
+- The update check runs at most once a day.
+
+Requires Android 8.0 or later. Install `muzik-2.3.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.2.1
 
 - The player opens and closes more smoothly.
