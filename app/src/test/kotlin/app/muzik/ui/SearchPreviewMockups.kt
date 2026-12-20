@@ -52,7 +52,9 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import app.muzik.MuzikTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.muzik.MuzikBrand
 import app.muzik.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -240,7 +242,7 @@ class SearchPreviewMockups : MockupCase() {
 
     @Test fun termsStayInPlaceWhenMusicArrives() {
         val phase = mutableStateOf(PreviewPhase.Loading)
-        compose.setContent { MuzikTheme(dark = false, dynamic = false) { Surface { SearchPreview(phase.value) } } }
+        compose.setContent { KitTheme(MuzikBrand, ThemeMode.Light, dynamicColor = false) { Surface { SearchPreview(phase.value) } } }
         val term = compose.onNodeWithText(FIRST_TERM)
         val before = term.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         compose.runOnIdle { phase.value = PreviewPhase.Ready }

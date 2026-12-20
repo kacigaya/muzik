@@ -54,7 +54,9 @@ import app.muzik.BuildConfig
 import app.muzik.MuzikApp
 import app.muzik.playback.PlaybackFailure
 import app.muzik.download.FOLLOW_STATUS
-import app.muzik.MuzikTheme
+import app.kit.theme.KitTheme
+import app.kit.theme.ThemeMode
+import app.muzik.MuzikBrand
 import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
@@ -153,7 +155,7 @@ abstract class ScreenshotCase {
 
     protected fun show() {
         compose.setContent {
-            MuzikTheme(dark = dark, dynamic = false) {
+            KitTheme(MuzikBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
                 // Press ripples fade on the platform clock, which would make captures flaky.
                 CompositionLocalProvider(LocalRippleConfiguration provides null) {
                     navigation = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
@@ -268,7 +270,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun searchTabOpensTheKeyboardAfterRecreation() {
         val restorer = StateRestorationTester(compose)
-        restorer.setContent { MuzikTheme(dynamic = false) { MuzikRoot(model) } }
+        restorer.setContent { KitTheme(MuzikBrand, dynamicColor = false) { MuzikRoot(model) } }
         openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         Espresso.pressBack()
@@ -286,7 +288,7 @@ class ScreenshotTest : ScreenshotCase() {
                 sessions++
                 next.startInputMethod(request)
             }) {
-                MuzikTheme(dynamic = false) { MuzikRoot(model) }
+                KitTheme(MuzikBrand, dynamicColor = false) { MuzikRoot(model) }
             }
         }
         openSearch()
