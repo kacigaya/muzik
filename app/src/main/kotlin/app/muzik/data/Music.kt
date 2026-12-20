@@ -17,7 +17,9 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.room.migration.AutoMigrationSpec
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
@@ -130,7 +132,10 @@ interface MusicDao {
     )
     suspend fun libraryTracks(): List<Track>
 
-    suspend fun searchLibrary(query: String): List<Track> = libraryTracks().filter { it.matches(query) }.take(50)
+    suspend fun searchLibrary(query: String): List<Track> {
+        val tracks = libraryTracks()
+        return withContext(Dispatchers.Default) { tracks.filter { it.matches(query) }.take(50) }
+    }
 
     @Query("SELECT tracks.* FROM tracks JOIN likes ON likes.trackId = tracks.id ORDER BY likes.likedAt DESC")
     fun likes(): Flow<List<Track>>

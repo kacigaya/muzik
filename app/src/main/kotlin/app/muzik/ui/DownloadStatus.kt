@@ -14,8 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -64,7 +66,7 @@ fun downloadInfo(infos: List<WorkInfo>, online: Boolean, batch: DownloadBatch?, 
     return DownloadInfo(progress, reasons, online, batch)
 }
 
-val LocalDownloadInfo = compositionLocalOf { DownloadInfo() }
+val LocalDownloadInfo = compositionLocalOf<State<DownloadInfo>> { mutableStateOf(DownloadInfo()) }
 
 @Composable
 fun DownloadRing(progress: Float, modifier: Modifier = Modifier) {
