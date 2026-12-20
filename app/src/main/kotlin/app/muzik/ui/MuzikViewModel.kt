@@ -41,6 +41,9 @@ import app.muzik.data.Playlist
 import app.muzik.data.PreparedExport
 import app.muzik.data.RECOMMENDATION_PREFS
 import app.kit.theme.ThemeMode
+import app.kit.update.UpdateController
+import app.kit.update.UpdateSource
+import app.muzik.BuildConfig
 import app.kit.theme.setAppNightMode
 import app.muzik.data.Recommendations
 import app.muzik.data.SearchResults
@@ -280,7 +283,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         suggestSearch = { suggestSearch(it) },
     )
     internal val imports = PlaylistImportModel(viewModelScope, app, importYouTube = { importYouTube(it) }, searchSongs = { searchSongs(it) })
-    internal val updates = UpdateModel(viewModelScope, app)
+    val updates = UpdateController(
+        app,
+        viewModelScope,
+        UpdateSource("kacigaya", "muzik", userAgent = "Muzik/${BuildConfig.VERSION_NAME}") { "muzik-$it.apk" },
+        BuildConfig.VERSION_NAME,
+    )
     private val _backup = MutableStateFlow<Loadable<String>>(Loadable.Idle)
     val backup = _backup.asStateFlow()
 

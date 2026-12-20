@@ -634,7 +634,8 @@ fun MuzikRoot(model: MuzikViewModel) {
             if (nowPlaying) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
         }
     }
-    UpdateDialog(model)
+    val updateState by model.updates.state.collectAsStateWithLifecycle()
+    UpdateOffer(updateState, model.updates::install, model.updates::dismiss)
     addToPlaylist?.let { tracks ->
         AddToPlaylistDialog(
             playlists,

@@ -39,6 +39,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.kit.theme.ThemeMode
 import app.kit.ui.DynamicColorRow
+import app.kit.update.LastCheck
+import app.kit.update.UpdateCheckRow
 import app.kit.ui.SettingsGroup
 import app.kit.ui.SettingsRow
 import app.kit.ui.ThemePicker
@@ -129,33 +131,28 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
             }
             Note(stringResource(R.string.backup_note), R.drawable.ic_info)
         }
-        SettingsGroup(GROUP, title = "About") {
-            val status = when (val check = updateCheck) {
-                Loadable.Idle -> "Not checked yet"
-                Loadable.Loading -> "Checking for updates"
-                is Loadable.Ready -> "Last checked ${DateUtils.getRelativeTimeSpanString(check.value, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)}"
-                is Loadable.Failed -> check.message
-            }
-            SettingsRow("Muzik ${BuildConfig.VERSION_NAME}", summary = status, icon = painterResource(R.drawable.ic_music_note), index = 0, count = 2, trailing = {
-                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                    if (updateCheck == Loadable.Loading) {
-                        CheckingIndicator()
-                    } else {
-                        SmallTonalButton("Check", R.drawable.ic_download, "Check for updates") {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            model.updates.check(force = true)
-                        }
-                    }
-                }
-            })
+        SettingsGroup(GROUP, title = stringResource(R.string.about)) {
+            UpdateCheckRow(
+                stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
+                when (val check = updateCheck) {
+                    LastCheck.Never -> stringResource(R.string.update_never)
+                    LastCheck.Checking -> stringResource(R.string.update_checking)
+                    is LastCheck.Done -> stringResource(R.string.update_checked, DateUtils.getRelativeTimeSpanString(check.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS))
+                    LastCheck.Failed -> stringResource(R.string.update_check_failed)
+                },
+                checking = updateCheck == LastCheck.Checking,
+                checkLabel = stringResource(R.string.update_check),
+                checkDescription = stringResource(R.string.update_check_description),
+                checkIcon = painterResource(R.drawable.ic_download),
+                onCheck = { model.updates.check(force = true) },
+                icon = painterResource(R.drawable.ic_music_note),
+                index = 0,
+                count = 2,
+            )
             SettingsRow(stringResource(R.string.about), summary = stringResource(R.string.about_summary), icon = painterResource(R.drawable.ic_info), index = 1, count = 2, onClick = openAbout)
         }
     }
 }
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun CheckingIndicator() = LoadingIndicator(Modifier.size(32.dp))
 
 @Composable
 internal fun segmentColors() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)

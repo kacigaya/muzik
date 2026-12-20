@@ -24,7 +24,6 @@ import app.muzik.data.LyricsRepository
 import app.muzik.data.MusicCollection
 import app.muzik.data.MuzikDatabase
 import app.muzik.data.Track
-import app.muzik.data.Updates
 import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.download.DownloadWorker
@@ -67,8 +66,6 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
         private set
     lateinit var resolver: AudioResolver
         private set
-    lateinit var updates: Updates
-        private set
     internal val playback by lazy { PlaybackStatus(getSharedPreferences("playback", MODE_PRIVATE)) }
     val sleep = MutableStateFlow<Sleep>(Sleep.Off)
     private val network = MutableStateFlow(true)
@@ -93,12 +90,13 @@ class MuzikApp : Application(), Configuration.Provider, SingletonImageLoader.Fac
             val known = track ?: runBlocking { dao.track(id) }
             if (known == null) YouTube.audio(id, m4aOnly = false) else YouTube.audio(known, m4aOnly = false)
         }
-        updates = Updates(this, http, "Muzik/${BuildConfig.VERSION_NAME}")
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(RELEASES_CHANNEL, "New tracks", NotificationManager.IMPORTANCE_DEFAULT),
         )
         WorkManager.getInstance(this).cancelUniqueWork("listenbrainz")
         deleteSharedPreferences("listenbrainz")
+        deleteSharedPreferences("updates")
+        scope.launch { File(cacheDir, "updates").deleteRecursively() }
         scope.launch {
             dao.hasFollows().distinctUntilChanged().collect { any ->
                 val work = WorkManager.getInstance(this@MuzikApp)

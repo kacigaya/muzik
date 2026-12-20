@@ -3,7 +3,6 @@ package app.muzik.ui
 import androidx.test.core.app.ApplicationProvider
 import app.kit.theme.ThemeMode
 import app.muzik.MuzikApp
-import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
 import app.muzik.data.HiddenKind
 import app.muzik.data.MixReason
@@ -365,65 +364,6 @@ class ViewModelRefreshTest {
         assertEquals(Loadable.Loading, model.search.preview.value.songs)
         newer.complete(Unit)
         await { model.search.preview.value.songs == Loadable.Ready(songs.drop(1)) }
-    }
-
-    @Test
-    fun canceledDownloadCannotPublishLateProgressOrFailure() {
-        val update = AppUpdate("0.9.0", "", "", "")
-        val started = CompletableDeferred<Unit>()
-        val finish = CompletableDeferred<Unit>()
-        val finished = CompletableDeferred<Unit>()
-        val model = MuzikViewModel(app).apply {
-            updates.latestUpdate = { update }
-            updates.downloadUpdate = { _, progress ->
-                try {
-                    withContext(NonCancellable) {
-                        started.complete(Unit)
-                        finish.await()
-                        progress(0.5f)
-                        throw IOException("Download failed")
-                    }
-                } finally {
-                    finished.complete(Unit)
-                }
-            }
-        }
-        model.updates.check()
-        await { model.updates.state.value == UpdateState.Available(update) }
-        model.updates.install()
-        await { started.isCompleted }
-        model.updates.dismiss()
-        finish.complete(Unit)
-        await { finished.isCompleted }
-        ShadowLooper.idleMainLooper()
-        assertEquals(UpdateState.None, model.updates.state.value)
-    }
-
-    @Test
-    fun checksForUpdatesAtMostTwiceADay() {
-        var checks = 0
-        val model = MuzikViewModel(app).apply { updates.latestUpdate = { checks++; null } }
-        val start = 1_000_000_000L
-        model.updates.check(start)
-        model.updates.check(start + TimeUnit.HOURS.toMillis(11))
-        await { checks == 1 }
-        model.updates.check(start + TimeUnit.HOURS.toMillis(12))
-        await { checks == 2 }
-        assertEquals(UpdateState.None, model.updates.state.value)
-    }
-
-    @Test
-    fun manualUpdateCheckSkipsTheIntervalAndReportsTheResult() {
-        var fail = false
-        val model = MuzikViewModel(app).apply { updates.latestUpdate = { if (fail) throw IOException("offline") else null } }
-        val start = 1_000_000_000L
-        model.updates.check(start)
-        await { model.updates.lastCheck.value == Loadable.Ready(start) }
-        fail = true
-        model.updates.check(start + 1_000, force = true)
-        await { model.updates.lastCheck.value is Loadable.Failed }
-        assertEquals(UpdateState.None, model.updates.state.value)
-        assertEquals(Loadable.Ready(start), MuzikViewModel(app).updates.lastCheck.value)
     }
 
     @Test
