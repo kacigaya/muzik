@@ -1,23 +1,58 @@
 package app.muzik.playback
 
 import android.content.Context
+import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.metadata.MetadataOutput
+import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.exoplayer.video.VideoRendererEventListener
+import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor
+import androidx.media3.extractor.mp4.Mp4Extractor
+import androidx.media3.extractor.text.SubtitleParser
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 @OptIn(UnstableApi::class)
-internal class MusicRenderers(context: Context, private val isAlternative: (String) -> Boolean) : DefaultRenderersFactory(context) {
-    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParameters: Boolean): AudioSink {
-        val sink = super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParameters)
-        return LeadingSilenceSink(checkNotNull(sink), isAlternative)
-    }
+internal class MusicRenderers(private val context: Context, private val isAlternative: (String) -> Boolean) : RenderersFactory {
+    override fun createRenderers(
+        eventHandler: Handler,
+        videoRendererEventListener: VideoRendererEventListener,
+        audioRendererEventListener: AudioRendererEventListener,
+        textRendererOutput: TextOutput,
+        metadataRendererOutput: MetadataOutput,
+    ): Array<Renderer> = arrayOf(
+        MediaCodecAudioRenderer(
+            context,
+            MediaCodecSelector.DEFAULT,
+            eventHandler,
+            audioRendererEventListener,
+            LeadingSilenceSink(DefaultAudioSink.Builder(context).build(), isAlternative),
+        ),
+    )
+}
+
+@OptIn(UnstableApi::class)
+internal fun musicExtractors() = ExtractorsFactory {
+    arrayOf<Extractor>(
+        Mp4Extractor(SubtitleParser.Factory.UNSUPPORTED),
+        FragmentedMp4Extractor(SubtitleParser.Factory.UNSUPPORTED),
+        MatroskaExtractor(SubtitleParser.Factory.UNSUPPORTED),
+    )
 }
 
 @OptIn(UnstableApi::class)

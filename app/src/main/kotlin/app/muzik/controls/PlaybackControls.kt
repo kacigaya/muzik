@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.annotation.OptIn
-import androidx.glance.appwidget.updateAll
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -26,16 +25,10 @@ import coil3.toBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,16 +49,11 @@ internal class PlaybackControls(private val context: MuzikApp) {
     val state = _state.asStateFlow()
     private var reportedByPlayer = false
 
-    @kotlin.OptIn(ExperimentalCoroutinesApi::class)
-    val artwork = state.map { trustedArtworkUrl(it.track?.thumbnail) }.distinctUntilChanged()
-        .mapLatest { url -> url to loadArtwork(url) }
-        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null to null)
+    private var artwork: Pair<String?, Bitmap?> = null to null
 
     init {
         scope.launch {
-            state.collectLatest {
-                NowPlayingWidget().updateAll(context)
-            }
+            state.collectLatest { showWidgets() }
         }
         if (_state.value.track == null) scope.launch {
             val queue = context.dao.queue().filter { VIDEO_ID.matches(it.id) }
@@ -94,6 +82,17 @@ internal class PlaybackControls(private val context: MuzikApp) {
 
     fun stopped() {
         _state.value = _state.value.copy(playing = false, previous = false, next = false)
+    }
+
+    suspend fun showWidgets() {
+        if (widgetIds(context).isEmpty()) return
+        val url = trustedArtworkUrl(state.value.track?.thumbnail)
+        if (artwork.first != url) {
+            updateWidgets(context, state.value, null)
+            artwork = url to loadArtwork(url)
+        }
+        val current = state.value
+        updateWidgets(context, current, artwork.second.takeIf { artwork.first == trustedArtworkUrl(current.track?.thumbnail) })
     }
 
     private fun savedTrack(): Track? = preferences.getString("track", null)?.let {

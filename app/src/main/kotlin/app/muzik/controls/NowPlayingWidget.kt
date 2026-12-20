@@ -1,160 +1,120 @@
 package app.muzik.controls
 
-import android.content.Context
-import android.content.ComponentName
-import android.content.Intent
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.os.Build
-import androidx.annotation.DrawableRes
-import androidx.annotation.Keep
+import android.util.SizeF
+import android.view.View
+import android.widget.RemoteViews
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.LocalSize
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.Row
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.padding
-import androidx.glance.layout.size
-import androidx.glance.material3.ColorProviders
-import androidx.glance.semantics.contentDescription
-import androidx.glance.semantics.semantics
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.os.BundleCompat
 import app.muzik.MainActivity
 import app.muzik.MuzikApp
 import app.muzik.R
-import app.muzik.data.trustedArtworkUrl
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-private val widgetControl = ActionParameters.Key<String>("playback_control")
+private const val WIDE_DP = 300
 
-class NowPlayingWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget = NowPlayingWidget()
-
+class NowPlayingWidgetReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, javaClass))
-            if (ids.isNotEmpty()) onUpdate(context, manager, ids)
-        } else {
-            super.onReceive(context, intent)
-        }
-    }
-}
-
-class NowPlayingWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val control = PlaybackControl.entries.firstOrNull { it.name == intent.action }
         val controls = (context.applicationContext as MuzikApp).controls
-        val colors = if (Build.VERSION.SDK_INT >= 31) {
-            ColorProviders(dynamicLightColorScheme(context), dynamicDarkColorScheme(context))
-        } else {
-            ColorProviders(lightColorScheme(), darkColorScheme())
-        }
-        provideContent {
-            val state by controls.state.collectAsState()
-            val artwork by controls.artwork.collectAsState()
-            val visibleArt = artwork.second.takeIf { artwork.first == trustedArtworkUrl(state.track?.thumbnail) }
-            GlanceTheme(colors = colors) {
-                WidgetContent(state, visibleArt?.let { ImageProvider(it) })
+        val pending = goAsync()
+        MainScope().launch {
+            try {
+                withTimeoutOrNull(8_000) {
+                    if (control != null) controlPlayback(context, control) else controls.showWidgets()
+                }
+            } finally {
+                pending.finish()
             }
         }
     }
 }
 
-@Composable
-private fun WidgetContent(state: ControlState, artwork: ImageProvider?) {
-    val colors = GlanceTheme.colors
-    val wide = LocalSize.current.width >= 300.dp
+internal fun widgetIds(context: Context): IntArray =
+    AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, NowPlayingWidgetReceiver::class.java))
+
+internal fun updateWidgets(context: Context, state: ControlState, artwork: Bitmap?) {
+    val manager = AppWidgetManager.getInstance(context)
+    for (id in widgetIds(context)) {
+        val options = manager.getAppWidgetOptions(id)
+        val sizes = if (Build.VERSION.SDK_INT >= 31) {
+            BundleCompat.getParcelableArrayList(options, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java).orEmpty()
+        } else {
+            emptyList()
+        }
+        val views = if (Build.VERSION.SDK_INT >= 31 && sizes.isNotEmpty()) {
+            RemoteViews(sizes.associateWith { widgetViews(context, state, artwork, it.width >= WIDE_DP) })
+        } else {
+            RemoteViews(
+                widgetViews(context, state, artwork, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH) >= WIDE_DP),
+                widgetViews(context, state, artwork, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= WIDE_DP),
+            )
+        }
+        manager.updateAppWidget(id, views)
+    }
+}
+
+internal fun widgetViews(context: Context, state: ControlState, artwork: Bitmap?, wide: Boolean): RemoteViews {
+    val views = RemoteViews(context.packageName, R.layout.widget_now_playing)
+    val light = if (Build.VERSION.SDK_INT >= 31) dynamicLightColorScheme(context) else lightColorScheme()
+    val dark = if (Build.VERSION.SDK_INT >= 31) dynamicDarkColorScheme(context) else darkColorScheme()
+    val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+    fun color(id: Int, method: String, role: (ColorScheme) -> Color) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            views.setColorInt(id, method, role(light).toArgb(), role(dark).toArgb())
+        } else {
+            views.setInt(id, method, role(if (night) dark else light).toArgb())
+        }
+    }
+
+    fun button(id: Int, control: PlaybackControl, shown: Boolean, label: String) {
+        val intent = Intent(context, NowPlayingWidgetReceiver::class.java).setAction(control.name)
+        views.setViewVisibility(id, if (shown) View.VISIBLE else View.GONE)
+        views.setContentDescription(id, label)
+        views.setOnClickPendingIntent(id, PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+    }
+
     val track = state.track
-    Row(
-        modifier = GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(20.dp)
-            .background(colors.surface).padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(
-            provider = artwork ?: ImageProvider(R.drawable.ic_music_note),
-            contentDescription = null,
-            colorFilter = if (artwork == null) ColorFilter.tint(colors.onSurfaceVariant) else null,
-            modifier = GlanceModifier.size(48.dp).cornerRadius(8.dp),
-        )
-        Column(GlanceModifier.defaultWeight().padding(horizontal = 8.dp).clickable(actionStartActivity<MainActivity>())) {
-            Text(
-                text = track?.title ?: "Muzik",
-                style = TextStyle(color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                maxLines = 1,
-            )
-            Text(
-                text = track?.artist ?: "Open Muzik to play a song",
-                style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp),
-                maxLines = 1,
-            )
-        }
-        if (wide && state.previous) ControlButton(PlaybackControl.PREVIOUS, R.drawable.ic_skip_previous, "Previous song")
-        if (track != null) {
-            ControlButton(
-                PlaybackControl.TOGGLE,
-                if (state.playing) R.drawable.ic_pause else R.drawable.ic_play_arrow,
-                if (state.playing) "Pause" else "Play",
-                primary = true,
-            )
-        }
-        if (wide && state.next) ControlButton(PlaybackControl.NEXT, R.drawable.ic_skip_next, "Next song")
+    color(R.id.widget_surface, "setColorFilter") { it.surface }
+    if (artwork != null) {
+        views.setImageViewBitmap(R.id.widget_art, artwork)
+        views.setInt(R.id.widget_art, "setColorFilter", 0)
+    } else {
+        views.setImageViewResource(R.id.widget_art, R.drawable.ic_music_note)
+        color(R.id.widget_art, "setColorFilter") { it.onSurfaceVariant }
     }
-}
-
-@Composable
-private fun ControlButton(control: PlaybackControl, @DrawableRes icon: Int, label: String, primary: Boolean = false) {
-    val colors = GlanceTheme.colors
-    val modifier = GlanceModifier.size(48.dp).cornerRadius(24.dp)
-        .semantics { contentDescription = label }
-        .clickable(actionRunCallback<WidgetPlaybackAction>(actionParametersOf(widgetControl to control.name)))
-    Box(
-        modifier = if (primary) modifier.background(colors.primaryContainer) else modifier,
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            provider = ImageProvider(icon),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(if (primary) colors.onPrimaryContainer else colors.onSurface),
-            modifier = GlanceModifier.size(24.dp),
-        )
-    }
-}
-
-@Keep
-class WidgetPlaybackAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val control = PlaybackControl.entries.firstOrNull { it.name == parameters[widgetControl] } ?: return
-        controlPlayback(context, control)
-    }
+    views.setTextViewText(R.id.widget_title, track?.title ?: "Muzik")
+    views.setTextViewText(R.id.widget_artist, track?.artist ?: "Open Muzik to play a song")
+    color(R.id.widget_title, "setTextColor") { it.onSurface }
+    color(R.id.widget_artist, "setTextColor") { it.onSurfaceVariant }
+    views.setOnClickPendingIntent(
+        R.id.widget_text,
+        PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
+    )
+    button(R.id.widget_previous, PlaybackControl.PREVIOUS, wide && state.previous, "Previous song")
+    button(R.id.widget_toggle, PlaybackControl.TOGGLE, track != null, if (state.playing) "Pause" else "Play")
+    button(R.id.widget_next, PlaybackControl.NEXT, wide && state.next, "Next song")
+    views.setImageViewResource(R.id.widget_toggle_icon, if (state.playing) R.drawable.ic_pause else R.drawable.ic_play_arrow)
+    color(R.id.widget_previous, "setColorFilter") { it.onSurface }
+    color(R.id.widget_next, "setColorFilter") { it.onSurface }
+    color(R.id.widget_toggle_fill, "setColorFilter") { it.primaryContainer }
+    color(R.id.widget_toggle_icon, "setColorFilter") { it.onPrimaryContainer }
+    return views
 }

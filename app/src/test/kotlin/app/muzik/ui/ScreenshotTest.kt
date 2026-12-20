@@ -1,6 +1,21 @@
 package app.muzik.ui
 
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.BitmapFactory
+import android.widget.FrameLayout
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
+import app.muzik.controls.ControlState
+import app.muzik.controls.widgetViews
+import java.io.File
+import java.net.URI
 import androidx.compose.material3.ExperimentalMaterial3Api
 import kotlinx.serialization.json.Json
 import androidx.compose.material3.LocalRippleConfiguration
@@ -1029,6 +1044,36 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Morning Light").assertDoesNotExist()
         compose.onNodeWithText("History · 1 song").performClick()
         compose.onNodeWithText("Morning Light").assertExists()
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun widget() {
+        val artwork = BitmapFactory.decodeFile(File(URI(coverUrl("dawn"))).path)
+        val playing = ControlState(tracks[0], playing = true, previous = true, next = true)
+        val cases = listOf(
+            Triple(playing, artwork, 360),
+            Triple(playing.copy(playing = false), null, 200),
+            Triple(ControlState(), null, 200),
+        )
+        compose.setContent {
+            Column(Modifier.background(Color.Gray).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                for (night in listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES)) {
+                    for ((state, art, width) in cases) {
+                        AndroidView(
+                            factory = { context ->
+                                val themed = context.createConfigurationContext(Configuration().apply { uiMode = night })
+                                widgetViews(themed, state, art, wide = width >= 300).apply(themed, FrameLayout(themed))
+                            },
+                            modifier = Modifier.size(width.dp, 72.dp),
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/outputs/roborazzi", changeThreshold = 0.0001f))
+        compose.onRoot().captureRoboImage("src/test/screenshots/widget.png", roborazziOptions = options)
     }
 }
 

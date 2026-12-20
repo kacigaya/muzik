@@ -64,6 +64,24 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        localeFilters += "en"
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "DebugProbesKt.bin",
+                "META-INF/*.version",
+                "META-INF/androidx/**",
+                "core/**",
+                "google/protobuf/**",
+                "kotlin/**",
+                "org/mozilla/javascript/resources/Messages_*.properties",
+            )
+        }
+    }
+
     sourceSets {
         named("debug") {
             assets.directories.add("$projectDir/schemas")
@@ -117,8 +135,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
-    implementation(libs.glance.appwidget)
-    implementation(libs.glance.material3)
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.work.runtime)
