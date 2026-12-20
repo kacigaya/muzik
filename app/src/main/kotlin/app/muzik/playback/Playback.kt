@@ -31,7 +31,7 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.CacheBitmapLoader
@@ -325,15 +325,14 @@ class PlaybackService : MediaLibraryService() {
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         }
         val upstream = DefaultDataSource.Factory(this) { cached.createDataSource() }
-        val mediaSources = DefaultMediaSourceFactory(ResolvingDataSource.Factory(upstream, app.resolver::resolve))
+        val mediaSources = ProgressiveMediaSource.Factory(ResolvingDataSource.Factory(upstream, app.resolver::resolve), musicExtractors)
             .setLoadErrorHandlingPolicy(object : DefaultLoadErrorHandlingPolicy() {
                 override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
                     if (loadErrorInfo.exception is AudioLookupException) return C.TIME_UNSET
                     return super.getRetryDelayMsFor(loadErrorInfo)
                 }
             })
-        val player = ExoPlayer.Builder(this, MusicRenderers(this, app.resolver::isAlternative))
-            .setMediaSourceFactory(mediaSources)
+        val player = ExoPlayer.Builder(this, MusicRenderers(this, app.resolver::isAlternative), mediaSources)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
