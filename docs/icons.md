@@ -111,6 +111,7 @@ The logo is the original outline note, made bolder: `M4,18a4,4 0,1 0,8 0a4,4 0,1
 - `favorite_outline` and `notifications_outline` stay as outline twins. They show the off state (not liked, not followed) next to the solid on state.
 - `lyrics` is a speech bubble with a note. A drawing of plain text lines looked too much like `queue_music` in the player's bottom row.
 - Lint's `VectorPath` check flags paths over about 1,000 characters (the old 2.0 icons raised no warning). `soft()` on a boolean result of curves can make 3,000 or more. `bedtime` has only convex tips, so it uses `off(off(shape, -0.6), 0.6)`, which keeps it at 420 characters. `path.simplify()` was tried and bent the curves.
+- `refresh` is two lines: the arc `M20 12A8 8 0 1 1 18.78 7.76` and the arrow corner `M20 3.4V7.8H15.6`. Play shows it after a playback failure.
 - `settings` is a soft 8-tooth gear. Narrow teeth read as a sprocket at 24dp.
 - `add_to_queue` (list and plus), `queue_play_next` (list and play), and `playlist_add` (playlist frame and plus) must stay different, because they appear together in the song menu.
 - `arrow_back` and `queue_music` keep `autoMirrored`, as the Material icons they replaced had it.

@@ -1015,7 +1015,8 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         awaitRoom { model.downloadedTracks.value.isNotEmpty() }
         compose.onNodeWithText("Morning Light").performClick()
-        compose.onNodeWithText("Play downloads").assertExists()
+        compose.onNodeWithContentDescription("Play downloads", substring = true).assertExists()
+        compose.onNodeWithText("Retry").assertDoesNotExist()
         capture("blocked", wholeScreen = true)
     }
 
