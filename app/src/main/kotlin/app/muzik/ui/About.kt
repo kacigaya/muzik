@@ -6,8 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -15,16 +13,19 @@ import app.kit.theme.Space
 import app.kit.ui.AboutDeveloperRow
 import app.kit.ui.AboutLinkRow
 import app.kit.ui.AboutScreen
+import app.kit.ui.AboutWhatsNewButton
 import app.kit.ui.LicenseGroup
 import app.kit.ui.LicenseTextScreen
 import app.kit.ui.LicensesScreen
+import app.kit.ui.ProjectLinks
+import app.kit.ui.openLink
 import app.kit.ui.SettingsGroup as KitSettingsGroup
 import app.muzik.BuildConfig
 import app.muzik.R
 import app.muzik.data.LicenseKind
 import app.muzik.data.OPEN_SOURCE
 
-private const val SOURCE_URL = "https://github.com/kacigaya/muzik"
+private val LINKS = ProjectLinks("https://github.com/kacigaya/muzik", BuildConfig.VERSION_NAME)
 private const val DEVELOPER_URL = "https://github.com/kacigaya"
 
 private val GROUPS = OPEN_SOURCE.map { (kind, entries) -> LicenseGroup(kind.title, entries) }
@@ -41,16 +42,9 @@ private fun kitPadding() = PaddingValues(
     bottom = Space.S8 + LocalMiniPlayerInset.current,
 )
 
-private fun UriHandler.openLink(url: String) {
-    try {
-        openUri(url)
-    } catch (_: IllegalArgumentException) {
-    }
-}
-
 @Composable
 internal fun AboutPage(onBack: () -> Unit, openText: (LicenseTextKey) -> Unit, openLicenses: () -> Unit) {
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
     val open = painterResource(R.drawable.ic_open_in_new)
     val chevron = painterResource(R.drawable.ic_chevron_right)
     val appLicense = stringResource(R.string.about_app_license, stringResource(R.string.app_name))
@@ -62,17 +56,20 @@ internal fun AboutPage(onBack: () -> Unit, openText: (LicenseTextKey) -> Unit, o
         backLabel = stringResource(R.string.back),
         onBack = onBack,
         modifier = kitPage(),
+        action = { AboutWhatsNewButton(stringResource(R.string.about_whats_new), painterResource(R.drawable.ic_open_in_new), { openLink(context, LINKS.release) }) },
         contentPadding = kitPadding(),
     ) {
         item(key = "developer") {
             KitSettingsGroup(title = stringResource(R.string.about_developer)) {
-                AboutDeveloperRow(stringResource(R.string.developer_name), stringResource(R.string.developer_profile), open, { uri.openLink(DEVELOPER_URL) })
+                AboutDeveloperRow(stringResource(R.string.developer_name), stringResource(R.string.developer_profile), open, { openLink(context, DEVELOPER_URL) })
             }
         }
         item(key = "credits") {
             KitSettingsGroup(title = stringResource(R.string.about_credits)) {
-                AboutLinkRow(stringResource(R.string.about_source_code), stringResource(R.string.about_source_code_summary), open, { uri.openLink(SOURCE_URL) }, icon = painterResource(R.drawable.ic_code), index = 0, count = 3)
-                AboutLinkRow(appLicense, LicenseKind.GPL_3.title, chevron, { openText(LicenseTextKey(appLicense, LicenseKind.GPL_3)) }, icon = painterResource(R.drawable.ic_license), index = 1, count = 3)
+                AboutLinkRow(stringResource(R.string.about_source_code), stringResource(R.string.about_source_code_summary), open, { openLink(context, LINKS.source) }, icon = painterResource(R.drawable.ic_code), index = 0, count = 5)
+                AboutLinkRow(stringResource(R.string.about_issues), stringResource(R.string.about_issues_summary), open, { openLink(context, LINKS.issues) }, icon = painterResource(R.drawable.ic_error), index = 1, count = 5)
+                AboutLinkRow(stringResource(R.string.about_privacy), stringResource(R.string.about_privacy_summary), open, { openLink(context, LINKS.privacy) }, icon = painterResource(R.drawable.ic_info), index = 2, count = 5)
+                AboutLinkRow(appLicense, LicenseKind.GPL_3.title, chevron, { openText(LicenseTextKey(appLicense, LicenseKind.GPL_3)) }, icon = painterResource(R.drawable.ic_license), index = 3, count = 5)
                 AboutLinkRow(
                     stringResource(R.string.about_open_source),
                     stringResource(
@@ -83,8 +80,8 @@ internal fun AboutPage(onBack: () -> Unit, openText: (LicenseTextKey) -> Unit, o
                     chevron,
                     openLicenses,
                     icon = painterResource(R.drawable.ic_description),
-                    index = 2,
-                    count = 3,
+                    index = 4,
+                    count = 5,
                 )
             }
         }

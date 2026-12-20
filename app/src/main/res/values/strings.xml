@@ -10,6 +10,11 @@
     <string name="about_credits">Credits</string>
     <string name="about_source_code">Source code</string>
     <string name="about_source_code_summary" translatable="false">github.com/kacigaya/muzik</string>
+    <string name="about_whats_new">What’s new</string>
+    <string name="about_issues">Report an issue</string>
+    <string name="about_issues_summary">Bugs and ideas on GitHub</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_privacy_summary">What Muzik sends and stores</string>
     <string name="about_app_license">%1$s license</string>
     <string name="about_open_source">Open-source licenses</string>
     <string name="about_open_source_summary">%1$s · %2$s</string>
