@@ -244,6 +244,21 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.layout.onSizeChanged
+import android.view.accessibility.AccessibilityManager
 import kotlinx.serialization.Serializable
 import app.muzik.data.LicenseKind
 import kotlinx.serialization.json.Json
@@ -286,6 +301,14 @@ private val TrackListSaver = Saver<List<Track>?, String>(
 
 private val GRID = GridCells.Adaptive(360.dp)
 private val PAGE = GridCells.Fixed(1)
+private const val DOCK_SLOP_PX = 6f
+
+fun dockAfterScroll(docked: Boolean, consumed: Float, available: Float): Boolean = when {
+    consumed < -DOCK_SLOP_PX -> true
+    consumed > DOCK_SLOP_PX || available > DOCK_SLOP_PX -> false
+    else -> docked
+}
+
 @Composable
 private fun listPadding() = PaddingValues(bottom = 16.dp + LocalMiniPlayerInset.current)
 
@@ -436,6 +459,21 @@ fun MuzikRoot(model: MuzikViewModel) {
         }
     }
     LaunchedEffect(player.current == null) { if (player.current == null) nowPlaying = false }
+    var docked by remember { mutableStateOf(false) }
+    LaunchedEffect(currentScreen) { docked = false }
+    val context = LocalContext.current
+    val touchExploring = remember(context) { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
+    val dockOn = docked && floatingBar && player.current != null && !touchExploring
+    val dock = animateFloatAsState(if (dockOn) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "dock")
+    var navWidth by remember { mutableIntStateOf(0) }
+    val dockScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                docked = dockAfterScroll(docked, consumed.y, available.y)
+                return Offset.Zero
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         NavigationSuiteScaffold(
@@ -465,7 +503,7 @@ fun MuzikRoot(model: MuzikViewModel) {
             },
             containerColor = if (twoPane) paneColor else NavigationSuiteScaffoldDefaults.containerColor,
         ) {
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().nestedScroll(dockScroll)) {
                 CompositionLocalProvider(LocalMiniPlayerInset provides miniSpace + barSpace, LocalDownloadInfo provides downloadInfo) {
                     NavDisplay(
                         backStack = backStack,
@@ -547,10 +585,18 @@ fun MuzikRoot(model: MuzikViewModel) {
                         },
                     )
                 }
-                if (floatingBar) BarFade(barSpace + miniSpace, Modifier.align(Alignment.BottomCenter))
+                if (floatingBar) BarFade({ lerp(barSpace + miniSpace, barSpace, dock.value) }, Modifier.align(Alignment.BottomCenter))
                 if (player.current != null) {
                     Box(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + barSpace).height(MINI_PLAYER_HEIGHT)
+                        Modifier.align(Alignment.BottomCenter)
+                            .layout { measurable, constraints ->
+                                val docking = dock.value
+                                val start = (8.dp.toPx() + (16.dp.toPx() + navWidth - 8.dp.toPx()) * docking).roundToInt()
+                                val end = lerp(8.dp, 16.dp, docking).roundToPx()
+                                val bottom = lerp(8.dp + barSpace, barSpace - FloatingToolbarDefaults.ContainerSize, docking).roundToPx()
+                                val placeable = measurable.measure(Constraints.fixed((constraints.maxWidth - start - end).coerceAtLeast(0), MINI_PLAYER_HEIGHT.roundToPx()))
+                                layout(constraints.maxWidth, placeable.height + bottom) { placeable.place(start, 0) }
+                            }
                             .onGloballyPositioned { miniSlot = it.boundsInRoot() },
                     )
                 }
@@ -558,8 +604,20 @@ fun MuzikRoot(model: MuzikViewModel) {
                 if (floatingBar) {
                     FloatingNavBar(
                         currentTab,
-                        selectTab,
-                        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = FloatingToolbarDefaults.ScreenOffset),
+                        compact = dockOn,
+                        onSelect = { key ->
+                            if (!dockOn) selectTab(key)
+                            docked = false
+                        },
+                        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = FloatingToolbarDefaults.ScreenOffset)
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints.copy(minWidth = 0))
+                                layout(constraints.maxWidth, placeable.height) {
+                                    val center = (constraints.maxWidth - placeable.width) / 2f
+                                    placeable.place((center + (16.dp.toPx() - center) * dock.value).roundToInt(), 0)
+                                }
+                            }
+                            .onSizeChanged { navWidth = it.width },
                     )
                 }
             }
@@ -581,10 +639,15 @@ fun MuzikRoot(model: MuzikViewModel) {
 }
 
 @Composable
-private fun BarFade(height: Dp, modifier: Modifier) {
+private fun BarFade(height: () -> Dp, modifier: Modifier) {
     val surface = MaterialTheme.colorScheme.surface
     Box(
-        modifier.fillMaxWidth().height(height)
+        modifier.fillMaxWidth()
+            .layout { measurable, constraints ->
+                val side = height().roundToPx()
+                val placeable = measurable.measure(constraints.copy(minHeight = side, maxHeight = side))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
             .background(Brush.verticalGradient(0f to surface.copy(alpha = 0f), 0.6f to surface.copy(alpha = 0.45f), 1f to surface.copy(alpha = 0.75f))),
     )
 }
@@ -597,37 +660,43 @@ private fun PaneCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun FloatingNavBar(selected: NavKey?, onSelect: (NavKey) -> Unit, modifier: Modifier) {
+private fun FloatingNavBar(selected: NavKey?, compact: Boolean, onSelect: (NavKey) -> Unit, modifier: Modifier) {
     HorizontalFloatingToolbar(expanded = true, modifier = modifier, colors = FloatingToolbarDefaults.standardFloatingToolbarColors(), expandedShadowElevation = 3.dp) {
         val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
         val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val scheme = MaterialTheme.colorScheme
         for ((key, label, icon) in TABS) {
             val on = selected == key
-            val padding by animateDpAsState(if (on) 20.dp else 12.dp, spatial, label = "tab padding")
-            val container by animateColorAsState(if (on) scheme.primaryContainer else Color.Transparent, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab container")
-            val content by animateColorAsState(if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab content")
-            Row(
-                Modifier.height(48.dp).clip(CircleShape).background(container)
-                    .selectable(on, role = Role.Tab) { onSelect(key) }
-                    .semantics { contentDescription = label }
-                    .padding(horizontal = padding)
-                    .animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
-                verticalAlignment = Alignment.CenterVertically,
+            AnimatedVisibility(
+                on || !compact,
+                enter = fadeIn(effects) + expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                exit = fadeOut(effects) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
-                Icon(painterResource(icon), null, Modifier.size(24.dp), tint = content)
-                AnimatedVisibility(
-                    on,
-                    enter = fadeIn(effects) + expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
-                    exit = fadeOut(effects) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                val padding by animateDpAsState(if (on && !compact) 20.dp else 12.dp, spatial, label = "tab padding")
+                val container by animateColorAsState(if (on) scheme.primaryContainer else Color.Transparent, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab container")
+                val content by animateColorAsState(if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant, MaterialTheme.motionScheme.fastEffectsSpec(), label = "tab content")
+                Row(
+                    Modifier.height(48.dp).clip(CircleShape).background(container)
+                        .selectable(on, role = Role.Tab) { onSelect(key) }
+                        .semantics { contentDescription = if (on && compact) "$label. Show all tabs" else label }
+                        .padding(horizontal = padding)
+                        .animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelLargeEmphasized,
-                        color = content,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
-                    )
+                    Icon(painterResource(icon), null, Modifier.size(24.dp), tint = content)
+                    AnimatedVisibility(
+                        on && !compact,
+                        enter = fadeIn(effects) + expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                        exit = fadeOut(effects) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelLargeEmphasized,
+                            color = content,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
+                        )
+                    }
                 }
             }
         }
@@ -731,7 +800,7 @@ private fun LazyGridScope.tracks(
 private val MusicCollection.owner get() = subtitle.substringBefore(" · ")
 
 @Composable
-private fun PageHeader(title: String, subtitle: String, cover: @Composable () -> Unit) {
+private fun PageHeader(title: String, subtitle: String, titleModifier: Modifier = Modifier, cover: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         cover()
         Text(
@@ -740,7 +809,7 @@ private fun PageHeader(title: String, subtitle: String, cover: @Composable () ->
             textAlign = TextAlign.Center,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+            modifier = Modifier.padding(top = 20.dp).semantics { heading() }.then(titleModifier),
         )
         if (subtitle.isNotEmpty()) {
             Text(
@@ -2434,6 +2503,7 @@ private fun PlayExtra(icon: Int, label: String, enabled: Boolean = true, menu: B
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CollectionScreen(
     model: MuzikViewModel,
@@ -2454,86 +2524,163 @@ private fun CollectionScreen(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val tracks = (state as? Loadable.Ready)?.value.orEmpty()
     val haptics = LocalHapticFeedback.current
-    Screen("", onBack, actions = {
-        WithTooltip("Add all to a playlist", below = true) {
-            IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
-        }
+    MaterialTheme(colorScheme = rememberArtworkScheme(collection.thumbnail)) {
         val scheme = MaterialTheme.colorScheme
-        OutlinedToggleButton(
-            checked = following,
-            onCheckedChange = { follow ->
-                haptics.performHapticFeedback(if (follow) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                if (follow && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                model.toggleFollow(collection)
-                if (follow) notify("Following ${collection.title}. Its songs download now, and new songs download on Wi-Fi.")
-            },
-            colors = ToggleButtonDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = scheme.primary,
-                checkedContainerColor = scheme.secondaryContainer,
-                checkedContentColor = scheme.onSecondaryContainer,
-            ),
-            border = if (following) null else BorderStroke(1.dp, scheme.outlineVariant),
-            contentPadding = ButtonDefaults.SmallContentPadding,
-            modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
-        ) {
-            Icon(
-                painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
-                null,
-                Modifier.size(ButtonDefaults.SmallIconSize),
-            )
-            Text(if (following) "Following" else "Follow", Modifier.padding(start = ButtonDefaults.IconSpacing))
-        }
-    }) { modifier ->
-        LazyVerticalGrid(PAGE, modifier, contentPadding = listPadding()) {
-            full("header") {
-                val length = if (online) lengthLabel(tracks) else "${tracks.count { downloads[it.id] == DownloadState.DONE }} downloaded"
-                val songs = if (state is Loadable.Ready) listOfNotNull(count(tracks.size, "song"), length) else emptyList()
-                PageHeader(collection.title, (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · ")) {
-                    Artwork(collection.thumbnail, 240.dp)
-                }
-            }
-            when (val current = state) {
-                Loadable.Idle, Loadable.Loading -> {
-                    full("actions-loading") {
-                        PlayButtons({}, {}, loading = true) {
-                            Box(Modifier.size(ButtonDefaults.MediumContainerHeight).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
-                        }
-                    }
-                    full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
-                }
-                is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openCollection(collection) } }
-                is Loadable.Ready -> {
-                    full("actions") {
-                        PlayButtons(
-                            onPlay = { model.play(tracks) },
-                            onShuffle = { model.play(tracks.shuffled()) },
-                            enabled = tracks.isNotEmpty(),
+        val grid = rememberLazyGridState()
+        var barBottom by remember { mutableFloatStateOf(0f) }
+        var titleBottom by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+        var playBottom by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+        val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 } }
+        val titled by remember { derivedStateOf { titleBottom < barBottom } }
+        val played by remember { derivedStateOf { playBottom < barBottom } }
+        val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val pop = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+        val barColor by animateColorAsState(
+            if (scrolled) scheme.primaryContainer else scheme.primaryContainer.copy(alpha = 0f),
+            MaterialTheme.motionScheme.defaultEffectsSpec(),
+            label = "bar color",
+        )
+        val barTitle = animateFloatAsState(if (titled) 1f else 0f, pop, label = "bar title")
+        Box(Modifier.fillMaxSize().background(scheme.background)) {
+            LazyVerticalGrid(PAGE, Modifier.fillMaxSize(), state = grid, contentPadding = listPadding()) {
+                full("header") {
+                    val length = if (online) lengthLabel(tracks) else "${tracks.count { downloads[it.id] == DownloadState.DONE }} downloaded"
+                    val songs = if (state is Loadable.Ready) listOfNotNull(count(tracks.size, "song"), length) else emptyList()
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.background)))
+                            .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top))
+                            .padding(top = TopAppBarDefaults.TopAppBarExpandedHeight),
+                    ) {
+                        PageHeader(
+                            collection.title,
+                            (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · "),
+                            Modifier.onGloballyPositioned { titleBottom = it.boundsInWindow().bottom },
                         ) {
-                            PlayExtra(R.drawable.ic_download, "Download all", enabled = tracks.isNotEmpty()) {
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                model.download(tracks)
-                            }
+                            Artwork(
+                                collection.thumbnail,
+                                240.dp,
+                                Modifier.graphicsLayer {
+                                    val y = if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset.toFloat() else Float.MAX_VALUE
+                                    val shrink = 1f - 0.3f * (y / 220.dp.toPx()).coerceIn(0f, 1f)
+                                    scaleX = shrink
+                                    scaleY = shrink
+                                    alpha = 1f - ((y - 90.dp.toPx()) / 130.dp.toPx()).coerceIn(0f, 1f)
+                                    translationY = minOf(y, 220.dp.toPx()) * 0.3f
+                                    transformOrigin = TransformOrigin(0.5f, 1f)
+                                },
+                            )
                         }
                     }
-                    if (following) {
-                        full("follow-progress") {
-                            val info by LocalDownloadInfo.current
-                            val ids = tracks.mapTo(mutableSetOf()) { it.id }
-                            val batch = info.batch
-                            val active = batch?.active.orEmpty().intersect(ids)
-                            if (batch != null && active.isNotEmpty()) {
-                                DownloadBar(info.copy(batch = DownloadBatch(batch.ids.intersect(ids), active)), collection.title)
+                }
+                when (val current = state) {
+                    Loadable.Idle, Loadable.Loading -> {
+                        full("actions-loading") {
+                            PlayButtons({}, {}, loading = true) {
+                                Box(Modifier.size(ButtonDefaults.MediumContainerHeight).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
                             }
                         }
+                        full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
                     }
-                    if (tracks.isEmpty()) full("empty") { Message("This collection has no playable tracks.") }
-                    tracks(
-                        model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "collection",
-                        grouped = true, numbered = collection.kind == CollectionKind.ALBUM, owner = collection.owner,
-                    )
+                    is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openCollection(collection) } }
+                    is Loadable.Ready -> {
+                        full("actions") {
+                            Box(Modifier.onGloballyPositioned { playBottom = it.boundsInWindow().bottom }) {
+                                PlayButtons(
+                                    onPlay = { model.play(tracks) },
+                                    onShuffle = { model.play(tracks.shuffled()) },
+                                    enabled = tracks.isNotEmpty(),
+                                ) {
+                                    PlayExtra(R.drawable.ic_download, "Download all", enabled = tracks.isNotEmpty()) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                        model.download(tracks)
+                                    }
+                                }
+                            }
+                        }
+                        if (following) {
+                            full("follow-progress") {
+                                val info by LocalDownloadInfo.current
+                                val ids = tracks.mapTo(mutableSetOf()) { it.id }
+                                val batch = info.batch
+                                val active = batch?.active.orEmpty().intersect(ids)
+                                if (batch != null && active.isNotEmpty()) {
+                                    DownloadBar(info.copy(batch = DownloadBatch(batch.ids.intersect(ids), active)), collection.title)
+                                }
+                            }
+                        }
+                        if (tracks.isEmpty()) full("empty") { Message("This collection has no playable tracks.") }
+                        tracks(
+                            model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "collection",
+                            grouped = true, numbered = collection.kind == CollectionKind.ALBUM, owner = collection.owner,
+                        )
+                    }
                 }
             }
+            TopAppBar(
+                title = {
+                    Text(
+                        collection.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = barTitle.value.coerceIn(0f, 1f)
+                            translationY = (1f - barTitle.value) * 10.dp.toPx()
+                        }.clearAndSetSemantics {},
+                    )
+                },
+                navigationIcon = {
+                    if (onBack != null) WithTooltip("Back", below = true) { IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") } }
+                },
+                actions = {
+                    AnimatedVisibility(!titled, enter = fadeIn(effects), exit = fadeOut(effects)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            WithTooltip("Add all to a playlist", below = true) {
+                                IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
+                            }
+                            OutlinedToggleButton(
+                                checked = following,
+                                onCheckedChange = { follow ->
+                                    haptics.performHapticFeedback(if (follow) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                                    if (follow && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    model.toggleFollow(collection)
+                                    if (follow) notify("Following ${collection.title}. Its songs download now, and new songs download on Wi-Fi.")
+                                },
+                                colors = ToggleButtonDefaults.colors(
+                                    containerColor = Color.Transparent,
+                                    contentColor = scheme.primary,
+                                    checkedContainerColor = scheme.secondaryContainer,
+                                    checkedContentColor = scheme.onSecondaryContainer,
+                                ),
+                                border = if (following) null else BorderStroke(1.dp, scheme.outlineVariant),
+                                contentPadding = ButtonDefaults.SmallContentPadding,
+                                modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
+                            ) {
+                                Icon(
+                                    painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
+                                    null,
+                                    Modifier.size(ButtonDefaults.SmallIconSize),
+                                )
+                                Text(if (following) "Following" else "Follow", Modifier.padding(start = ButtonDefaults.IconSpacing))
+                            }
+                        }
+                    }
+                    AnimatedVisibility(played && tracks.isNotEmpty(), enter = scaleIn(pop) + fadeIn(effects), exit = scaleOut(pop) + fadeOut(effects)) {
+                        WithTooltip("Play", below = true) {
+                            FilledIconButton({ model.play(tracks) }, modifier = Modifier.padding(end = 8.dp), shapes = IconButtonDefaults.shapes()) {
+                                Icon(painterResource(R.drawable.ic_play_arrow), "Play ${collection.title}")
+                            }
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = barColor,
+                    navigationIconContentColor = scheme.onPrimaryContainer,
+                    titleContentColor = scheme.onPrimaryContainer,
+                    actionIconContentColor = scheme.onPrimaryContainer,
+                ),
+                modifier = Modifier.onGloballyPositioned { barBottom = it.boundsInWindow().bottom },
+            )
         }
     }
 }
