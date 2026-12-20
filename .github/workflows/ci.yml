@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      record:
+        description: Record new screenshot references and upload them
+        type: boolean
+        default: false
   schedule:
     - cron: '17 4 * * *'
 
@@ -41,7 +46,21 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"'
 
       - name: Test, lint, and build the debug APK
+        if: ${{ !inputs.record }}
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+
+      - name: Record screenshot references
+        if: ${{ inputs.record }}
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests 'app.muzik.ui.*ScreenshotTest' -Proborazzi.test.record=true
+
+      - name: Upload screenshot references
+        if: ${{ inputs.record }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: app/src/test/screenshots/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload reports
         if: failure()
@@ -55,7 +74,7 @@ jobs:
           retention-days: 14
 
       - name: Upload APK
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && !inputs.record
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: muzik-debug-apk

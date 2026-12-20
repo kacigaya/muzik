@@ -125,6 +125,7 @@ With the four signing variables set, run `./gradlew -Pmuzik.testBuildType=releas
 - An `AlertDialog` with a text field (`NameDialog`) never goes idle under Robolectric, so tests do not open it. Wait for Room changes with `awaitRoom`, which runs the main looper; `compose.waitUntil` alone can time out.
 - To accept an intentional visual change:
   1. Run `./gradlew :app:testDebugUnitTest --tests 'app.muzik.ui.*ScreenshotTest' -Proborazzi.test.record=true`.
+     In CI, run `gh workflow run ci.yml --ref <branch> -f record=true`, then download the `screenshots` artifact with `gh run download <run-id> -n screenshots`. CI records on x86.
   2. Inspect each changed PNG file in both themes. Recording rewrites every reference, and references from another host differ by a few pixels. Restore the files that your change does not affect.
   3. Run the normal checks again. They compare without recording.
   4. Commit the references with the change.
