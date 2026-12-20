@@ -4,6 +4,7 @@
     <string name="about_summary">Developer, source code, and licenses</string>
     <string name="about_version">Version %1$s</string>
     <string name="back">Back</string>
+    <string name="loading">Loading</string>
     <string name="about_developer">Developer</string>
     <string name="developer_name" translatable="false">Gaya KACI</string>
     <string name="developer_profile" translatable="false">github.com/kacigaya</string>
@@ -34,4 +35,21 @@
         <item quantity="one">%d open-source component</item>
         <item quantity="other">%d open-source components</item>
     </plurals>
+    <string name="settings_music">Music</string>
+    <string name="settings_library">Your library</string>
+    <string name="suggestions">Suggestions</string>
+    <string name="suggestions_summary">Mixes and suggestions</string>
+    <string name="suggestions_learns">Learns from skips</string>
+    <string name="suggestions_new_artists">Mixes in new artists</string>
+    <string name="suggestions_hidden">%1$d hidden</string>
+    <string name="save_backup">Save backup</string>
+    <string name="save_backup_summary">Liked songs, playlists, follows, and play history</string>
+    <string name="restore_backup">Restore backup</string>
+    <string name="restore_backup_summary">Merges a backup file into this library</string>
+    <string name="backup_working">Working on your backup…</string>
+    <string name="backup_note">A backup does not hold downloads. Restored follows download their new songs again.</string>
+    <string name="learn_from_skips">Learn from skips</string>
+    <string name="learn_from_skips_summary">A song you skip in the first 30 seconds counts against it.</string>
+    <string name="new_artists">Mix in new artists</string>
+    <string name="new_artists_summary">About 1 in 5 suggestions comes from an artist you haven\'t played.</string>
 </resources>

@@ -42,6 +42,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.kit.ui.Skeleton
+import app.kit.ui.Bone
+import androidx.compose.ui.res.stringResource
 import app.muzik.R
 import app.muzik.data.DownloadState
 import app.muzik.data.Track
@@ -118,12 +121,14 @@ private fun CenteredPlayButtons() {
 @Composable
 private fun ButtonBones() {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    Row(
-        Modifier.fillMaxWidth().padding(16.dp).skeleton(),
+    Skeleton(stringResource(R.string.loading), Modifier.fillMaxWidth().padding(16.dp)) {
+        Row(
+        Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     ) {
-        Box(Modifier.size(136.dp, ButtonDefaults.MediumContainerHeight).background(bone, CircleShape))
-        Box(Modifier.size(136.dp, ButtonDefaults.MediumContainerHeight).background(bone, CircleShape))
+            Box(Modifier.size(136.dp, ButtonDefaults.MediumContainerHeight).background(bone, CircleShape))
+            Box(Modifier.size(136.dp, ButtonDefaults.MediumContainerHeight).background(bone, CircleShape))
+        }
     }
 }
 

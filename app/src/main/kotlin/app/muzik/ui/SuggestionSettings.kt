@@ -39,6 +39,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.kit.ui.SettingsGroup
+import app.kit.ui.SettingsRow
+import androidx.compose.ui.res.stringResource
 import app.muzik.R
 import app.muzik.data.HiddenKind
 
@@ -50,9 +53,13 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
     var clearing by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp + LocalMiniPlayerInset.current)) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingSwitch("Learn from skips", "A song you skip in the first 30 seconds counts against it.", learnFromSkips, segmentShape(0, 2), model::setLearnFromSkips)
-            SettingSwitch("Mix in new artists", "About 1 in 5 suggestions comes from an artist you haven't played.", newArtists, segmentShape(1, 2), model::setNewArtists)
+        SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+            val toggle = { on: Boolean, set: (Boolean) -> Unit ->
+                haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                set(on)
+            }
+            SettingsRow(stringResource(R.string.learn_from_skips), summary = stringResource(R.string.learn_from_skips_summary), index = 0, count = 2, checked = learnFromSkips, onCheckedChange = { toggle(it, model::setLearnFromSkips) })
+            SettingsRow(stringResource(R.string.new_artists), summary = stringResource(R.string.new_artists_summary), index = 1, count = 2, checked = newArtists, onCheckedChange = { toggle(it, model::setNewArtists) })
         }
         Text(
             "Hidden",
@@ -115,26 +122,5 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
             },
             dismissButton = { TextButton({ clearing = false }) { Text("Cancel") } },
         )
-    }
-}
-
-@Composable
-private fun SettingSwitch(title: String, detail: String, checked: Boolean, shape: Shape, onChange: (Boolean) -> Unit) {
-    val haptics = LocalHapticFeedback.current
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape) {
-        Row(
-            Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch) {
-                haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                onChange(it)
-            }.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(checked, onCheckedChange = null)
-        }
     }
 }

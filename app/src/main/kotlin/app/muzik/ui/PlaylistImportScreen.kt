@@ -40,6 +40,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import app.muzik.data.Track
 import app.muzik.data.SongQuery
+import app.kit.ui.LoadingPane
+import androidx.compose.ui.res.stringResource
 import app.muzik.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
@@ -442,7 +444,7 @@ private fun FindSongSheet(model: MuzikViewModel, song: SongQuery, onDismiss: () 
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
         when (val state = results) {
-            Loadable.Idle, Loadable.Loading -> Loading()
+            Loadable.Idle, Loadable.Loading -> LoadingPane(stringResource(R.string.loading))
             is Loadable.Failed -> Message(state.message, "Try again") { attempt++ }
             is Loadable.Ready -> if (state.value.isEmpty()) Message("No songs found. Try other words.") else LazyColumn {
                 items(state.value, key = { it.id }) { track ->

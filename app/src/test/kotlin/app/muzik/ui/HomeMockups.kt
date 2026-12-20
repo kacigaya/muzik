@@ -44,6 +44,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.kit.ui.Skeleton
+import app.kit.ui.Bone
+import androidx.compose.ui.res.stringResource
 import app.muzik.R
 import app.muzik.data.Track
 import org.junit.Test
@@ -74,7 +77,7 @@ private fun Title(text: String, playAll: PlayAll = PlayAll.None) {
         Text(text, style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.weight(1f))
         when (playAll) {
             PlayAll.Ready -> FilledIconButton({}, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_play_arrow), "Play all suggestions") }
-            PlayAll.Bone -> Box(Modifier.padding(4.dp).size(40.dp).skeleton().background(MaterialTheme.colorScheme.surfaceContainerHighest, androidx.compose.foundation.shape.CircleShape))
+            PlayAll.Bone -> Skeleton(stringResource(R.string.loading), Modifier.padding(4.dp).size(40.dp)) { Bone(Modifier.fillMaxSize()) }
             PlayAll.None -> Unit
         }
     }
@@ -106,12 +109,14 @@ private fun MixCards() = MixRow(homeTracks.size) { index ->
 
 @Composable
 private fun MixBones() {
-    Box(Modifier.skeleton()) {
-        MixRow(4) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest))
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Bone(0.7f, 18.dp, MaterialTheme.colorScheme.surfaceContainerLow)
-                Bone(0.45f, 10.dp, MaterialTheme.colorScheme.surfaceContainerLow)
+    Skeleton(stringResource(R.string.loading)) {
+        Box {
+            MixRow(4) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest))
+                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Bone(Modifier.fillMaxWidth(0.7f).height(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow)
+                    Bone(Modifier.fillMaxWidth(0.45f).height(10.dp), color = MaterialTheme.colorScheme.surfaceContainerLow)
+                }
             }
         }
     }
@@ -142,21 +147,23 @@ private fun PickRows() {
 @Composable
 private fun PickBones() {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    Column(Modifier.padding(horizontal = 16.dp).skeleton(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        listOf(0.72f, 0.56f, 0.64f).forEachIndexed { index, width ->
-            SegmentedListItem(
-                onClick = {},
-                shapes = ListItemDefaults.segmentedShapes(index = index, count = 3),
-                leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
-                supportingContent = {
-                    Column {
-                        Line { Bone(0.5f, 12.dp, bone) }
-                        Line(MaterialTheme.typography.bodySmall) { Bone(0.4f, 10.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)) }
-                    }
-                },
-                trailingContent = { Box(Modifier.size(24.dp)) },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) { Line(MaterialTheme.typography.titleMedium) { Bone(width, 16.dp, bone) } }
+    Skeleton(stringResource(R.string.loading), Modifier.padding(horizontal = 16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            listOf(0.72f, 0.56f, 0.64f).forEachIndexed { index, width ->
+                SegmentedListItem(
+                    onClick = {},
+                    shapes = ListItemDefaults.segmentedShapes(index = index, count = 3),
+                    leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
+                    supportingContent = {
+                        Column {
+                            Line { Bone(Modifier.fillMaxWidth(0.5f).height(12.dp), color = bone) }
+                            Line(MaterialTheme.typography.bodySmall) { Bone(Modifier.fillMaxWidth(0.4f).height(10.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)) }
+                        }
+                    },
+                    trailingContent = { Box(Modifier.size(24.dp)) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                ) { Line(MaterialTheme.typography.titleMedium) { Bone(Modifier.fillMaxWidth(width).height(16.dp), color = bone) } }
+            }
         }
     }
 }
@@ -184,12 +191,14 @@ private fun RecentCards() {
 @Composable
 private fun RecentBones() {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    Row(Modifier.padding(horizontal = 16.dp).skeleton(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        repeat(3) {
-            Column(Modifier.width(144.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(144.dp).background(bone, artworkShape(144.dp)))
-                Bone(0.8f, 14.dp, bone)
-                Bone(0.55f, 10.dp, bone)
+    Skeleton(stringResource(R.string.loading), Modifier.padding(horizontal = 16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            repeat(3) {
+                Column(Modifier.width(144.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(144.dp).background(bone, artworkShape(144.dp)))
+                    Bone(Modifier.fillMaxWidth(0.8f).height(14.dp), color = bone)
+                    Bone(Modifier.fillMaxWidth(0.55f).height(10.dp), color = bone)
+                }
             }
         }
     }
@@ -214,9 +223,11 @@ class HomeMockups : MockupCase() {
     @Test fun now() = phone("1_now_loading") {
         Title("Your mixes")
         val color = MaterialTheme.colorScheme.surfaceContainerHighest
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(220.dp).skeleton(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(0.62f).fillMaxSize().background(color, MaterialTheme.shapes.extraLarge))
-            Box(Modifier.weight(0.38f).fillMaxSize().background(color, MaterialTheme.shapes.extraLarge))
+        Skeleton(stringResource(R.string.loading), Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(220.dp)) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(0.62f).fillMaxSize().background(color, MaterialTheme.shapes.extraLarge))
+                Box(Modifier.weight(0.38f).fillMaxSize().background(color, MaterialTheme.shapes.extraLarge))
+            }
         }
         Title("Suggested for you")
         TrackSkeleton(3)

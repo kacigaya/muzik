@@ -226,6 +226,13 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
+import app.kit.ui.Skeleton
+import app.kit.ui.BackCardPage
+import app.kit.ui.BackCardTransform
+import app.kit.ui.rememberBackCard
+import app.kit.ui.LoadingPane
+import app.kit.ui.Bone
+import androidx.compose.ui.res.stringResource
 import app.muzik.R
 import app.muzik.data.Artist
 import app.muzik.data.CollectionKind
@@ -1476,7 +1483,7 @@ private fun HomeScreen(
     val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     Screen("", null, leading = { Logo() }, contentScroll = bar) { modifier ->
         if (!historyLoaded) {
-            Box(modifier.padding(listPadding()), contentAlignment = Alignment.Center) { Loading() }
+            Box(modifier.padding(listPadding()), contentAlignment = Alignment.Center) { LoadingPane(stringResource(R.string.loading)) }
             return@Screen
         }
         if (!online) {
@@ -1695,8 +1702,10 @@ private fun LazyGridScope.homeSkeleton() {
     full("title-suggestions-loading") {
         SuggestedTitle { compact ->
             val width = if (compact) 40.dp else 112.dp
-            Box(Modifier.size(width = width + if (compact) 8.dp else 0.dp, height = 48.dp).skeleton(), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(width = width, height = 40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
+            Skeleton(stringResource(R.string.loading), Modifier.size(width = width + if (compact) 8.dp else 0.dp, height = 48.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = width, height = 40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
+                }
             }
         }
     }
@@ -1717,7 +1726,7 @@ private fun BoneLine(style: TextStyle, bone: @Composable () -> Unit = {}) {
 @Composable
 private fun MixSkeleton() {
     val label = MaterialTheme.colorScheme.surfaceContainerLow
-    Box(Modifier.skeleton()) {
+    Skeleton(stringResource(R.string.loading)) {
         HorizontalMultiBrowseCarousel(
             state = rememberCarouselState { MIX_TARGET },
             preferredItemWidth = 220.dp,
@@ -1728,8 +1737,8 @@ private fun MixSkeleton() {
         ) {
             Box(Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    BoneLine(MaterialTheme.typography.titleLargeEmphasized) { Bone(0.7f, 18.dp, label) }
-                    BoneLine(MaterialTheme.typography.bodySmall) { Bone(0.45f, 10.dp, label) }
+                    BoneLine(MaterialTheme.typography.titleLargeEmphasized) { Bone(Modifier.fillMaxWidth(0.7f).height(18.dp), color = label) }
+                    BoneLine(MaterialTheme.typography.bodySmall) { Bone(Modifier.fillMaxWidth(0.45f).height(10.dp), color = label) }
                 }
             }
         }
@@ -1741,18 +1750,20 @@ private val PICK_BONES = listOf(0.72f, 0.56f, 0.64f)
 @Composable
 private fun SongSkeleton(widths: List<Float>) {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    Column(Modifier.skeleton()) {
-        widths.forEachIndexed { index, width ->
-            ListItem(
-                headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(width, 16.dp, bone) } },
-                supportingContent = {
-                    BoneLine(LocalTextStyle.current) { Bone(0.5f, 12.dp, bone) }
-                },
-                leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
-                trailingContent = { Box(Modifier.size(48.dp)) },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                modifier = Modifier.padding(bottom = 2.dp).padding(horizontal = 16.dp).clip(segmentShape(index, widths.size)),
-            )
+    Skeleton(stringResource(R.string.loading)) {
+        Column {
+            widths.forEachIndexed { index, width ->
+                ListItem(
+                    headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(Modifier.fillMaxWidth(width).height(16.dp), color = bone) } },
+                    supportingContent = {
+                        BoneLine(LocalTextStyle.current) { Bone(Modifier.fillMaxWidth(0.5f).height(12.dp), color = bone) }
+                    },
+                    leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
+                    trailingContent = { Box(Modifier.size(48.dp)) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.padding(bottom = 2.dp).padding(horizontal = 16.dp).clip(segmentShape(index, widths.size)),
+                )
+            }
         }
     }
 }
@@ -1761,22 +1772,24 @@ private fun SongSkeleton(widths: List<Float>) {
 private fun PickSkeleton() {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
     val chip = MaterialTheme.colorScheme.secondaryContainer
-    Column(Modifier.skeleton()) {
-        PICK_BONES.forEachIndexed { index, width ->
-            ListItem(
-                headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(width, 16.dp, bone) } },
-                supportingContent = {
-                    Column {
-                        BoneLine(LocalTextStyle.current) { Bone(0.4f, 12.dp, bone) }
-                        Box(Modifier.padding(top = 6.dp).fillMaxWidth(PICK_CHIP_BONES[index]).background(chip, CircleShape)) {
-                            Text(" ", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 3.dp).alpha(0f))
+    Skeleton(stringResource(R.string.loading)) {
+        Column {
+            PICK_BONES.forEachIndexed { index, width ->
+                ListItem(
+                    headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(Modifier.fillMaxWidth(width).height(16.dp), color = bone) } },
+                    supportingContent = {
+                        Column {
+                            BoneLine(LocalTextStyle.current) { Bone(Modifier.fillMaxWidth(0.4f).height(12.dp), color = bone) }
+                            Box(Modifier.padding(top = 6.dp).fillMaxWidth(PICK_CHIP_BONES[index]).background(chip, CircleShape)) {
+                                Text(" ", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 3.dp).alpha(0f))
+                            }
                         }
-                    }
-                },
-                leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
-                trailingContent = { Box(Modifier.size(48.dp)) },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-            )
+                    },
+                    leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
+                    trailingContent = { Box(Modifier.size(48.dp)) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                )
+            }
         }
     }
 }
@@ -1786,14 +1799,16 @@ private val PICK_CHIP_BONES = listOf(0.62f, 0.5f, 0.34f)
 @Composable
 private fun RecentSkeleton() {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    Row(Modifier.padding(horizontal = 16.dp).skeleton(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        repeat(3) {
-            Column(Modifier.width(144.dp).padding(bottom = 8.dp)) {
-                Box(Modifier.size(144.dp).background(bone, artworkShape(144.dp)))
-                Column(Modifier.padding(top = 8.dp)) {
-                    BoneLine(MaterialTheme.typography.titleSmall) { Bone(0.8f, 14.dp, bone) }
-                    BoneLine(MaterialTheme.typography.titleSmall)
-                    BoneLine(MaterialTheme.typography.bodySmall) { Bone(0.55f, 10.dp, bone) }
+    Skeleton(stringResource(R.string.loading), Modifier.padding(horizontal = 16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            repeat(3) {
+                Column(Modifier.width(144.dp).padding(bottom = 8.dp)) {
+                    Box(Modifier.size(144.dp).background(bone, artworkShape(144.dp)))
+                    Column(Modifier.padding(top = 8.dp)) {
+                        BoneLine(MaterialTheme.typography.titleSmall) { Bone(Modifier.fillMaxWidth(0.8f).height(14.dp), color = bone) }
+                        BoneLine(MaterialTheme.typography.titleSmall)
+                        BoneLine(MaterialTheme.typography.bodySmall) { Bone(Modifier.fillMaxWidth(0.55f).height(10.dp), color = bone) }
+                    }
                 }
             }
         }
@@ -2470,24 +2485,27 @@ private fun PlayButtons(
     val face = Modifier.drawWithContent {
         if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
     }
-    FlowRow(
-        Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth().then(if (loading) Modifier.skeleton() else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
-                Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-                Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
+    val buttons = @Composable {
+        FlowRow(
+            Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
+                    Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                    Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
+                }
+                FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
+                    Icon(painterResource(secondIcon), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                    Text(secondLabel, Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
+                }
             }
-            FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
-                Icon(painterResource(secondIcon), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-                Text(secondLabel, Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
-            }
+            extra?.invoke()
         }
-        extra?.invoke()
     }
+    if (loading) Skeleton(stringResource(R.string.loading)) { buttons() } else buttons()
 }
 
 @Composable

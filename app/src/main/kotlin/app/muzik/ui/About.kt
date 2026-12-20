@@ -19,7 +19,7 @@ import app.kit.ui.LicenseTextScreen
 import app.kit.ui.LicensesScreen
 import app.kit.ui.ProjectLinks
 import app.kit.ui.openLink
-import app.kit.ui.SettingsGroup as KitSettingsGroup
+import app.kit.ui.SettingsGroup
 import app.muzik.BuildConfig
 import app.muzik.R
 import app.muzik.data.LicenseKind
@@ -60,12 +60,12 @@ internal fun AboutPage(onBack: () -> Unit, openText: (LicenseTextKey) -> Unit, o
         contentPadding = kitPadding(),
     ) {
         item(key = "developer") {
-            KitSettingsGroup(title = stringResource(R.string.about_developer)) {
+            SettingsGroup(title = stringResource(R.string.about_developer)) {
                 AboutDeveloperRow(stringResource(R.string.developer_name), stringResource(R.string.developer_profile), open, { openLink(context, DEVELOPER_URL) })
             }
         }
         item(key = "credits") {
-            KitSettingsGroup(title = stringResource(R.string.about_credits)) {
+            SettingsGroup(title = stringResource(R.string.about_credits)) {
                 AboutLinkRow(stringResource(R.string.about_source_code), stringResource(R.string.about_source_code_summary), open, { openLink(context, LINKS.source) }, icon = painterResource(R.drawable.ic_code), index = 0, count = 5)
                 AboutLinkRow(stringResource(R.string.about_issues), stringResource(R.string.about_issues_summary), open, { openLink(context, LINKS.issues) }, icon = painterResource(R.drawable.ic_error), index = 1, count = 5)
                 AboutLinkRow(stringResource(R.string.about_privacy), stringResource(R.string.about_privacy_summary), open, { openLink(context, LINKS.privacy) }, icon = painterResource(R.drawable.ic_info), index = 2, count = 5)
