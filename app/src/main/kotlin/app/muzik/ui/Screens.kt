@@ -320,7 +320,7 @@ fun MuzikRoot(model: MuzikViewModel) {
         }
     }
     val exportStatus by model.exportStatus.collectAsStateWithLifecycle()
-    val downloadInfo by model.downloadInfo.collectAsStateWithLifecycle()
+    val downloadInfo = model.downloadInfo.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) {
@@ -2072,7 +2072,7 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
                         MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary, Modifier.weight(1f),
                     ) { open(LikedKey) }
                     LibraryCard(
-                        "Downloads", LocalDownloadInfo.current.run { batch?.let { if (online) label else "Waiting for a connection" } } ?: count(downloaded.size, "song"), R.drawable.ic_download_done, MaterialShapes.Cookie4Sided.toShape(),
+                        "Downloads", LocalDownloadInfo.current.value.run { batch?.let { if (online) label else "Waiting for a connection" } } ?: count(downloaded.size, "song"), R.drawable.ic_download_done, MaterialShapes.Cookie4Sided.toShape(),
                         MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
                         MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, Modifier.weight(1f),
                     ) { open(DownloadsKey) }
@@ -2271,7 +2271,7 @@ private fun TrackListScreen(
     val states by model.downloads.collectAsStateWithLifecycle()
     val player by model.player.collectAsStateWithLifecycle()
     val queue by model.downloadQueue.collectAsStateWithLifecycle()
-    val info = LocalDownloadInfo.current
+    val info by LocalDownloadInfo.current
     val haptics = LocalHapticFeedback.current
     val busy = if (downloads) queue.filter { states[it.id] == DownloadState.QUEUED } else emptyList()
     val failed = if (downloads) queue.filter { states[it.id] == DownloadState.FAILED } else emptyList()
@@ -2518,7 +2518,7 @@ private fun CollectionScreen(
                     }
                     if (following) {
                         full("follow-progress") {
-                            val info = LocalDownloadInfo.current
+                            val info by LocalDownloadInfo.current
                             val ids = tracks.mapTo(mutableSetOf()) { it.id }
                             val batch = info.batch
                             val active = batch?.active.orEmpty().intersect(ids)

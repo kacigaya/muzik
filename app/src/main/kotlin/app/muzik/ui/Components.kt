@@ -372,8 +372,8 @@ fun TrackRow(
     val reason = pick?.reason(mix)
     val downloadInfo = LocalDownloadInfo.current
     val details = if (pick != null) track.artist else buildList {
-        if (download == DownloadState.FAILED) add(downloadInfo.reasons[track.id] ?: "Download failed")
-        if (download == DownloadState.QUEUED && !downloadInfo.online) add("Waiting for a connection")
+        if (download == DownloadState.FAILED) add(downloadInfo.value.reasons[track.id] ?: "Download failed")
+        if (download == DownloadState.QUEUED && !downloadInfo.value.online) add("Waiting for a connection")
         if (unavailable && download == null) add("Not downloaded")
         if (showArtist) add(track.artist)
         if (track.durationSeconds > 0) add(formatTime(track.durationSeconds * 1000))
@@ -430,7 +430,7 @@ fun TrackRow(
                         if (liked) Icon(painterResource(R.drawable.ic_favorite), "Liked", Modifier.size(16.dp), tint = if (playing) supporting else scheme.primary)
                         when (download) {
                             DownloadState.DONE -> Icon(painterResource(R.drawable.ic_download_done), "Downloaded", Modifier.size(16.dp))
-                            DownloadState.QUEUED -> DownloadRing(downloadInfo.progress[track.id] ?: 0f)
+                            DownloadState.QUEUED -> DownloadRing(downloadInfo.value.progress[track.id] ?: 0f)
                             DownloadState.FAILED -> Icon(painterResource(R.drawable.ic_error), "Download failed", Modifier.size(16.dp), tint = if (playing) supporting else scheme.error)
                             null -> Unit
                         }

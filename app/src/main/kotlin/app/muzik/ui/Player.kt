@@ -232,6 +232,7 @@ import kotlinx.coroutines.delay
 val MINI_PLAYER_HEIGHT = 64.dp
 private const val VIEW_BACK_PREVIEW = 0.35f
 private const val PLAYER_COVER_PX = 544
+private const val MORPH_TEXT_STEPS = 32
 
 @Composable
 private fun positionOf(model: MuzikViewModel, state: PlayerState): Long {
@@ -590,16 +591,17 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, fix: Playba
     if (titleFrom != null && titleTo != null) {
         MorphDrawn(morph, "title")
         val miniArtist = miniFitsTwoLines()
-        val measurer = rememberTextMeasurer()
+        val measurer = rememberTextMeasurer(cacheSize = 2 * (MORPH_TEXT_STEPS + 1))
         val type = MaterialTheme.typography
         Spacer(
             Modifier.fillMaxSize().drawBehind {
                 val p = morph.progress()
+                val step = (p * MORPH_TEXT_STEPS).roundToInt() / MORPH_TEXT_STEPS.toFloat()
                 val bounds = lerp(titleFrom, titleTo, p)
-                val width = Constraints.fixedWidth(bounds.width.roundToInt().coerceAtLeast(0))
+                val width = Constraints.fixedWidth(lerp(titleFrom, titleTo, step).width.roundToInt().coerceAtLeast(0))
                 val color = content()
-                val title = measurer.measure(track.title, lerp(type.titleSmallEmphasized, type.headlineMediumEmphasized, p), TextOverflow.Ellipsis, maxLines = 1, constraints = width)
-                val artist = measurer.measure(track.artist, lerp(type.bodyMedium, type.bodyLarge, p), TextOverflow.Ellipsis, maxLines = 1, constraints = width)
+                val title = measurer.measure(track.title, lerp(type.titleSmallEmphasized, type.headlineMediumEmphasized, step), TextOverflow.Ellipsis, maxLines = 1, constraints = width)
+                val artist = measurer.measure(track.artist, lerp(type.bodyMedium, type.bodyLarge, step), TextOverflow.Ellipsis, maxLines = 1, constraints = width)
                 drawText(title, color, bounds.topLeft)
                 drawText(artist, color.copy(alpha = lerp(0.75f, 0.8f, p) * if (miniArtist) 1f else p), bounds.topLeft + Offset(0f, title.size.height.toFloat()))
             },

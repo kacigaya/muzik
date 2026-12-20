@@ -352,7 +352,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
                 val connected = future.await()
                 controller = connected
                 connected.addListener(object : Player.Listener {
-                    override fun onEvents(player: Player, events: Player.Events) = sync()
+                    override fun onEvents(player: Player, events: Player.Events) =
+                        sync(events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED))
                 })
                 launch { playback.suggestions.collect { sync() } }
                 _player.map { it.playing }.distinctUntilChanged().collectLatest { playing ->
@@ -378,9 +379,10 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         pendingExport?.file?.delete()
     }
 
-    private fun sync() {
+    private fun sync(timelineChanged: Boolean = true) {
         val player = controller ?: return
-        val queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
+        val queue = _player.value.queue.takeUnless { timelineChanged || it.size != player.mediaItemCount }
+            ?: (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
         val index = if (queue.isEmpty()) -1 else player.currentMediaItemIndex
         val before = _player.value
         val step = when {
