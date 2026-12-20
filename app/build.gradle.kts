@@ -64,6 +64,24 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        localeFilters += "en"
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "DebugProbesKt.bin",
+                "META-INF/*.version",
+                "META-INF/androidx/**",
+                "core/**",
+                "google/protobuf/**",
+                "kotlin/**",
+                "org/mozilla/javascript/resources/Messages_*.properties",
+            )
+        }
+    }
+
     sourceSets {
         named("debug") {
             assets.directories.add("$projectDir/schemas")
