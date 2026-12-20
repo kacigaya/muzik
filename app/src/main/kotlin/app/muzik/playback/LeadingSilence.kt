@@ -47,7 +47,7 @@ internal class MusicRenderers(private val context: Context, private val isAltern
 }
 
 @OptIn(UnstableApi::class)
-internal val musicExtractors = ExtractorsFactory {
+internal fun musicExtractors() = ExtractorsFactory {
     arrayOf<Extractor>(
         Mp4Extractor(SubtitleParser.Factory.UNSUPPORTED),
         FragmentedMp4Extractor(SubtitleParser.Factory.UNSUPPORTED),

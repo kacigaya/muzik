@@ -325,7 +325,7 @@ class PlaybackService : MediaLibraryService() {
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         }
         val upstream = DefaultDataSource.Factory(this) { cached.createDataSource() }
-        val mediaSources = ProgressiveMediaSource.Factory(ResolvingDataSource.Factory(upstream, app.resolver::resolve), musicExtractors)
+        val mediaSources = ProgressiveMediaSource.Factory(ResolvingDataSource.Factory(upstream, app.resolver::resolve), musicExtractors())
             .setLoadErrorHandlingPolicy(object : DefaultLoadErrorHandlingPolicy() {
                 override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
                     if (loadErrorInfo.exception is AudioLookupException) return C.TIME_UNSET
