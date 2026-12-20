@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.1
+
+- The player opens and closes more smoothly.
+- Typing in Search, playing songs, and downloading do less work, so lists scroll more smoothly.
+
+Requires Android 8.0 or later. Install `muzik-2.2.1.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.2.0
 
 - More buttons give haptic feedback: removing a download or a song, deleting a playlist, the confirm button in dialogs, Save, Done, Retry, and Download all.
