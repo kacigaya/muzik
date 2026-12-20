@@ -1,6 +1,7 @@
 package app.muzik.ui
 
 import androidx.test.core.app.ApplicationProvider
+import app.kit.theme.ThemeMode
 import app.muzik.MuzikApp
 import app.muzik.data.AppUpdate
 import app.muzik.data.Artist
@@ -423,6 +424,22 @@ class ViewModelRefreshTest {
         await { model.updates.lastCheck.value is Loadable.Failed }
         assertEquals(UpdateState.None, model.updates.state.value)
         assertEquals(Loadable.Ready(start), MuzikViewModel(app).updates.lastCheck.value)
+    }
+
+    @Test
+    fun keepsTheSavedThemeAndDynamicColor() {
+        MuzikViewModel(app).apply {
+            assertEquals(ThemeMode.System, themeMode.value)
+            assertTrue(dynamicColor.value)
+            setThemeMode(ThemeMode.Dark)
+            setDynamicColor(false)
+        }
+        MuzikViewModel(app).apply {
+            assertEquals(ThemeMode.Dark, themeMode.value)
+            assertFalse(dynamicColor.value)
+        }
+        app.getSharedPreferences("appearance", 0).edit().putString("theme_mode", "Amoled").commit()
+        assertEquals(ThemeMode.System, MuzikViewModel(app).themeMode.value)
     }
 }
 

@@ -18,6 +18,13 @@
         <item quantity="other">%d components</item>
     </plurals>
     <string name="licenses">Licenses</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="dynamic_color">Dynamic color</string>
+    <string name="dynamic_color_summary">Use colors from your wallpaper</string>
     <plurals name="open_source_components">
         <item quantity="one">%d open-source component</item>
         <item quantity="other">%d open-source components</item>

@@ -40,6 +40,8 @@ import app.muzik.data.NEW_ARTISTS
 import app.muzik.data.Playlist
 import app.muzik.data.PreparedExport
 import app.muzik.data.RECOMMENDATION_PREFS
+import app.kit.theme.ThemeMode
+import app.kit.theme.setAppNightMode
 import app.muzik.data.Recommendations
 import app.muzik.data.SearchResults
 import app.muzik.data.Seed
@@ -137,6 +139,9 @@ internal suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
 fun playbackMessage(error: Throwable): String = playbackFailure(error).message
 
 private const val MAX_LYRICS_OFFSET = 30_000L
+private const val APPEARANCE_PREFS = "appearance"
+private const val THEME_MODE = "theme_mode"
+private const val DYNAMIC_COLOR = "dynamic_color"
 
 fun nextRepeatMode(mode: Int): Int = when (mode) {
     Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -208,6 +213,11 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val learnFromSkips: StateFlow<Boolean> = _learnFromSkips.asStateFlow()
     private val _newArtists = MutableStateFlow(recommendationPreferences.getBoolean(NEW_ARTISTS, true))
     val newArtists: StateFlow<Boolean> = _newArtists.asStateFlow()
+    private val appearance = app.getSharedPreferences(APPEARANCE_PREFS, Context.MODE_PRIVATE)
+    private val _themeMode = MutableStateFlow(ThemeMode.entries.firstOrNull { it.name == appearance.getString(THEME_MODE, null) } ?: ThemeMode.System)
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+    private val _dynamicColor = MutableStateFlow(appearance.getBoolean(DYNAMIC_COLOR, true))
+    val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
     private val radioCache = object : LinkedHashMap<String, List<Track>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Track>>) = size > 32
     }
@@ -547,6 +557,17 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         recommendationPreferences.edit { putBoolean(NEW_ARTISTS, on) }
         _newArtists.value = on
         refreshRecommendations()
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        appearance.edit { putString(THEME_MODE, mode.name) }
+        _themeMode.value = mode
+        setAppNightMode(app, mode)
+    }
+
+    fun setDynamicColor(on: Boolean) {
+        appearance.edit { putBoolean(DYNAMIC_COLOR, on) }
+        _dynamicColor.value = on
     }
 
     suspend fun artistPlaysThisMonth(artist: String): Int =

@@ -37,6 +37,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.kit.theme.ThemeMode
+import app.kit.ui.DynamicColorRow
+import app.kit.ui.ThemePicker
+import app.kit.ui.dynamicColorAvailable
 import app.muzik.BuildConfig
 import app.muzik.R
 
@@ -47,6 +51,8 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
     val hidden by model.hidden.collectAsStateWithLifecycle()
     val backup by model.backup.collectAsStateWithLifecycle()
     val updateCheck by model.updates.lastCheck.collectAsStateWithLifecycle()
+    val themeMode by model.themeMode.collectAsStateWithLifecycle()
+    val dynamicColor by model.dynamicColor.collectAsStateWithLifecycle()
     val busy = backup == Loadable.Loading
     val haptics = LocalHapticFeedback.current
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
@@ -62,6 +68,37 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
         }
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp + LocalMiniPlayerInset.current)) {
+        GroupLabel(stringResource(R.string.settings_appearance))
+        SettingsGroup {
+            val count = if (dynamicColorAvailable) 2 else 1
+            ThemePicker(
+                themeMode,
+                {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    model.setThemeMode(it)
+                },
+                stringResource(R.string.theme),
+                {
+                    when (it) {
+                        ThemeMode.System -> stringResource(R.string.theme_system)
+                        ThemeMode.Light -> stringResource(R.string.theme_light)
+                        ThemeMode.Dark -> stringResource(R.string.theme_dark)
+                    }
+                },
+                count = count,
+            )
+            DynamicColorRow(
+                dynamicColor,
+                {
+                    haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                    model.setDynamicColor(it)
+                },
+                stringResource(R.string.dynamic_color),
+                stringResource(R.string.dynamic_color_summary),
+                index = 1,
+                count = count,
+            )
+        }
         GroupLabel("Music")
         SettingsGroup {
             val summary = listOfNotNull(

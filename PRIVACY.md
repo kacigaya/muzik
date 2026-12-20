@@ -16,7 +16,7 @@ All these requests use HTTPS. Muzik has no account, and its code adds no device 
 ## Data stored on the phone
 
 - A database with songs, likes, playlists, follows, downloads, the saved queue, the play history with skips, and hidden suggestions.
-- Settings for playback, suggestions, lyric timing, the update check, the follow check status, and up to 10 recent searches.
+- Settings for the theme, playback, suggestions, lyric timing, the update check, the follow check status, and up to 10 recent searches.
 - Downloaded songs and their lyrics in the app's private storage. Other apps cannot read them, and uninstalling Muzik deletes them.
 - Streamed audio in a cache of up to 256 MB, and a downloaded update file until the next update check.
 - Cover images in the image disk cache.
