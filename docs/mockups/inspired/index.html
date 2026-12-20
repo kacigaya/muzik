@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik: ideas from other music apps</title>
+<style>
+html { color-scheme: light dark; }
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 400px; width: 100%; max-width: 400px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+.pal[data-theme="dark"] { --surface: #141218; --lowest: #0F0D13; --low: #1D1B20; --cont: #211F26; --conthi: #2B2930; --on: #E6E0E9; --onv: #CAC4D0; --p: #D0BCFF; --onp: #381E72; --pc: #4F378B; --onpc: #EADDFF; --sc: #4A4458; --onsc: #E8DEF8; --tc: #633B48; --ontc: #FFD8E4; --outline: #938F99; --scrim: rgb(0 0 0 / .55); --isurf: #E6E0E9; --ion: #322F35; --ip: #6750A4; --danger: #F2B8B5; }
+.pal[data-theme="light"] { --surface: #FEF7FF; --lowest: #FFFFFF; --low: #F7F2FA; --cont: #F3EDF7; --conthi: #ECE6F0; --on: #1D1B20; --onv: #49454F; --p: #6750A4; --onp: #FFFFFF; --pc: #EADDFF; --onpc: #4F378B; --sc: #E8DEF8; --onsc: #1D192B; --tc: #FFD8E4; --ontc: #633B48; --outline: #79747E; --scrim: rgb(255 255 255 / .6); --isurf: #322F35; --ion: #F5EFF7; --ip: #D0BCFF; --danger: #B3261E; }
+.pal { position: relative; overflow: hidden; background: var(--surface); color: var(--on); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font-size: 14px; line-height: 20px; }
+:where(.pal) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pal :focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
+.pal svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.pal [hidden] { display: none !important; }
+.pal [aria-disabled="true"] { opacity: .38; cursor: default; }
+.boot * { transition: none !important; animation: none !important; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grow { flex: 1; min-width: 0; }
+.sub { color: var(--onv); }
+
+.art { flex: none; background-color: #2B2930; background-image: linear-gradient(to bottom, transparent 70%, rgb(255 255 255 / .22) 70% 72%, transparent 72% 78%, rgb(255 255 255 / .22) 78% 80%, transparent 80% 86%, rgb(255 255 255 / .22) 86% 88%, transparent 88%), radial-gradient(circle at 62% 36%, var(--sun) 0 19%, transparent 20%), linear-gradient(160deg, var(--a1), var(--a2)); }
+.dawn { --sun: #FFE08A; --a1: #F0A04B; --a2: #C8553D; }
+.tide { --sun: #8DE4EC; --a1: #1F6E8C; --a2: #0E2A47; }
+.boats { --sun: #2F4B26; --a1: #E6DCA0; --a2: #B7C27A; }
+.lanterns { --sun: #FF7A59; --a1: #4A1D6B; --a2: #1D0B33; }
+.ember { --sun: #FFD3A1; --a1: #8C3B2E; --a2: #3A1410; }
+.glass { --sun: #C9F2FF; --a1: #4F7CAC; --a2: #1B2F4D; }
+.moss { --sun: #E9F5C8; --a1: #5E7D3A; --a2: #1F3317; }
+
+#phone { width: 100%; height: 760px; border-radius: 32px; border: 1px solid var(--border, #8884); }
+.scene { position: absolute; inset: 0; display: none; flex-direction: column; }
+.scene.on { display: flex; }
+.top { height: 64px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; }
+.top h1 { margin: 0 8px; font-size: 32px; line-height: 40px; font-weight: 700; }
+.top > b { margin: 0 8px; font-size: 22px; line-height: 28px; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 184px; scrollbar-width: none; }
+h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+.big { margin: 0 16px 16px; font-size: 32px; line-height: 40px; font-weight: 700; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; }
+.sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 24px 16px 12px; min-height: 32px; }
+
+.row { display: flex; align-items: center; min-height: 72px; padding-right: 4px; }
+.rmain { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 16px; padding: 8px 0 8px 16px; text-align: left; touch-action: pan-y; }
+.rmain .art { width: 56px; height: 56px; border-radius: 12px; }
+.txt { display: block; flex: 1; min-width: 0; }
+.txt b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.det { display: flex; align-items: center; gap: 4px; }
+.det svg { width: 16px; height: 16px; }
+.det .lk { color: var(--p); }
+.det .clip { flex: 1; min-width: 0; }
+.row.now, .row.picked { background: var(--sc); color: var(--onsc); }
+.row.now .sub, .row.now .det .lk, .row.picked .sub, .row.picked .det .lk { color: inherit; }
+.ck { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; background: color-mix(in srgb, var(--p) 84%, transparent); color: var(--onp); }
+.seglist { margin: 0 16px; display: grid; gap: 2px; }
+.seglist > * { background: var(--cont); border-radius: 4px; overflow: hidden; }
+.seglist > :first-child { border-radius: 20px 20px 4px 4px; }
+.seglist > :last-child { border-radius: 4px 4px 20px 20px; }
+.seglist > :only-child { border-radius: 20px; }
+.lrow { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 8px 16px; text-align: left; }
+.lrow .art, .lrow .quad, .lrow .blobs { width: 56px; height: 56px; border-radius: 12px; flex: none; }
+.quad { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; background: var(--sc); flex: none; }
+.quad > .art { width: auto !important; height: auto !important; border-radius: 0 !important; aspect-ratio: 1; }
+.blobs { display: grid; place-items: center; background: var(--sc); color: var(--onsc); flex: none; }
+.blobs.liked { background: var(--tc); color: var(--ontc); }
+
+.head { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 16px; }
+.head > :first-child { width: 200px; height: 200px; border-radius: 28px; }
+.head > .blobs svg { width: 64px; height: 64px; }
+.head b { margin-top: 16px; font-size: 32px; line-height: 40px; font-weight: 700; }
+.head .sub { font-size: 16px; line-height: 24px; }
+.empty { padding: 32px; text-align: center; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px; }
+.tile { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 28px; background: var(--sc); color: var(--onsc); text-align: left; }
+.tile.liked { background: var(--tc); color: var(--ontc); }
+.tile b { display: block; font-weight: 600; }
+.tile span { display: block; font-size: 12px; line-height: 16px; }
+.mixes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; }
+.mix { display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0; }
+.mix .art { width: 100%; aspect-ratio: 1; border-radius: 28px; }
+.mix b { font-size: 16px; line-height: 24px; font-weight: 500; }
+
+.btn { height: 40px; padding: 0 16px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.btn svg { width: 20px; height: 20px; }
+.btn.fill { background: var(--p); color: var(--onp); }
+.btn.text { color: var(--p); padding: 0 12px; }
+.pbtns { display: flex; gap: 12px; padding: 16px; align-items: center; justify-content: center; }
+.pbtns[inert] { opacity: .38; }
+.wide { flex: 1 1 0; max-width: 168px; height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 500; background: var(--p); color: var(--onp); white-space: nowrap; transition: border-radius var(--fs-ms) var(--fs); }
+.wide.tonal, .pbtns .ib { background: var(--sc); color: var(--onsc); }
+.pbtns .ib { width: 56px; height: 56px; border-radius: 28px; transition: border-radius var(--fs-ms) var(--fs); }
+.wide:active, .pbtns .ib:active { border-radius: 12px; }
+
+/* 1. Pins: compact tiles above the mixes */
+.pins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 16px 0; }
+.pin { display: flex; align-items: center; gap: 12px; min-height: 56px; padding-right: 12px; border-radius: 16px; overflow: hidden; background: var(--conthi); text-align: left; touch-action: pan-y; transition: scale var(--fs-ms) var(--fs); }
+.pin:active { scale: .96; }
+.pin > :first-child { width: 56px; height: 56px; border-radius: 0; align-self: stretch; }
+.pin b { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fresh.pin, .fresh.ck { animation: pop var(--fs-ms) var(--fs); }
+@keyframes pop { from { scale: .5; opacity: 0; } }
+
+/* 2. Listening stats */
+.statc { display: flex; align-items: center; gap: 16px; width: calc(100% - 32px); margin: 8px 16px 0; padding: 16px; border-radius: 28px; background: var(--pc); color: var(--onpc); text-align: left; }
+.statc b { display: block; font-size: 16px; line-height: 24px; font-weight: 600; }
+.grp { display: flex; gap: 2px; margin: 0 16px; }
+.grp button { flex: 1; min-height: 48px; border-radius: 8px; background: var(--sc); color: var(--onsc); font-weight: 500; transition: border-radius var(--fs-ms) var(--fs); }
+.grp button:first-child { border-radius: 24px 8px 8px 24px; }
+.grp button:last-child { border-radius: 8px 24px 24px 8px; }
+.grp button:active { border-radius: 4px; }
+.grp button[aria-pressed="true"] { border-radius: 24px; background: var(--p); color: var(--onp); }
+.grp .fresh { animation: grp var(--fs-ms) var(--fs); }
+@keyframes grp { from { border-radius: 8px; } }
+.hero { position: relative; overflow: hidden; margin: 16px 16px 0; padding: 24px; min-height: 168px; border-radius: 28px; background: var(--pc); color: var(--onpc); }
+.hero b { display: block; font-size: 57px; line-height: 64px; font-weight: 700; letter-spacing: -.25px; }
+.hero span { display: block; font-size: 22px; line-height: 28px; }
+.hero small { display: block; margin-top: 16px; font-size: 14px; line-height: 20px; }
+.hero .cookie { position: absolute; right: -28px; bottom: -28px; width: 148px; height: 148px; }
+.hero > :not(.cookie) { position: relative; }
+.rank { width: 16px; flex: none; text-align: center; font-size: 16px; font-weight: 700; color: var(--p); }
+.lrow.tops { background-image: linear-gradient(to right, color-mix(in srgb, var(--p) 16%, transparent) calc(var(--w) * 1%), transparent 0); }
+.arts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 16px; text-align: center; }
+.arts .art { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 8px; }
+.arts b { font-weight: 600; }
+.days { display: flex; align-items: flex-end; gap: 8px; margin: 0 16px; padding: 16px; border-radius: 28px; background: var(--cont); }
+.day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; }
+.day i { width: 100%; border-radius: 8px; background: var(--sc); }
+.day.peak i { background: var(--p); }
+.day.peak small { font-weight: 700; color: var(--p); }
+.day small { min-height: 16px; }
+
+/* Bottom chrome: page fade, mini player, tab bar, and the selection toolbar that replaces them */
+#chrome { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+#chrome > :not(#fade) { pointer-events: auto; transition: translate var(--ds-ms) var(--ds); }
+#fade { position: absolute; left: 0; right: 0; bottom: 0; height: 208px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 75%, transparent) 62%); }
+#mini { position: absolute; left: 8px; right: 8px; bottom: 92px; height: 64px; border-radius: 16px; background: var(--pc); color: var(--onpc); overflow: hidden; display: flex; align-items: center; padding-right: 4px; }
+#mini::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--f, 0%); background: var(--p); border-radius: 2px; }
+#mini .sub { color: inherit; }
+.mopen { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; text-align: left; }
+.mopen .art { width: 48px; height: 48px; border-radius: 12px; }
+#nav, #tools { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; height: 64px; border-radius: 32px; display: flex; align-items: center; gap: 4px; padding: 0 8px; box-shadow: 0 3px 8px rgb(0 0 0 / .25); }
+#nav { background: var(--conthi); }
+.tab { height: 48px; min-width: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; }
+.tab span { display: none; font-weight: 500; }
+.tab[aria-current="page"] { background: var(--pc); color: var(--onpc); padding: 0 16px; }
+.tab[aria-current="page"] span { display: inline; }
+#tools { background: var(--pc); color: var(--onpc); translate: -50% 160px; }
+#tools .fillb { background: var(--p); color: var(--onp); }
+.sel #tools { translate: -50% 0; }
+.sel #nav { translate: -50% 160px; }
+.sel #mini { translate: 0 240px; }
+#snack { position: absolute; left: 8px; right: 8px; bottom: 164px; z-index: 9; min-height: 48px; padding: 4px 8px 4px 16px; border-radius: 4px; background: var(--isurf); color: var(--ion); display: flex; align-items: center; gap: 8px; opacity: 0; transition: opacity .15s linear; pointer-events: none; }
+#snack.on { opacity: 1; pointer-events: auto; }
+#snack span { flex: 1; padding: 10px 0; }
+#snack .btn { color: var(--ip); }
+.open #snack, .sheeted #snack { bottom: 16px; }
+.picking-songs #snack { bottom: 96px; }
+
+/* Player */
+#player { display: flex; z-index: 5; padding-bottom: 16px; background: linear-gradient(var(--scrim), var(--scrim)), linear-gradient(160deg, var(--a1, #444), var(--a2, #222)); transition: translate var(--ds-ms) var(--ds), visibility 0s; }
+#player::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 48px; background: var(--surface); }
+#player.closed { translate: 0 100%; visibility: hidden; transition: translate var(--ds-ms) var(--ds), visibility 0s linear var(--ds-ms); }
+#player .sub { color: inherit; }
+.ptop { height: 56px; flex: none; display: flex; align-items: center; padding: 0 8px; }
+.pcw { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 32px; }
+.pcover { height: 100%; max-height: 336px; max-width: 100%; aspect-ratio: 1; border-radius: 28px; }
+.pcover.paused { scale: .86; }
+.ptitle { display: flex; align-items: center; gap: 4px; padding: 16px 12px 0 24px; flex: none; }
+.ptitle b { font-size: 22px; line-height: 28px; font-weight: 700; }
+.ptitle .sub { font-size: 16px; line-height: 24px; }
+.seek { padding: 8px 24px 0; flex: none; }
+.sbar { display: block; padding: 8px 0; cursor: pointer; border-radius: 8px; }
+.sbar svg { width: 100%; height: 16px; overflow: visible; }
+.wv, .wt { fill: none; stroke-width: 4; stroke-linecap: round; }
+.wv { stroke: var(--p); }
+.wt { stroke: color-mix(in srgb, var(--on) 24%, transparent); }
+.times { display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; }
+.trans { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 24px 12px; flex: none; }
+.side, .bigp { display: grid; place-items: center; transition: border-radius var(--fs-ms) var(--fs), scale var(--fs-ms) var(--fs); }
+.side { width: 72px; height: 64px; border-radius: 32px; background: var(--pc); color: var(--onpc); }
+.bigp { width: 112px; height: 80px; border-radius: 40px; background: var(--p); color: var(--onp); }
+.bigp.on { border-radius: 24px; }
+.bigp svg { width: 36px; height: 36px; }
+.side:active, .bigp:active { scale: .94; }
+.prow { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; flex: none; }
+.tg { transition: border-radius var(--fs-ms) var(--fs); }
+.tg[aria-pressed="true"] { background: var(--p); color: var(--onp); border-radius: 16px; }
+.ghost { display: flex; gap: 4px; }
+.ghost button { height: 48px; padding: 0 16px; border-radius: 24px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.ghost button > * { opacity: .72; }
+.ghost [aria-pressed="true"] { background: color-mix(in srgb, var(--on) 12%, transparent); }
+.ghost [aria-pressed="true"] > * { opacity: 1; }
+.phead { display: flex; align-items: center; gap: 16px; padding: 0 16px 8px 24px; flex: none; }
+.phead .art { width: 56px; height: 56px; border-radius: 12px; }
+.pplay { width: 56px; height: 56px; border-radius: 28px; background: var(--p); color: var(--onp); }
+.qv { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px; scrollbar-width: none; }
+.qv h2, .qv p { margin: 8px 16px; }
+
+/* 4. Next up row */
+.peek { display: flex; align-items: center; gap: 12px; margin: 0 24px 4px; min-height: 56px; padding: 8px 20px 8px 8px; border-radius: 28px; background: color-mix(in srgb, var(--on) 10%, transparent); text-align: left; flex: none; }
+.peek .art, .peek .blobs { width: 40px; height: 40px; border-radius: 20px; }
+.peek small { display: block; font-size: 12px; line-height: 16px; font-weight: 500; }
+.peek b { font-weight: 600; }
+
+/* 3. Lyrics, lyric selection, and the share card */
+.ly { flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 120px 12px; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+.ln { display: block; width: 100%; text-align: left; padding: 8px 12px; border-radius: 12px; font-size: 24px; line-height: 32px; font-weight: 700; color: color-mix(in srgb, var(--on) 55%, transparent); touch-action: pan-y; }
+.ln.cur, .picking .ln { color: var(--on); }
+.ln.sel { background: var(--pc); color: var(--onpc); }
+.ltools { align-self: center; height: 64px; border-radius: 32px; display: flex; align-items: center; gap: 12px; padding: 0 8px; background: var(--pc); color: var(--onpc); flex: none; box-shadow: 0 3px 8px rgb(0 0 0 / .25); }
+.ltools .btn { height: 48px; border-radius: 24px; padding: 0 20px; }
+.ltools.fresh { animation: rise var(--fs-ms) var(--fs); }
+@keyframes rise { from { translate: 0 80px; } }
+.card { margin: 0 24px; padding: 24px; border-radius: 28px; color: #fff; background: linear-gradient(rgb(0 0 0 / .3), rgb(0 0 0 / .6)), linear-gradient(160deg, var(--a1), var(--a2)); }
+.card p { margin: 0 0 4px; font-size: 22px; line-height: 28px; font-weight: 700; }
+.card small { display: block; font-size: 14px; line-height: 20px; font-weight: 500; }
+.card .n { display: block; font-size: 57px; line-height: 64px; font-weight: 700; }
+.card ol { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 16px; line-height: 24px; font-weight: 500; }
+.card footer { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
+.card footer .art { width: 40px; height: 40px; border-radius: 8px; }
+.card footer b { display: block; }
+.card em { font-style: normal; font-weight: 700; letter-spacing: .5px; }
+
+#scrim { position: absolute; inset: 0; z-index: 6; background: rgb(0 0 0 / .32); }
+#sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 7; border-radius: 28px 28px 0 0; background: var(--cont); color: var(--on); padding: 8px 0 16px; animation: rise var(--ds-ms) var(--ds); }
+#sheet > i { display: block; width: 32px; height: 4px; border-radius: 2px; background: var(--onv); opacity: .4; margin: 14px auto; }
+#sheet header { display: flex; align-items: center; gap: 16px; padding: 0 24px 12px; border-bottom: 1px solid color-mix(in srgb, var(--outline) 40%, transparent); margin-bottom: 8px; }
+#sheet header > :first-child { width: 48px; height: 48px; border-radius: 12px; }
+#sheet header div { flex: 1; min-width: 0; }
+#sheet header b { font-size: 16px; line-height: 24px; }
+.act { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 8px 24px; text-align: left; font-size: 16px; }
+.act .new { margin-left: auto; font-size: 12px; line-height: 16px; padding: 2px 8px; border-radius: 8px; background: var(--tc); color: var(--ontc); }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground, GrayText); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground, GrayText); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg label { position: relative; }
+.seg span { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; color: var(--foreground, CanvasText); border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); border-color: var(--foreground, CanvasText); }
+.seg input:focus-visible + span, .prop input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.prop { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border, #8886); }
+.prop input { width: 20px; height: 20px; margin: 0; flex: none; cursor: pointer; }
+.prop label { display: block; font-weight: 600; cursor: pointer; }
+.prop p { margin: 4px 0 0; color: var(--muted-foreground, GrayText); }
+.prop p b { font-weight: 600; color: var(--foreground, CanvasText); }
+.prop > div { min-width: 0; }
+.prop code { font-size: 12px; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .pal * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <section id="phone" class="pal boot" data-theme="dark" aria-label="Muzik phone mockup">
+      <div class="scene" data-scene="home"></div>
+      <div class="scene" data-scene="library"></div>
+      <div class="scene" data-scene="list"></div>
+      <div class="scene" data-scene="stats"></div>
+      <div id="chrome"><div id="fade"></div><div id="mini"></div><nav id="nav" aria-label="Main"></nav><div id="tools" role="toolbar" aria-label="Selected songs"></div></div>
+      <div class="scene closed" id="player" role="dialog" aria-label="Player"></div>
+      <div id="scrim" data-act="closesheet" hidden></div>
+      <div id="sheet" role="dialog" aria-label="Menu" hidden></div>
+      <div id="snack" role="status"></div>
+    </section>
+  </div>
+
+  <div class="panel">
+    <p class="hint">Five ideas from other music apps, drawn with Material 3 Expressive. Each switch turns one on; with all switches off the phone shows the app today. Long-press works with touch, a held mouse button, or a right-click.</p>
+    <div class="bar">
+      <div class="pair"><span>Show</span><div class="seg"><label><input type="radio" name="mode" value="today"><span>Today</span></label><label><input type="radio" name="mode" value="all" checked><span>All ideas</span></label></div></div>
+      <div class="pair"><span>Theme</span><div class="seg"><label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label></div></div>
+    </div>
+    <div class="bar">
+      <div class="pair"><span>Screen</span><div class="seg" id="screens"></div></div>
+    </div>
+    <div id="props"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+const ICONS = {
+  add_to_queue: 'M2.8 6c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2zM17.5 13.8c0.66 0 1.2 0.54 1.2 1.2v1.8h1.8c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-1.8v1.8c0 0.66-0.54 1.2-1.2 1.2-0.66 0-1.2-0.54-1.2-1.2v-1.8h-1.8c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h1.8v-1.8c0-0.66 0.54-1.2 1.2-1.2z',
+  arrow_back: 'M20.7 12c0 0.66-0.54 1.2-1.2 1.2h-12.1l4.45 4.45c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-6.5-6.5c-0.47-0.47-0.47-1.23 0-1.7l6.5-6.5c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.45 4.45h12.1c0.66 0 1.2 0.54 1.2 1.2z',
+  check: 'M9 16.2l-4.2-4.2-1.4 1.4 5.6 5.6 12-12-1.4-1.4z',
+  close: 'M5.65 5.65c0.47-0.47 1.23-0.47 1.7 0l4.65 4.65 4.65-4.65c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.65 4.65 4.65 4.65c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-4.65-4.65-4.65 4.65c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4.65-4.65-4.65-4.65c-0.47-0.47-0.47-1.23 0-1.7z',
+  delete: 'M7.33 8l9.34 0c0.39 0 0.77 0.17 1.03 0.46 0.27 0.29 0.4 0.68 0.36 1.07l-0.81 8.97c-0.03 0.33-0.17 0.63-0.41 0.86l-1.23 1.23c-0.26 0.26-0.62 0.41-0.99 0.41l-5.24 0c-0.37 0-0.73-0.15-0.99-0.41l-1.23-1.23c-0.23-0.23-0.37-0.54-0.41-0.86l-0.81-8.97c-0.04-0.39 0.1-0.78 0.36-1.07 0.27-0.29 0.64-0.46 1.03-0.46zM2.8 5c0-0.66 0.54-1.2 1.2-1.2h5.5v-0.1c0-0.66 0.54-1.2 1.2-1.2h2.6c0.66 0 1.2 0.54 1.2 1.2v0.1h5.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM11.1 11.2c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v6.4c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9zM14.7 11.2c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v6.4c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9z',
+  download: 'M12 2.3c0.66 0 1.2 0.54 1.2 1.2v7.6l2.45-2.45c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.5 4.5c-0.47 0.47-1.23 0.47-1.7 0l-4.5-4.5c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.45 2.45v-7.6c0-0.66 0.54-1.2 1.2-1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  download_done: 'M6.15 9.15c0.47-0.47 1.23-0.47 1.7 0l2.65 2.65 6.15-6.15c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-7 7c-0.47 0.47-1.23 0.47-1.7 0l-3.5-3.5c-0.47-0.47-0.47-1.23 0-1.7zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  expand_more: 'M6.15 9.15c0.47-0.47 1.23-0.47 1.7 0l4.15 4.15 4.15-4.15c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-5 5c-0.47 0.47-1.23 0.47-1.7 0l-5-5c-0.47-0.47-0.47-1.23 0-1.7z',
+  favorite: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92z',
+  favorite_outline: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92zM17.21 5.97l-0.62-0.19-0.73-0.07-0.72 0.03-0.44 0.09-0.3 0.14-0.49 0.4c-0.04 0.03-0.07 0.06-0.12 0.09-0.04 0.03-0.08 0.06-0.12 0.08l-0.17 0.12c-0.11 0.07-0.22 0.14-0.34 0.19-0.12 0.05-0.24 0.1-0.37 0.13l-0.12 0.03c-0.16 0.05-0.32 0.08-0.49 0.09-0.17 0.01-0.33 0-0.5-0.02l-0.12-0.02c-0.14-0.02-0.27-0.04-0.4-0.09-0.13-0.04-0.26-0.1-0.38-0.16l-0.16-0.07c-0.06-0.03-0.12-0.06-0.17-0.1-0.06-0.03-0.11-0.07-0.17-0.11l-0.58-0.41-0.45-0.23-0.5-0.13-0.64-0.05-0.7 0.07-0.62 0.19-0.56 0.31-0.49 0.4-0.41 0.5-0.31 0.56-0.19 0.62-0.07 0.67 0.07 0.67 0.2 0.63 0.31 0.57 0.48 0.58 6.18 6.18 6.2-6.19 0.47-0.58 0.31-0.57 0.19-0.61 0.07-0.67-0.07-0.68-0.19-0.62-0.31-0.56-0.41-0.5-0.49-0.4z',
+  home: 'M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z',
+  ios_share: 'M12 14.7c-0.66 0-1.2-0.54-1.2-1.2v-7.1l-1.95 1.95c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4-4c0.12-0.12 0.25-0.2 0.39-0.26 0.14-0.06 0.3-0.09 0.46-0.09 0.16 0 0.32 0.03 0.46 0.09 0.14 0.06 0.27 0.15 0.39 0.26l4 4c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-1.95-1.95v7.1c0 0.66-0.54 1.2-1.2 1.2zM9.7 10c0 0.66-0.54 1.2-1.2 1.2h-1c-0.45-0.05-0.62 0.08-0.92 0.38-0.3 0.3-0.43 0.47-0.38 0.92v5.5c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h9c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-5.5c0.05-0.45-0.08-0.62-0.38-0.92-0.3-0.3-0.47-0.43-0.92-0.38h-1c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h1c0.94 0.05 2.01 0.48 2.62 1.08 0.6 0.6 1.03 1.68 1.08 2.62v5.5c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-9c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-5.5c0.05-0.94 0.48-2.01 1.08-2.62 0.6-0.6 1.68-1.03 2.62-1.08h1c0.66 0 1.2 0.54 1.2 1.2z',
+  library_music: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z',
+  lyrics: 'M5 17.86c-1.45-0.43-2.5-1.77-2.5-3.36v-8.5c0-1.93 1.57-3.5 3.5-3.5h12c1.93 0 3.5 1.57 3.5 3.5v8.5c0 1.93-1.57 3.5-3.5 3.5h-9.18l-2.48 2.27c-0.23 0.21-0.57 0.27-0.86 0.14-0.29-0.13-0.48-0.42-0.48-0.73zM10.6 11.13c-1.36 0-2.46 1.1-2.46 2.47 0 1.36 1.1 2.46 2.46 2.46 1.05 0 1.95-0.66 2.3-1.58 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.13z',
+  more_vert: 'M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z',
+  music_note: 'M4.5 17c0-2.21 1.79-4 4-4 0.73 0 1.41 0.19 2 0.54v-9.54c0-0.42 0.22-0.8 0.57-1.02 0.36-0.22 0.8-0.24 1.17-0.05l6.3 3.2c0.59 0.3 0.83 1.02 0.53 1.61-0.3 0.59-1.02 0.83-1.61 0.53l-4.56-2.31v11.04c0 0.41-0.21 0.78-0.52 0.99-0.44 1.73-2.01 3.01-3.88 3.01-2.21 0-4-1.79-4-4z',
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+  play_arrow: 'M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z',
+  playlist_add: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM15.4 6c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v2.6l-2.6 0c-0.5 0-0.9 0.4-0.9 0.9 0 0.5 0.4 0.9 0.9 0.9h2.6v2.6c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9v-2.6l2.6 0c0.5 0 0.9-0.4 0.9-0.9 0-0.5-0.4-0.9-0.9-0.9h-2.6z',
+  queue_music: 'M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  queue_play_next: 'M14.5 19.93v-3.86c0-0.43 0.23-0.82 0.6-1.04 0.37-0.21 0.83-0.22 1.2 0l3.38 1.93c0.37 0.21 0.6 0.61 0.6 1.04 0 0.43-0.23 0.83-0.6 1.04l-3.38 1.93c-0.37 0.21-0.83 0.21-1.2 0-0.37-0.21-0.6-0.61-0.6-1.04zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  repeat: 'M4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+  search: 'M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z',
+  settings: 'M4.04 10.98l-0.6-0.25c-0.56-0.23-0.83-0.88-0.6-1.44l0.77-1.85c0.23-0.56 0.88-0.83 1.43-0.59l0.61 0.25c0.24 0.09 0.46 0.1 0.65 0.07 0.21-0.04 0.41-0.14 0.56-0.31 0.16-0.16 0.26-0.35 0.31-0.56 0.04-0.19 0.02-0.41-0.07-0.65l-0.25-0.61c-0.23-0.56 0.03-1.2 0.59-1.43l1.85-0.77c0.56-0.23 1.2 0.03 1.44 0.6l0.25 0.61c0.11 0.23 0.25 0.4 0.41 0.5 0.18 0.12 0.39 0.19 0.61 0.19 0.22 0 0.43-0.07 0.61-0.19 0.16-0.11 0.3-0.28 0.41-0.51l0.25-0.6c0.23-0.56 0.88-0.83 1.44-0.6l1.85 0.77c0.56 0.23 0.83 0.88 0.59 1.43l-0.25 0.61c-0.09 0.24-0.1 0.46-0.07 0.65 0.04 0.21 0.14 0.41 0.31 0.56 0.16 0.16 0.35 0.26 0.56 0.31 0.19 0.04 0.41 0.02 0.65-0.07l0.61-0.25c0.56-0.23 1.2 0.03 1.43 0.59l0.77 1.85c0.23 0.56-0.03 1.2-0.6 1.44l-0.61 0.25c-0.23 0.11-0.4 0.25-0.5 0.41-0.12 0.18-0.19 0.39-0.19 0.61 0 0.22 0.07 0.43 0.19 0.61 0.11 0.16 0.28 0.3 0.51 0.41l0.6 0.25c0.56 0.23 0.83 0.88 0.6 1.44l-0.77 1.85c-0.23 0.56-0.88 0.83-1.43 0.59l-0.61-0.25c-0.24-0.09-0.46-0.1-0.65-0.07-0.21 0.04-0.41 0.14-0.56 0.31-0.16 0.16-0.26 0.35-0.31 0.56-0.04 0.19-0.02 0.41 0.07 0.65l0.25 0.61c0.23 0.56-0.03 1.2-0.59 1.43l-1.85 0.77c-0.56 0.23-1.2-0.03-1.44-0.6l-0.25-0.61c-0.11-0.23-0.25-0.4-0.41-0.5-0.18-0.12-0.39-0.19-0.61-0.19-0.22 0-0.43 0.07-0.61 0.19-0.16 0.11-0.3 0.28-0.41 0.51l-0.25 0.6c-0.23 0.56-0.88 0.83-1.44 0.6l-1.85-0.77c-0.56-0.23-0.83-0.88-0.59-1.43l0.25-0.61c0.09-0.24 0.1-0.46 0.07-0.65-0.04-0.21-0.14-0.41-0.31-0.56-0.16-0.16-0.35-0.26-0.56-0.31-0.19-0.04-0.41-0.02-0.65 0.07l-0.61 0.25c-0.56 0.23-1.2-0.03-1.43-0.59l-0.77-1.85c-0.23-0.56 0.03-1.2 0.6-1.44l0.61-0.25c0.23-0.11 0.4-0.25 0.5-0.41 0.12-0.18 0.19-0.39 0.19-0.61 0-0.22-0.07-0.43-0.19-0.61-0.11-0.16-0.28-0.3-0.51-0.41zM12 9.2c-1.55 0-2.8 1.25-2.8 2.8 0 1.55 1.25 2.8 2.8 2.8 1.55 0 2.8-1.25 2.8-2.8 0-1.55-1.25-2.8-2.8-2.8z',
+  shuffle: 'M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z',
+  skip_next: 'M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  skip_previous: 'M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  chevron_right: 'S:M9.5 6l6 6-6 6',
+  insights: 'S:M5 20v-6M12 20V5M19 20v-9',
+  pin: 'S:M12 15.5V21#M8.2 3h7.6c0.7 0 1.2 0.6 1.1 1.3l-0.6 4.2 2.6 3.4c0.5 0.7 0 1.6-0.8 1.6H5.9c-0.8 0-1.3-0.9-0.8-1.6l2.6-3.4-0.6-4.2C7 3.6 7.5 3 8.2 3z',
+};
+
+const SONGS = {
+  dawn: ['Morning Light', 'The Harbor Lights', 215],
+  tide: ['Slow Tide', 'The Harbor Lights', 187],
+  boats: ['Paper Boats', 'Mira Vale', 242],
+  lanterns: ['Lanterns', 'Mira Vale', 199],
+  ember: ['Ember Road', 'Northbound', 226],
+  glass: ['Glass Sky', 'Juniper Lane', 203],
+  moss: ['Under the Moss', 'Northbound', 231],
+};
+const ORDER = Object.keys(SONGS);
+const SUGG = ['glass', 'moss', 'lanterns'];
+const LISTS = {
+  road: { kind: 'Playlist', name: 'Road trip', ids: ['dawn', 'tide', 'boats', 'lanterns', 'ember'] },
+  low: { kind: 'Album', name: 'Low Water', by: 'The Harbor Lights', ids: ['dawn', 'tide'] },
+  liked: { kind: 'Playlist', name: 'Liked songs' },
+};
+const LINES = ['The morning comes in slow and gold', 'Across the water, soft and cold', 'We left the harbor lights behind', 'With nothing but the road in mind', 'And every mile is ours to keep', 'While all the town is still asleep', 'Turn it up and let it play', 'We will be home another day'];
+const MAX_LINES = 5, MAX_PINS = 6;
+const RANGES = [['4w', '4 weeks'], ['6m', '6 months'], ['all', 'All time']];
+const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const STATS = {
+  '4w': { label: 'last 4 weeks', min: 1218, plays: 342, count: 58, songs: [['dawn', 41], ['boats', 33], ['ember', 27], ['tide', 22], ['glass', 15]], artists: [['The Harbor Lights', 63, 'dawn'], ['Mira Vale', 48, 'boats'], ['Northbound', 39, 'ember']], days: [38, 44, 41, 52, 61, 58, 48] },
+  '6m': { label: 'last 6 months', min: 7540, plays: 2114, count: 203, songs: [['boats', 188], ['dawn', 171], ['moss', 140], ['ember', 122], ['lanterns', 96]], artists: [['Mira Vale', 412, 'boats'], ['The Harbor Lights', 377, 'dawn'], ['Northbound', 301, 'moss']], days: [262, 281, 270, 305, 352, 341, 303] },
+  all: { label: 'all time', min: 20410, plays: 5720, count: 418, songs: [['dawn', 402], ['boats', 395], ['tide', 310], ['moss', 288], ['ember', 251]], artists: [['The Harbor Lights', 936, 'dawn'], ['Mira Vale', 811, 'boats'], ['Northbound', 702, 'ember']], days: [710, 760, 742, 815, 942, 930, 821] },
+};
+const TABS = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library_music']];
+const SCREENS = [['home', 'Home'], ['library', 'Library'], ['playlist', 'Playlist'], ['stats', 'Stats'], ['player', 'Player'], ['lyrics', 'Lyrics'], ['queue', 'Queue']];
+const PROPS = [
+  { id: 'pins', scene: 'home', title: '1. Pins on Home', seen: 'Metrolist Speed Dial, Apple Music pins, Spotify Home shortcuts', today: 'Home starts with the mixes. A playlist that you play each day is three steps away: Library, scroll, open.', next: 'The menu of a playlist or an album has Pin to Home. Home shows up to 6 pins in a compact grid above the mixes. Long-press a pin to remove it. Pins need no connection.', code: 'a pins table in Room (version 7, migration, DatabaseTest); a grid section in HomeScreen; Pin to Home in the collection ActionSheet; an accessibility action for Remove' },
+  { id: 'stats', scene: 'library', title: '2. Your listening', seen: 'Metrolist Statistics and Wrapped, Apple Music Replay, Spotify Wrapped', today: 'Muzik saves each play for its suggestions, but no screen shows this history.', next: 'Library opens a page with the minutes played, the top songs, the top artists, and the plays for each weekday, for 4 weeks, 6 months, or all time. Share recap makes an image. No data leaves the phone until you share it.', code: 'SQL on the plays table without skipped plays; minutes are the durations of those plays; a connected ButtonGroup for the period; MaterialShapes as artist masks; the image goes out through a FileProvider' },
+  { id: 'share', scene: 'lyrics', title: '3. Share a song or its lyrics', seen: 'Spotify and Apple Music lyric cards, YouTube Music lyrics Share, Metrolist story cards', today: 'Muzik has no Share action. A tap on a lyric line starts playback from that line.', next: 'The song menu has Share, which sends the YouTube Music link. In Lyrics, long-press a line to select up to 5 lines; Share then makes a card in the cover colors. Share lyrics in the song menu starts the same selection.', code: 'Intent.ACTION_SEND with music.youtube.com/watch?v=&lt;id&gt;; a composable drawn to a Bitmap for the card; a vibrant HorizontalFloatingToolbar while lines are selected' },
+  { id: 'peek', scene: 'player', title: '4. Next up in the player', seen: 'YouTube Music split player with Up next (2026), Spotify Next in queue card', today: 'The player does not show the next song. You open the queue to see it.', next: 'A row under the controls shows the next song, or says that Autoplay continues. A tap opens the queue.', code: 'one row in Playing (Player.kt) from the next media item, or from the first Autoplay suggestion' },
+  { id: 'select', scene: 'playlist', title: '5. Select several songs', seen: 'Metrolist, Symfonium, Poweramp', today: 'Each song has its own menu. To queue or download 5 songs, you open 5 menus.', next: 'Long-press a song, or use Select songs in the page menu. Tap more songs, then use the toolbar: Play next, Add to queue, Add to playlist, Download, or Remove with Undo. The toolbar replaces the tab bar and the mini player while you select.', code: 'combinedClickable on TrackRow; a vibrant HorizontalFloatingToolbar in place of FloatingNavBar; a contextual top bar with Select all; NavigationBackHandler closes the selection' },
+];
+
+const $ = id => document.getElementById(id);
+const phone = $('phone');
+const Q = (sel, root = phone) => root.querySelector(sel);
+const QA = (sel, root = phone) => [...root.querySelectorAll(sel)];
+const Time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const Num = n => n.toLocaleString('en-US');
+const Count = n => `${n} song${n === 1 ? '' : 's'}`;
+const Mins = ids => `${Math.round(ids.reduce((t, id) => t + SONGS[id][2], 0) / 60)} min`;
+const Svg = (name, cls = '') => `<svg data-icon="${name}"${cls ? ` class="${cls}"` : ''}></svg>`;
+const Flip = (set, id) => set.has(id) ? set.delete(id) : set.add(id);
+const Reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const Fresh = k => fresh === k ? ' fresh' : '';
+
+// The MotionScheme.expressive() springs as CSS linear() curves: fast spatial and default spatial.
+function Spring(damping, stiffness) {
+  const w = Math.sqrt(stiffness), wd = w * Math.sqrt(1 - damping * damping);
+  const X = t => 1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + damping * w / wd * Math.sin(wd * t));
+  let end = 0.02;
+  for (let t = 0; t < 3; t += 0.004) if (Math.abs(1 - X(t)) > 0.002) end = t + 0.004;
+  const pts = Array.from({ length: 41 }, (_, i) => X(end * i / 40).toFixed(4));
+  pts[40] = '1';
+  return [`linear(${pts.join(', ')})`, `${Math.round(end * 1000)}ms`];
+}
+for (const [k, d, s] of [['fs', .6, 800], ['ds', .8, 380]]) {
+  const [curve, ms] = Spring(d, s);
+  phone.style.setProperty(`--${k}`, curve);
+  phone.style.setProperty(`--${k}-ms`, ms);
+}
+
+// A lobed outline like the MaterialShapes cookies and clovers, as a clip-path polygon.
+function Shape(lobes, depth) {
+  const pts = Array.from({ length: 96 }, (_, k) => {
+    const a = 2 * Math.PI * k / 96, r = 50 * (1 - depth + depth * Math.cos(lobes * a));
+    return `${(50 + r * Math.cos(a)).toFixed(1)}% ${(50 + r * Math.sin(a)).toFixed(1)}%`;
+  });
+  return `polygon(${pts.join(',')})`;
+}
+
+const on = Object.fromEntries(PROPS.map(p => [p.id, true]));
+const liked = new Set(), saved = new Set();
+let scene, listId, stack, open, view, playing, queue, index, pos, sheet, sel, lsel, range, pins, fresh, shuffle, repeat, undo;
+let phase = 0, snackTimer, shown, shownLine, shownBar, holdTimer, held = false, downAt = null;
+
+function Init() {
+  scene = 'home'; listId = null; stack = []; open = false; view = 'player'; playing = false; sheet = null; sel = null; lsel = null;
+  range = '4w'; pins = ['liked', 'low']; fresh = null; shuffle = false; repeat = false; undo = null;
+  LISTS.road.ids = ['dawn', 'tide', 'boats', 'lanterns', 'ember'];
+  queue = [...LISTS.road.ids]; index = 0; pos = 82;
+  liked.clear(); saved.clear();
+  for (const id of ['dawn', 'boats', 'ember']) liked.add(id);
+  for (const id of ['dawn', 'tide']) saved.add(id);
+}
+
+function Icons(root) {
+  for (const svg of root.querySelectorAll('svg[data-icon]')) {
+    const d = ICONS[svg.dataset.icon];
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    if (d.startsWith('S:')) {
+      const [stroke, fill] = d.slice(2).split('#');
+      svg.innerHTML = `<path d="${stroke}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${fill ? `<path d="${fill}"/>` : ''}`;
+    } else svg.innerHTML = `<path fill-rule="evenodd" d="${d}"/>`;
+  }
+}
+
+const Ids = l => l === 'liked' ? ORDER.filter(id => liked.has(id)) : l === 'sugg' ? SUGG : LISTS[l].ids;
+const Editable = l => LISTS[l]?.kind === 'Playlist' && l !== 'liked';
+const LineAt = (id, i) => SONGS[id][2] * (.06 + i * .115);
+function CurLine() {
+  const id = queue[index];
+  let cur = -1;
+  LINES.forEach((_, i) => { if (id && LineAt(id, i) <= pos) cur = i; });
+  return cur;
+}
+
+function Cover(l) {
+  if (l === 'liked') return `<span class="blobs liked">${Svg('favorite')}</span>`;
+  const ids = Ids(l);
+  if (LISTS[l].kind === 'Album' || ids.length < 4) return `<span class="art ${ids[0] ?? 'glass'}"></span>`;
+  return `<span class="quad">${ids.slice(0, 4).map(id => `<span class="art ${id}"></span>`).join('')}</span>`;
+}
+
+function Details(id) {
+  let marks = liked.has(id) ? Svg('favorite', 'lk') : '';
+  if (saved.has(id)) marks += Svg('download_done');
+  const said = [liked.has(id) && 'Liked', saved.has(id) && 'Downloaded'].filter(Boolean).join(', ');
+  return `<span class="sub det"${said ? ` aria-label="${said}. ${SONGS[id][1]}, ${Time(SONGS[id][2])}"` : ''}>${marks}<span class="clip">${SONGS[id][1]} · ${Time(SONGS[id][2])}</span></span>`;
+}
+
+function Row(id, i, list) {
+  const picked = sel?.has(id), now = !sel && queue[index] === id;
+  const check = picked ? `<span class="ck${Fresh('pick-' + id)}">${Svg('check')}</span>` : '';
+  const more = sel ? '' : `<button class="ib" data-act="songmenu" data-id="${id}" aria-label="More options for ${SONGS[id][0]}">${Svg('more_vert')}</button>`;
+  return `<div class="row${picked ? ' picked' : now ? ' now' : ''}"><button class="rmain" data-act="rowtap" data-hold="row" data-list="${list}" data-i="${i}" data-id="${id}"${sel ? ` aria-pressed="${!!picked}"` : ''}><span class="art ${id}">${check}</span><span class="txt"><b class="clip">${SONGS[id][0]}</b>${Details(id)}</span></button>${more}</div>`;
+}
+
+const SCENES = {
+  home() {
+    const grid = on.pins && pins.length ? `<div class="pins">${pins.map(l => `<button class="pin${Fresh('pin-' + l)}" data-act="open" data-hold="pin" data-id="${l}">${Cover(l)}<b>${LISTS[l].name}</b></button>`).join('')}</div>` : '';
+    const mix = id => `<button class="mix" data-act="mix" data-id="${id}"><span class="art ${id}"></span><b class="clip">${SONGS[id][0]}</b><span class="sub clip">Mix · You play it often</span></button>`;
+    return `<div class="top"><h1>Muzik</h1></div><div class="scroll">${grid}<div class="sec"><h2>Your mixes</h2></div><div class="mixes">${mix('dawn')}${mix('ember')}</div><div class="sec"><h2>Suggested for you</h2></div><div class="seglist">${SUGG.map((id, i) => Row(id, i, 'sugg')).join('')}</div></div>`;
+  },
+  library() {
+    const row = l => `<button class="lrow" data-act="open" data-id="${l}">${Cover(l)}<span class="txt"><b class="clip">${LISTS[l].name}</b><span class="sub clip">${[LISTS[l].kind, LISTS[l].by, Count(Ids(l).length)].filter(Boolean).join(' · ')}</span></span></button>`;
+    const card = on.stats ? `<button class="statc" data-act="stats">${Svg('insights')}<span class="grow"><b>Your listening</b><span>${Num(STATS['4w'].min)} minutes in the last 4 weeks</span></span>${Svg('chevron_right')}</button>` : '';
+    return `<div class="top"><h1>Library</h1><span class="grow"></span><button class="ib" data-act="soon" data-what="Settings" aria-label="Settings">${Svg('settings')}</button></div><div class="scroll"><div class="tiles"><button class="tile liked" data-act="open" data-id="liked">${Svg('favorite')}<span><b>Liked songs</b><span>${Count(liked.size)}</span></span></button><button class="tile" data-act="soon" data-what="Downloads">${Svg('download_done')}<span><b>Downloads</b><span>${Count(saved.size)}</span></span></button></div>${card}<div class="sec"><h2>Playlists</h2></div><div class="seglist">${row('road')}</div><div class="sec"><h2>Following</h2></div><div class="seglist">${row('low')}</div></div>`;
+  },
+  list() {
+    const l = LISTS[listId], ids = Ids(listId);
+    const bar = sel
+      ? `<div class="top"><button class="ib" data-act="selclose" aria-label="Close selection">${Svg('close')}</button><b class="grow" role="status">${sel.size ? `${sel.size} selected` : 'Select songs'}</b><button class="btn text" data-act="selall">${sel.size === ids.length ? 'Select none' : 'Select all'}</button></div>`
+      : `<div class="top"><button class="ib" data-act="back" aria-label="Back">${Svg('arrow_back')}</button></div>`;
+    const body = ids.length ? `<div class="seglist">${ids.map((id, i) => Row(id, i, listId)).join('')}</div>` : '<p class="empty sub">No songs yet.</p>';
+    return `${bar}<div class="scroll"><div class="head">${Cover(listId)}<b>${l.name}</b><span class="sub">${[l.kind, l.by, Count(ids.length), Mins(ids)].filter(Boolean).join(' · ')}</span></div><div class="pbtns"${sel ? ' inert' : ''}><button class="wide" data-act="playlist" data-id="${listId}">${Svg('play_arrow')}Play</button><button class="wide tonal" data-act="playlist" data-id="${listId}" data-mix="1">${Svg('shuffle')}Shuffle</button><button class="ib" data-act="listmenu" aria-label="More options for ${l.name}">${Svg('more_vert')}</button></div>${body}</div>`;
+  },
+  stats() {
+    const s = STATS[range], top = s.songs[0][1], peak = Math.max(...s.days);
+    const song = ([id, n], i) => `<button class="lrow tops" style="--w:${(n / top * 100).toFixed(1)}" data-act="playtop" data-i="${i}"><b class="rank">${i + 1}</b><span class="art ${id}"></span><span class="txt"><b class="clip">${SONGS[id][0]}</b><span class="sub clip">${SONGS[id][1]}</span></span><span class="sub">${n} plays</span></button>`;
+    const masks = [Shape(7, .06), Shape(4, .14), Shape(12, .04)];
+    const artist = ([name, n, id], i) => `<div><span class="art ${id}" style="clip-path:${masks[i]}"></span><b class="clip">${name}</b><span class="sub">${n} plays</span></div>`;
+    const day = (n, i) => `<div class="day${n === peak ? ' peak' : ''}"><small>${n === peak ? Num(n) : ''}</small><i style="height:${Math.round(n / peak * 96)}px"></i><span>${WEEK[i][0]}</span></div>`;
+    return `<div class="top"><button class="ib" data-act="back" aria-label="Back">${Svg('arrow_back')}</button><span class="grow"></span><button class="ib" data-act="sharecard" data-of="stats" aria-label="Share recap">${Svg('ios_share')}</button></div><div class="scroll"><h1 class="big">Your listening</h1><div class="grp" role="group" aria-label="Period">${RANGES.map(([k, label]) => `<button class="${Fresh('range-' + k).trim()}" data-act="range" data-r="${k}" aria-pressed="${range === k}">${label}</button>`).join('')}</div><div class="hero"><span class="cookie art ${s.songs[0][0]}" style="clip-path:${Shape(9, .05)}"></span><b>${Num(s.min)}</b><span>minutes of music</span><small>${Num(s.plays)} plays · ${s.count} songs</small></div><div class="sec"><h2>Top songs</h2></div><div class="seglist">${s.songs.map(song).join('')}</div><div class="sec"><h2>Top artists</h2></div><div class="arts">${s.artists.map(artist).join('')}</div><div class="sec"><h2>When you listen</h2></div><div class="days" role="img" aria-label="Plays for each weekday. ${s.days.map((n, i) => `${WEEK[i]} ${n}`).join(', ')}.">${s.days.map(day).join('')}</div><div class="pbtns"><button class="wide" data-act="sharecard" data-of="stats">${Svg('ios_share')}Share recap</button></div></div>`;
+  },
+};
+
+function WavyLine(f) {
+  const w = 320, a = Math.max(2, (w - 4) * f), pts = [];
+  for (let x = 2; x <= a; x += 2) pts.push(`${x},${(8 + (playing && !Reduced() ? 3 : 0) * Math.sin(2 * Math.PI * (x - phase) / 40)).toFixed(1)}`);
+  const active = pts.length > 1 ? `<polyline class="wv" points="${pts.join(' ')}"/>` : '';
+  const track = a + 12 < w - 2 ? `<line class="wt" x1="${a + 12}" y1="8" x2="${w - 2}" y2="8"/>` : '';
+  return `<svg viewBox="0 0 ${w} 16" preserveAspectRatio="none" aria-hidden="true">${active}${track}<rect x="${a + 3}" y="0" width="4" height="16" rx="2" fill="var(--p)"/></svg>`;
+}
+
+function PlayerHtml(id) {
+  const [title, artist, dur] = SONGS[id], next = queue[index + 1], label = playing ? 'Pause' : 'Play';
+  const top = `<div class="ptop"><button class="ib" data-act="closeplayer" aria-label="Close player">${Svg('expand_more')}</button></div>`;
+  const head = `<div class="phead"><span class="art ${id}"></span><span class="txt"><b class="clip">${title}</b><span class="sub clip">${artist}</span></span><button class="ib pplay" data-act="toggle" aria-label="${label}">${Svg(playing ? 'pause' : 'play_arrow')}</button></div>`;
+  const tabs = `<div class="prow"><button class="ib tg" data-act="shuffle" aria-pressed="${shuffle}" aria-label="Shuffle">${Svg('shuffle')}</button><div class="ghost">${[['lyrics', 'Lyrics'], ['queue', 'Queue', 'queue_music']].map(([v, text, icon = v]) => `<button data-act="view" data-v="${v}" aria-pressed="${view === v}">${Svg(icon)}<span>${text}</span></button>`).join('')}</div><button class="ib tg" data-act="repeat" aria-pressed="${repeat}" aria-label="Repeat">${Svg('repeat')}</button></div>`;
+  if (view === 'lyrics') {
+    const tools = `<div class="ltools${Fresh('ltools')}" role="toolbar" aria-label="Selected lyrics"><button class="ib" data-act="lselclose" aria-label="Cancel">${Svg('close')}</button><b role="status">${lsel?.size} of ${MAX_LINES} lines</b><button class="btn fill" data-act="sharecard" data-of="lyrics"${lsel?.size ? '' : ' aria-disabled="true"'}>${Svg('ios_share')}Share</button></div>`;
+    return `${top}${head}<div class="ly${lsel ? ' picking' : ''}">${LINES.map((text, i) => `<button class="ln${lsel?.has(i) ? ' sel' : ''}" data-act="line" data-hold="line" data-i="${i}"${lsel ? ` aria-pressed="${lsel.has(i)}"` : ''}>${text}</button>`).join('')}</div>${lsel ? tools : tabs}`;
+  }
+  if (view === 'queue') {
+    const rows = queue.slice(index + 1).map((q, i) => `<button class="lrow" data-act="qplay" data-i="${index + 1 + i}"><span class="art ${q}"></span><span class="txt"><b class="clip">${SONGS[q][0]}</b><span class="sub clip">${SONGS[q][1]}</span></span></button>`).join('');
+    return `${top}${head}<div class="qv"><h2>Up next</h2>${rows || '<p>Autoplay continues with similar songs.</p>'}</div>${tabs}`;
+  }
+  const peek = !on.peek ? '' : next
+    ? `<button class="peek" data-act="view" data-v="queue" aria-label="Next up: ${SONGS[next][0]} by ${SONGS[next][1]}. Open the queue"><span class="art ${next}"></span><span class="txt"><small>Next up</small><b class="clip">${SONGS[next][0]} · ${SONGS[next][1]}</b></span></button>`
+    : `<button class="peek" data-act="view" data-v="queue" aria-label="Next up: Autoplay continues with similar songs. Open the queue"><span class="blobs">${Svg('music_note')}</span><span class="txt"><small>Next up</small><b class="clip">Autoplay continues with similar songs</b></span></button>`;
+  return `${top}<div class="pcw"><span class="art pcover ${id}${playing ? '' : ' paused'}"></span></div><div class="ptitle"><span class="txt"><b class="clip">${title}</b><span class="sub clip">${artist}</span></span><button class="ib" data-act="like" data-id="${id}" aria-pressed="${liked.has(id)}" aria-label="Like">${Svg(liked.has(id) ? 'favorite' : 'favorite_outline')}</button><button class="ib" data-act="songmenu" data-id="${id}" aria-label="More options for ${title}">${Svg('more_vert')}</button></div><div class="seek"><div class="sbar" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="${dur}" aria-valuenow="${Math.floor(pos)}" aria-valuetext="${Time(Math.floor(pos))}" data-act="seek"></div><div class="times"><span class="t0"></span><span>${Time(dur)}</span></div></div><div class="trans"><button class="side" data-act="skip" data-d="-1" aria-label="Previous">${Svg('skip_previous')}</button><button class="bigp${playing ? ' on' : ''}" data-act="toggle" aria-label="${label}">${Svg(playing ? 'pause' : 'play_arrow')}</button><button class="side" data-act="skip" data-d="1" aria-label="Next">${Svg('skip_next')}</button></div>${peek}${tabs}`;
+}
+
+function Sheet() {
+  const New = '<span class="new">New</span>';
+  const A = (act, icon, text, data = '') => `<button class="act" data-act="${act}"${data}>${Svg(icon)}<span>${text}</span>${icon === 'pin' || act.startsWith('share') || act === 'selectmode' ? New : ''}</button>`;
+  const Head = (cover, title, sub) => `<i></i><header>${cover}<div><b class="clip">${title}</b><span class="sub clip">${sub}</span></div></header>`;
+  const PinAct = l => pins.includes(l) ? A('pin', 'pin', 'Remove from Home', ` data-id="${l}"`) : A('pin', 'pin', 'Pin to Home', ` data-id="${l}"${pins.length < MAX_PINS ? '' : ' aria-disabled="true"'}`);
+  if (sheet.kind === 'song') {
+    const id = sheet.id, d = ` data-id="${id}"`;
+    return Head(`<span class="art ${id}"></span>`, SONGS[id][0], SONGS[id][1]) + A('menunext', 'queue_play_next', 'Play next', d) + A('soon', 'playlist_add', 'Add to playlist', ' data-what="Add to playlist"') + (on.share ? A('sharesong', 'ios_share', 'Share', d) + (queue[index] === id ? A('sharelyrics', 'lyrics', 'Share lyrics') : '') : '') + A('soon', 'download', 'Download', ' data-what="Download"');
+  }
+  if (sheet.kind === 'list') return Head(Cover(listId), LISTS[listId].name, LISTS[listId].kind) + (on.pins ? PinAct(listId) : '') + (on.select ? A('selectmode', 'check', 'Select songs') : '') + A('soon', 'download', 'Download all', ' data-what="Download all"');
+  if (sheet.kind === 'pin') return Head(Cover(sheet.id), LISTS[sheet.id].name, `Pinned ${LISTS[sheet.id].kind.toLowerCase()}`) + A('playlist', 'play_arrow', 'Play', ` data-id="${sheet.id}"`) + PinAct(sheet.id);
+  if (sheet.kind === 'addto') return Head(`<span class="blobs">${Svg('playlist_add')}</span>`, 'Add to playlist', Count(sel.size)) + ['Late nights', 'Focus'].map(name => A('addto', 'music_note', name, ` data-name="${name}"`)).join('');
+  const share = `<div class="pbtns"><button class="wide" data-act="send">${Svg('ios_share')}Share</button></div>`;
+  if (sheet.of === 'stats') {
+    const s = STATS[range];
+    return `<i></i><div class="card ${s.songs[0][0]}"><small>My ${s.label}</small><b class="n">${Num(s.min)}</b><small>minutes of music</small><ol>${s.songs.slice(0, 3).map(([id], i) => `<li>${i + 1}. ${SONGS[id][0]} · ${SONGS[id][1]}</li>`).join('')}</ol><footer><span class="grow"></span><em>Muzik</em></footer></div>${share}`;
+  }
+  const id = queue[index];
+  return `<i></i><div class="card ${id}">${[...lsel].sort((a, b) => a - b).map(i => `<p>${LINES[i]}</p>`).join('')}<footer><span class="art ${id}"></span><span class="grow"><b class="clip">${SONGS[id][0]}</b><small class="clip">${SONGS[id][1]}</small></span><em>Muzik</em></footer></div>${share}`;
+}
+
+function Tools() {
+  const off = sel?.size ? '' : ' aria-disabled="true"';
+  const B = (op, icon, text, cls = '') => `<button class="ib${cls}" data-act="bulk" data-op="${op}" aria-label="${text}" title="${text}"${off}>${Svg(icon)}</button>`;
+  return B('next', 'queue_play_next', 'Play next', ' fillb') + B('queue', 'add_to_queue', 'Add to queue') + B('playlist', 'playlist_add', 'Add to playlist') + B('download', 'download', 'Download') + (Editable(listId) ? B('remove', 'delete', 'Remove from playlist') : '');
+}
+
+function Snack(text, undoable = false) {
+  const el = $('snack');
+  el.innerHTML = `<span>${text}</span>${undoable ? '<button class="btn text" data-act="undo">Undo</button>' : ''}`;
+  el.classList.add('on');
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => el.classList.remove('on'), undoable ? 6000 : 2800);
+}
+
+function Start(ids, i) {
+  if (!ids.length) return Snack('No songs to play');
+  queue = [...ids]; index = i; pos = 0; playing = true; shuffle = false;
+}
+function Skip(d) {
+  if (d < 0 && pos > 3) { pos = 0; return; }
+  const n = index + d;
+  if (n >= queue.length) playing = repeat;
+  index = n >= queue.length ? 0 : Math.max(0, n);
+  pos = 0;
+}
+function Push(s, id = null) { stack.push([scene, listId]); scene = s; listId = id; }
+function Go(s) {
+  sheet = null; sel = null; lsel = null; stack = [];
+  if (['player', 'lyrics', 'queue'].includes(s)) { open = true; view = s; return; }
+  open = false; listId = null;
+  if (s === 'playlist') { scene = 'list'; listId = 'road'; stack = [['library', null]]; }
+  else if (s === 'stats' && on.stats) { scene = 'stats'; stack = [['library', null]]; }
+  else scene = s === 'stats' ? 'library' : s;
+}
+const Screen = () => open ? view : scene === 'list' ? 'playlist' : scene;
+
+const ACT = {
+  tab(d) { if (d.t === 'search') return Snack('Search is not part of this prototype'); Go(d.t); },
+  soon(d) { sheet = null; Snack(`${d.what} is not part of this prototype`); },
+  open(d) { Push('list', d.id); },
+  back() { sel = null; [scene, listId] = stack.pop() ?? ['home', null]; },
+  stats() { Push('stats'); },
+  range(d) { range = d.r; fresh = 'range-' + d.r; },
+  mix(d) { Start([d.id, ...ORDER.filter(id => id !== d.id)], 0); },
+  playlist(d) {
+    const ids = [...Ids(d.id)];
+    if (d.mix) ids.reverse();
+    sheet = null; Start(ids, 0);
+  },
+  playtop(d) { Start(STATS[range].songs.map(([id]) => id), +d.i); },
+  rowtap(d) { if (sel) { Flip(sel, d.id); fresh = 'pick-' + d.id; } else Start(Ids(d.list), +d.i); },
+  songmenu(d) { sheet = { kind: 'song', id: d.id }; },
+  listmenu() { sheet = { kind: 'list' }; },
+  closesheet() { sheet = null; },
+  menunext(d) { sheet = null; PlayNext([d.id]); },
+  pin(d) {
+    sheet = null;
+    if (pins.includes(d.id)) { pins = pins.filter(l => l !== d.id); Snack(`Removed ${LISTS[d.id].name} from Home`); }
+    else { pins.push(d.id); fresh = 'pin-' + d.id; Snack(`Pinned ${LISTS[d.id].name} to Home`); }
+  },
+  selectmode() { sheet = null; sel = new Set(); },
+  selclose() { sel = null; },
+  selall() { const ids = Ids(listId); sel = new Set(sel.size === ids.length ? [] : ids); },
+  bulk(d) {
+    const ids = Ids(listId).filter(id => sel.has(id)), n = Count(ids.length);
+    if (d.op === 'playlist') { sheet = { kind: 'addto' }; return; }
+    if (d.op === 'next') PlayNext(ids);
+    if (d.op === 'queue') { queue.push(...ids.filter(id => !queue.includes(id))); Snack(`Added ${n} to the queue`); }
+    if (d.op === 'download') { for (const id of ids) saved.add(id); Snack(`Downloading ${n}`); }
+    if (d.op === 'remove') { undo = [listId, [...LISTS[listId].ids]]; LISTS[listId].ids = LISTS[listId].ids.filter(id => !sel.has(id)); Snack(`Removed ${n} from ${LISTS[listId].name}`, true); }
+    sel = null;
+  },
+  addto(d) { Snack(`Added ${Count(sel.size)} to ${d.name}`); sheet = null; sel = null; },
+  undo() { if (undo) LISTS[undo[0]].ids = undo[1]; undo = null; $('snack').classList.remove('on'); },
+  sharesong(d) { sheet = null; Snack(`Share sheet: music.youtube.com/watch?v=… for ${SONGS[d.id][0]}`); },
+  sharelyrics() { sheet = null; open = true; view = 'lyrics'; lsel = new Set([Math.max(0, CurLine())]); fresh = 'ltools'; },
+  sharecard(d) { sheet = { kind: 'card', of: d.of }; },
+  send() { Snack('The Android share sheet opens with the image'); sheet = null; lsel = null; },
+  openplayer() { open = true; },
+  closeplayer() { open = false; view = 'player'; lsel = null; },
+  view(d) { view = view === d.v ? 'player' : d.v; lsel = null; },
+  toggle() { playing = !playing; },
+  skip(d) { Skip(+d.d); },
+  like(d) { Flip(liked, d.id); },
+  shuffle() { shuffle = !shuffle; },
+  repeat() { repeat = !repeat; },
+  seek(d, e) {
+    const r = Q('#player .sbar').getBoundingClientRect();
+    pos = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (SONGS[queue[index]][2] - 1);
+  },
+  line(d) {
+    const i = +d.i;
+    if (!lsel) { pos = LineAt(queue[index], i); return; }
+    if (!lsel.has(i) && lsel.size >= MAX_LINES) return Snack(`You can share up to ${MAX_LINES} lines`);
+    Flip(lsel, i);
+  },
+  lselclose() { lsel = null; },
+  qplay(d) { index = +d.i; pos = 0; playing = true; },
+};
+
+function PlayNext(ids) {
+  const now = queue[index];
+  queue = queue.filter(id => id === now || !ids.includes(id));
+  index = queue.indexOf(now);
+  queue.splice(index + 1, 0, ...ids.filter(id => id !== now));
+  Snack(ids.length === 1 ? `${SONGS[ids[0]][0]} plays next` : `${Count(ids.length)} play next`);
+}
+
+// Long-press actions. Each one has a menu item that does the same, for the keyboard and TalkBack.
+const HOLD = {
+  row(d) { if (!on.select || sel || !LISTS[d.list]) return false; sel = new Set([d.id]); fresh = 'pick-' + d.id; },
+  pin(d) { sheet = { kind: 'pin', id: d.id }; },
+  line(d) { if (!on.share || lsel) return false; lsel = new Set([+d.i]); fresh = 'ltools'; },
+};
+function Hold(b) {
+  if (HOLD[b.dataset.hold](b.dataset) === false) return;
+  held = true;
+  navigator.vibrate?.(8);
+  Render();
+}
+
+function UpdateProgress(jump) {
+  const id = queue[index];
+  if (!id) return;
+  const f = pos / SONGS[id][2], bar = Q('#player .sbar');
+  $('mini').style.setProperty('--f', `${(f * 100).toFixed(2)}%`);
+  if (bar) {
+    const svg = WavyLine(f);
+    if (svg !== shownBar) { bar.innerHTML = shownBar = svg; bar.setAttribute('aria-valuenow', Math.floor(pos)); bar.setAttribute('aria-valuetext', Time(Math.floor(pos))); Q('#player .t0').textContent = Time(Math.floor(pos)); }
+  }
+  const cur = CurLine(), box = Q('#player .ly');
+  if (!box || cur === shownLine) return;
+  shownLine = cur;
+  QA('.ln', box).forEach((el, i) => el.classList.toggle('cur', i === cur));
+  const el = QA('.ln', box)[Math.max(0, cur)];
+  if (!lsel) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: jump || Reduced() ? 'auto' : 'smooth' });
+}
+
+function Render() {
+  const key = scene + listId, keep = Q('.scene.on .scroll')?.scrollTop ?? 0, lyTop = Q('#player .ly')?.scrollTop, id = queue[index];
+  for (const el of QA('.scene[data-scene]')) {
+    const act = el.dataset.scene === scene;
+    el.classList.toggle('on', act);
+    el.inert = open;
+    el.innerHTML = act ? SCENES[scene]() : '';
+  }
+  if (key === shown) Q('.scene.on .scroll').scrollTop = keep;
+  shown = key;
+  const tab = stack.length ? stack[0][0] : scene;
+  $('nav').innerHTML = TABS.map(([k, text, icon]) => `<button class="tab" data-act="tab" data-t="${k}"${k === tab ? ' aria-current="page"' : ''} aria-label="${text}">${Svg(icon)}<span>${text}</span></button>`).join('');
+  $('tools').innerHTML = Tools();
+  $('chrome').classList.toggle('sel', !!sel);
+  $('chrome').inert = open;
+  $('nav').inert = $('mini').inert = !!sel;
+  $('tools').inert = !sel;
+  $('mini').hidden = !id;
+  $('mini').innerHTML = id ? `<button class="mopen" data-act="openplayer" aria-label="Open player: ${SONGS[id][0]} by ${SONGS[id][1]}"><span class="art ${id}"></span><span class="txt"><b class="clip">${SONGS[id][0]}</b><span class="sub clip">${SONGS[id][1]}</span></span></button><button class="ib" data-act="toggle" aria-label="${playing ? 'Pause' : 'Play'}">${Svg(playing ? 'pause' : 'play_arrow')}</button><button class="ib" data-act="skip" data-d="1" aria-label="Next">${Svg('skip_next')}</button>` : '';
+  const p = $('player');
+  p.className = `scene ${open ? 'open' : 'closed'} ${id ?? ''}`;
+  p.inert = !open;
+  p.innerHTML = id ? PlayerHtml(id) : '';
+  phone.classList.toggle('open', open);
+  phone.classList.toggle('sheeted', !!sheet);
+  phone.classList.toggle('picking-songs', !!sel);
+  $('scrim').hidden = $('sheet').hidden = !sheet;
+  $('sheet').innerHTML = sheet ? Sheet() : '';
+  Icons(phone);
+  shownLine = shownBar = null;
+  UpdateProgress(true);
+  if (lsel && lyTop != null) Q('#player .ly').scrollTop = lyTop;
+  fresh = null;
+  document.querySelector(`input[name=screen][value=${Screen()}]`).checked = true;
+}
+
+function Tick() {
+  phase += 2;
+  const id = queue[index];
+  if (playing && id) {
+    pos += .06;
+    if (pos >= SONGS[id][2]) { Skip(1); Render(); return; }
+  }
+  UpdateProgress();
+}
+
+function SetAll(v) { for (const p of PROPS) { on[p.id] = v; $('p-' + p.id).checked = v; } if (!v) { sel = null; lsel = null; if (scene === 'stats') Go('library'); } Render(); }
+function SetTheme(t) { phone.dataset.theme = t; document.querySelector(`input[name=theme][value=${t}]`).checked = true; }
+
+function BuildPanel() {
+  $('screens').innerHTML = SCREENS.map(([k, label]) => `<label><input type="radio" name="screen" value="${k}"><span>${label}</span></label>`).join('');
+  $('props').innerHTML = PROPS.map(p => `<div class="prop"><input type="checkbox" role="switch" id="p-${p.id}" checked><div><label for="p-${p.id}">${p.title}</label><p><b>Seen in:</b> ${p.seen}</p><p><b>Today:</b> ${p.today}</p><p><b>Idea:</b> ${p.next}</p><p><code>${p.code}</code></p></div></div>`).join('');
+  for (const p of PROPS) $('p-' + p.id).addEventListener('change', e => { on[p.id] = e.target.checked; Go(p.scene); Render(); });
+  for (const r of document.querySelectorAll('input[name=screen]')) r.addEventListener('change', () => { Go(r.value); Render(); });
+  for (const r of document.querySelectorAll('input[name=mode]')) r.addEventListener('change', () => SetAll(r.value === 'all'));
+  for (const r of document.querySelectorAll('input[name=theme]')) r.addEventListener('change', () => SetTheme(r.value));
+}
+
+phone.addEventListener('pointerdown', e => {
+  held = false;
+  clearTimeout(holdTimer);
+  const b = e.target.closest('[data-hold]');
+  downAt = b ? [e.clientX, e.clientY] : null;
+  if (b && e.button === 0) holdTimer = setTimeout(() => Hold(b), 450);
+});
+phone.addEventListener('pointermove', e => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) clearTimeout(holdTimer); });
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) phone.addEventListener(type, () => clearTimeout(holdTimer));
+phone.addEventListener('contextmenu', e => {
+  const b = e.target.closest('[data-hold]');
+  if (!b) return;
+  e.preventDefault();
+  clearTimeout(holdTimer);
+  if (!held) Hold(b);
+});
+phone.addEventListener('click', e => {
+  if (held) { held = false; return; }
+  const b = e.target.closest('[data-act]');
+  if (!b || !phone.contains(b) || b.getAttribute('aria-disabled') === 'true') return;
+  ACT[b.dataset.act](b.dataset, e);
+  Render();
+});
+phone.addEventListener('keydown', e => {
+  const step = { ArrowLeft: -5, ArrowRight: 5 }[e.key];
+  if (step && e.target.matches('.sbar')) { pos = Math.min(SONGS[queue[index]][2] - 1, Math.max(0, pos + step)); UpdateProgress(); return; }
+  if (e.key !== 'Escape') return;
+  if (sheet) sheet = null; else if (lsel) lsel = null; else if (sel) sel = null; else if (open && view !== 'player') view = 'player'; else if (open) open = false; else return;
+  Render();
+});
+
+function SelfTest() {
+  const Check = (ok, msg) => { if (!ok) throw new Error('selftest failed: ' + msg); };
+  const Click = sel => { const el = Q(sel); Check(el, 'no element ' + sel); el.click(); };
+  const Text = sel => Q(sel)?.textContent ?? '';
+  const Show = s => { Go(s); Render(); };
+  const Held = (name, d) => { if (HOLD[name](d) !== false) Render(); };
+  for (const all of [true, false]) {
+    Init(); SetAll(all);
+    for (const [s] of SCREENS) {
+      Show(s);
+      for (const name of new Set(QA('svg[data-icon]').map(x => x.dataset.icon))) Check(ICONS[name], `unknown icon ${name}`);
+      Check(QA('button').every(x => x.textContent.trim() || x.getAttribute('aria-label')), `${s}: a button has no name`);
+    }
+  }
+
+  // 1. Pins
+  Init(); SetAll(false); Show('home');
+  Check(!Q('.pins'), 'today: Home has no pins');
+  Show('playlist'); Click('[data-act=listmenu]');
+  Check(!Q('#sheet [data-act=pin]') && !Q('#sheet [data-act=selectmode]'), 'today: no Pin or Select in the menu');
+  Init(); SetAll(true); Show('home');
+  Check(QA('.pin').length === 2, 'pins: two pins at the start');
+  Show('playlist'); Click('[data-act=listmenu]'); Click('#sheet [data-act=pin]');
+  Check($('snack').textContent === 'Pinned Road trip to Home', 'pins: snackbar');
+  Show('home');
+  Check(QA('.pin').length === 3 && Text('.pins').includes('Road trip'), 'pins: the playlist is on Home');
+  Click('.pin[data-id=road]');
+  Check(scene === 'list' && listId === 'road', 'pins: a tap opens the playlist');
+  Click('[data-act=back]');
+  Held('pin', { id: 'road' });
+  Check(Text('#sheet').includes('Remove from Home'), 'pins: long-press opens the menu');
+  Click('#sheet [data-act=pin]');
+  Check(QA('.pin').length === 2, 'pins: removed');
+  Show('playlist'); pins = ['liked', 'low', 'liked', 'low', 'liked', 'low']; Click('[data-act=listmenu]');
+  Check(Q('#sheet [data-act=pin][aria-disabled=true]'), 'pins: at most 6');
+
+  // 2. Listening stats
+  Init(); SetAll(false); Show('library');
+  Check(!Q('.statc'), 'today: no stats card');
+  Show('stats');
+  Check(scene === 'library', 'today: no stats page');
+  Init(); SetAll(true); Show('library'); Click('.statc');
+  Check(scene === 'stats' && Text('.hero b') === '1,218' && QA('.lrow.tops').length === 5 && QA('.day').length === 7, 'stats: page');
+  Check(QA('.day.peak').length === 1 && Q('.days').getAttribute('aria-label').includes('Friday 61'), 'stats: weekday chart has a text form');
+  Click('.grp [data-r="6m"]');
+  Check(Text('.hero b') === '7,540' && Q('.grp [data-r="6m"]').getAttribute('aria-pressed') === 'true', 'stats: period');
+  for (const s of Object.values(STATS)) Check(s.days.reduce((a, b) => a + b) === s.plays, 'stats: weekdays add up to the plays');
+  Click('.pbtns [data-act=sharecard]');
+  Check(Text('.card').includes('7,540') && Text('.card').includes('Paper Boats'), 'stats: share card');
+  Click('#sheet [data-act=send]');
+  Check(!sheet && $('snack').textContent.includes('share sheet'), 'stats: share');
+  Click('.lrow.tops');
+  Check(playing && queue[index] === 'boats', 'stats: a top song plays');
+  Click('[data-act=back]');
+  Check(scene === 'library', 'stats: back');
+
+  // 3. Share
+  Init(); SetAll(false); Show('lyrics');
+  Held('line', { i: '2' });
+  Check(!lsel && !Q('.ltools'), 'today: long-press does nothing in Lyrics');
+  Click('.ln:nth-child(3)');
+  Check(Math.abs(pos - LineAt('dawn', 2)) < .01, 'today: a tap seeks');
+  Show('player'); Click('.ptitle [data-act=songmenu]');
+  Check(!Q('#sheet [data-act=sharesong]'), 'today: no Share in the menu');
+  Init(); SetAll(true); Show('lyrics');
+  Held('line', { i: '2' });
+  Check(lsel.size === 1 && Text('.ltools').includes('1 of 5 lines') && !Q('.prow'), 'share: long-press selects a line');
+  Click('.ln:nth-child(4)');
+  Check(lsel.size === 2 && QA('.ln.sel').length === 2, 'share: a tap adds a line');
+  Click('.ltools [data-act=sharecard]');
+  Check(QA('.card p').length === 2 && Text('.card').includes(LINES[2]) && Text('.card').includes('Morning Light'), 'share: card');
+  Click('#sheet [data-act=send]');
+  Check(!lsel && Q('.prow'), 'share: selection ends');
+  Held('line', { i: '0' });
+  for (let i = 2; i <= 7; i++) Click(`.ln:nth-child(${i})`);
+  Check(lsel.size === MAX_LINES && $('snack').textContent.includes('up to 5'), 'share: at most 5 lines');
+  Show('player'); Click('.ptitle [data-act=songmenu]'); Click('#sheet [data-act=sharesong]');
+  Check($('snack').textContent.includes('music.youtube.com'), 'share: song link');
+  Click('.ptitle [data-act=songmenu]'); Click('#sheet [data-act=sharelyrics]');
+  Check(view === 'lyrics' && lsel.size === 1, 'share: Share lyrics from the menu');
+
+  // 4. Next up
+  Init(); SetAll(false); Show('player');
+  Check(!Q('.peek'), 'today: no next-up row');
+  Init(); SetAll(true); Show('player');
+  Check(Text('.peek').includes('Slow Tide'), 'peek: next song');
+  Click('[data-act=skip][data-d="1"]');
+  Check(Text('.peek').includes('Paper Boats'), 'peek: follows the queue');
+  index = queue.length - 1; Render();
+  Check(Text('.peek').includes('Autoplay continues'), 'peek: last song');
+  Click('.peek');
+  Check(view === 'queue', 'peek: opens the queue');
+
+  // 5. Select several songs
+  Init(); SetAll(false); Show('playlist');
+  Held('row', { id: 'tide', list: 'road' });
+  Check(!sel, 'today: long-press does nothing on a song');
+  Init(); SetAll(true); Show('home');
+  Held('row', { id: 'glass', list: 'sugg' });
+  Check(!sel, 'select: only on collection pages');
+  Show('playlist');
+  Held('row', { id: 'tide', list: 'road' });
+  Check(sel.has('tide') && $('chrome').classList.contains('sel') && $('nav').inert && !$('tools').inert && Text('.top').includes('1 selected'), 'select: long-press starts');
+  Check(!Q('.row [data-act=songmenu]') && Q('.pbtns[inert]'), 'select: row menus and Play are off');
+  Click('.rmain[data-id=boats]');
+  Check(sel.size === 2 && QA('.row.picked').length === 2 && Q('.rmain[data-id=boats]').getAttribute('aria-pressed') === 'true', 'select: a tap adds a song');
+  Click('#tools [data-op=next]');
+  Check(!sel && queue.join() === 'dawn,tide,boats,lanterns,ember' && $('snack').textContent === '2 songs play next', 'select: Play next');
+  Click('[data-act=listmenu]'); Click('#sheet [data-act=selectmode]');
+  Check(sel.size === 0 && Q('#tools [aria-disabled=true]') && Text('.top').includes('Select songs'), 'select: from the menu');
+  Click('[data-act=selall]');
+  Check(sel.size === 5, 'select: Select all');
+  Click('#tools [data-op=remove]');
+  Check(LISTS.road.ids.length === 0 && Q('#snack [data-act=undo]') && Text('.empty'), 'select: Remove');
+  Click('#snack [data-act=undo]');
+  Check(LISTS.road.ids.length === 5, 'select: Undo');
+  Held('row', { id: 'boats', list: 'road' });
+  Click('#tools [data-op=download]');
+  Check(saved.has('boats') && !sel, 'select: Download');
+  Held('row', { id: 'ember', list: 'road' });
+  Click('#tools [data-op=playlist]'); Click('#sheet [data-act=addto]');
+  Check(!sel && !sheet && $('snack').textContent === 'Added 1 song to Late nights', 'select: Add to playlist');
+  Held('row', { id: 'ember', list: 'road' });
+  phone.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  Check(!sel, 'select: Escape closes the selection');
+  Show('library'); Click('.tile.liked');
+  Check(!Tools().includes('Remove from playlist'), 'select: Liked songs has no Remove');
+
+  SetTheme('light');
+  Check(getComputedStyle(phone).backgroundColor === 'rgb(254, 247, 255)', 'light theme');
+  SetTheme('dark');
+  Init(); SetAll(true);
+  $('snack').classList.remove('on');
+  document.title = 'selftest ok';
+}
+
+Init();
+BuildPanel();
+Render();
+const args = new Set(location.hash.slice(1).split(/\W+/));
+if (args.has('light')) SetTheme('light');
+if (args.has('today')) SetAll(false);
+for (const [s] of SCREENS) if (args.has(s)) Go(s);
+if (args.has('select')) { Go('playlist'); sel = new Set(['tide', 'boats']); }
+if (args.has('lines')) { Go('lyrics'); lsel = new Set([2, 3]); }
+if (args.has('card')) { Go('stats'); sheet = { kind: 'card', of: 'stats' }; }
+Render();
+requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.remove('boot')));
+if (args.has('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+setInterval(Tick, 60);
+})();
+</script>

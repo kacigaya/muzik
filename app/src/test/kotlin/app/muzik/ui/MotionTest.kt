@@ -34,4 +34,13 @@ class MotionTest {
         Snapshot.sendApplyNotifications()
         assertTrue(withTimeout(5_000) { waited.await() })
     }
+
+    @Test
+    fun bottomBarDocksOnScrollDownAndReturnsOnScrollUp() {
+        assertTrue(dockAfterScroll(docked = false, consumed = -20f, available = 0f))
+        assertFalse(dockAfterScroll(docked = true, consumed = 20f, available = 0f))
+        assertFalse(dockAfterScroll(docked = true, consumed = 0f, available = 20f))
+        assertTrue(dockAfterScroll(docked = true, consumed = -2f, available = 0f))
+        assertFalse(dockAfterScroll(docked = false, consumed = 2f, available = 0f))
+    }
 }

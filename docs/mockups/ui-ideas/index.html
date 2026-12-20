@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik: UI ideas from other music apps</title>
+<style>
+html { color-scheme: light dark; }
+@property --fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 400px; width: 100%; max-width: 400px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 280px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+.pal[data-theme="dark"] { --surface: #141218; --cont: #211F26; --conthi: #2B2930; --on: #E6E0E9; --onv: #CAC4D0; --p: #D0BCFF; --onp: #381E72; --pc: #4F378B; --onpc: #EADDFF; --sc: #4A4458; --onsc: #E8DEF8; --tc: #633B48; --ontc: #FFD8E4; --outline: #938F99; --scrim: rgb(0 0 0 / .55); --pt: #FFFFFF; --isurf: #E6E0E9; --ion: #322F35; }
+.pal[data-theme="light"] { --surface: #FEF7FF; --cont: #F3EDF7; --conthi: #ECE6F0; --on: #1D1B20; --onv: #49454F; --p: #6750A4; --onp: #FFFFFF; --pc: #EADDFF; --onpc: #4F378B; --sc: #E8DEF8; --onsc: #1D192B; --tc: #FFD8E4; --ontc: #633B48; --outline: #79747E; --scrim: rgb(255 255 255 / .6); --pt: #1D1B20; --isurf: #322F35; --ion: #F5EFF7; }
+.pal { position: relative; overflow: hidden; background: var(--surface); color: var(--on); user-select: none; -webkit-user-select: none; font-size: 14px; line-height: 20px; }
+:where(.pal) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pal :focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
+.pal svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.pal [hidden] { display: none !important; }
+.boot * { transition: none !important; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grow { flex: 1; min-width: 0; }
+.sub { color: var(--onv); }
+#phone.playing .i-play, #phone:not(.playing) .i-pause { display: none; }
+
+.art { flex: none; background-color: #2B2930; background-image: linear-gradient(to bottom, transparent 70%, rgb(255 255 255 / .22) 70% 72%, transparent 72% 78%, rgb(255 255 255 / .22) 78% 80%, transparent 80% 86%, rgb(255 255 255 / .22) 86% 88%, transparent 88%), radial-gradient(circle at 62% 36%, var(--sun) 0 19%, transparent 20%), linear-gradient(160deg, var(--a1), var(--a2)); }
+.dawn { --sun: #FFE08A; --a1: #F0A04B; --a2: #C8553D; }
+.tide { --sun: #8DE4EC; --a1: #1F6E8C; --a2: #0E2A47; }
+.boats { --sun: #2F4B26; --a1: #E6DCA0; --a2: #B7C27A; }
+.lanterns { --sun: #FF7A59; --a1: #4A1D6B; --a2: #1D0B33; }
+.ember { --sun: #FFD3A1; --a1: #8C3B2E; --a2: #3A1410; }
+.glass { --sun: #C9F2FF; --a1: #4F7CAC; --a2: #1B2F4D; }
+.moss { --sun: #E9F5C8; --a1: #5E7D3A; --a2: #1F3317; }
+
+#phone { width: 100%; height: 760px; border-radius: 32px; border: 1px solid var(--border, #8884); }
+.scene { position: absolute; inset: 0; display: none; flex-direction: column; }
+.scene.on { display: flex; }
+.top { height: 64px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; }
+.logo { width: 48px; height: 48px; display: grid; place-items: center; color: var(--p); }
+.logo svg { width: 32px; height: 32px; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 184px; scrollbar-width: none; position: relative; }
+h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; }
+.sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 24px 16px 12px; min-height: 40px; }
+.btn { height: 40px; padding: 0 16px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.btn svg { width: 20px; height: 20px; }
+.btn.fill { background: var(--p); color: var(--onp); }
+.btn.outl { border: 1px solid var(--outline); }
+
+.row { display: flex; align-items: center; min-height: 72px; padding-right: 4px; }
+.rmain { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 16px; padding: 8px 0 8px 16px; text-align: left; }
+.rmain .art { width: 56px; height: 56px; border-radius: 12px; }
+.num { width: 24px; flex: none; text-align: center; font-size: 16px; color: var(--onv); }
+.txt { display: block; flex: 1; min-width: 0; }
+.txt b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.chip { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 8px; background: var(--tc); color: var(--ontc); font-size: 12px; line-height: 16px; font-weight: 600; }
+.row.now { background: var(--sc); color: var(--onsc); }
+.row.now .sub, .row.now .num { color: inherit; }
+.seglist { margin: 0 16px; display: grid; gap: 2px; position: relative; }
+.seglist > * { background: var(--cont); border-radius: 4px; overflow: hidden; }
+.seglist > :first-child { border-radius: 20px 20px 4px 4px; }
+.seglist > :last-child { border-radius: 4px 4px 20px 20px; }
+
+.mixrow { display: flex; gap: 8px; padding: 0 16px; }
+.mixc { flex: 1 1 0; min-width: 0; height: 216px; border-radius: 28px; overflow: hidden; display: flex; align-items: flex-end; text-align: left; color: #fff; }
+.mixc span { display: block; width: 100%; padding: 56px 12px 12px; background: linear-gradient(transparent, rgb(0 0 0 / .64)); }
+.mixc b { display: block; font-size: 22px; line-height: 28px; font-weight: 700; }
+.mixc small { font-size: 12px; line-height: 16px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; }
+.cardb { display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0; }
+.cardb .art { width: 100%; aspect-ratio: 1; border-radius: 28px; }
+.cardb b { font-size: 16px; line-height: 24px; font-weight: 500; }
+
+/* Album page. The top bar lies over the list, so a wash can show behind it. */
+[data-scene="album"] .scroll { padding-top: 64px; }
+[data-scene="album"] .top { position: absolute; left: 0; right: 0; top: 0; z-index: 2; background: var(--surface); transition: background-color .2s linear, color .2s linear; }
+.head { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 16px; }
+.hcover { width: 200px; height: 200px; border-radius: 28px; transform-origin: 50% 100%; }
+.head b { margin-top: 16px; font-size: 32px; line-height: 40px; font-weight: 700; }
+.head .sub { font-size: 16px; line-height: 24px; }
+.pbtns { position: relative; display: flex; gap: 12px; padding: 16px; align-items: center; justify-content: center; }
+.wide { flex: 1 1 0; max-width: 152px; height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 500; white-space: nowrap; background: var(--p); color: var(--onp); transition: border-radius var(--fs-ms) var(--fs), background-color .2s linear, color .2s linear; }
+.wide.tonal, .pbtns .ib { background: var(--sc); color: var(--onsc); }
+.pbtns .ib { width: 56px; height: 56px; border-radius: 28px; transition: border-radius var(--fs-ms) var(--fs), background-color .2s linear, color .2s linear; }
+.wide:active, .pbtns .ib:active { border-radius: 12px; }
+/* 1. Cover color */
+.wash { position: absolute; left: 0; right: 0; top: 0; height: 480px; background: linear-gradient(var(--apc), transparent); opacity: 0; transition: opacity .2s linear; pointer-events: none; }
+.tinted .wash { opacity: 1; }
+.tinted .top { background: transparent; }
+.tinted.scrolled .top { background: var(--apc); color: var(--aonpc); }
+.tinted .wide.main, .tinted .dplay { background: var(--ap); color: var(--aonp); }
+.tinted .wide.tonal, .tinted .pbtns .ib, .tinted .row.now { background: var(--asc); color: var(--aonsc); }
+.tinted .head .sub { color: var(--on); }
+/* 2. Collapsing header */
+.ttl { font-size: 22px; line-height: 28px; font-weight: 700; margin: 0 60px 0 8px; opacity: 0; translate: 0 10px; transition: opacity .15s linear, translate var(--fs-ms) var(--fs); }
+.titled .ttl { opacity: 1; translate: 0 0; }
+.acts { position: absolute; right: 8px; top: 8px; height: 48px; display: flex; align-items: center; gap: 4px; transition: opacity .15s linear; }
+.titled .acts { opacity: 0; }
+.dplay { position: absolute; right: 12px; top: 8px; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; background: var(--p); color: var(--onp); scale: 0; transition: scale var(--fs-ms) var(--fs); }
+.played .dplay { scale: 1; }
+
+/* Bottom chrome */
+#chrome { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+#chrome > :not(#fade) { pointer-events: auto; }
+#fade { position: absolute; left: 0; right: 0; bottom: 0; height: 208px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 75%, transparent) 62%); transition: height var(--ds-ms) var(--ds); }
+#mini { position: absolute; left: 8px; right: 8px; bottom: 92px; height: 64px; border-radius: 16px; background: var(--npc); color: var(--nonpc); overflow: hidden; display: flex; align-items: center; padding-right: 4px; transition: left var(--ds-ms) var(--ds), right var(--ds-ms) var(--ds), bottom var(--ds-ms) var(--ds), border-radius var(--ds-ms) var(--ds), background-color .2s linear; }
+#mini::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--f, 0%); background: var(--np); border-radius: 2px; }
+#mini .sub { color: inherit; }
+.mopen { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; text-align: left; }
+.mopen .art { width: 48px; height: 48px; border-radius: 12px; transition: border-radius var(--ds-ms) var(--ds); }
+#nav { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; height: 64px; border-radius: 32px; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--conthi); box-shadow: 0 3px 8px rgb(0 0 0 / .25); transition: left var(--ds-ms) var(--ds), translate var(--ds-ms) var(--ds), gap var(--ds-ms) var(--ds); }
+.tab { height: 48px; max-width: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; padding: 0 12px; overflow: hidden; transition: max-width var(--ds-ms) var(--ds), padding var(--ds-ms) var(--ds), opacity .15s linear; }
+.tab span { max-width: 0; overflow: hidden; white-space: nowrap; font-weight: 500; transition: max-width var(--ds-ms) var(--ds), padding var(--ds-ms) var(--ds); }
+.tab[aria-current="page"] { background: var(--pc); color: var(--onpc); padding: 0 16px; max-width: 140px; }
+.tab[aria-current="page"] span { max-width: 80px; padding-left: 8px; }
+/* 5. One row while the list scrolls down */
+.docked #nav { left: 16px; translate: 0 0; gap: 0; }
+.docked .tab:not([aria-current]) { max-width: 0; padding: 0; opacity: 0; }
+.docked .tab[aria-current="page"] { max-width: 48px; padding: 0 12px; }
+.docked .tab[aria-current="page"] span { max-width: 0; padding-left: 0; }
+.docked #mini { left: 88px; right: 16px; bottom: 16px; border-radius: 32px; }
+.docked .mopen .art { border-radius: 24px; }
+.docked #fade { height: 120px; }
+#snack { position: absolute; left: 8px; right: 8px; bottom: 164px; z-index: 9; min-height: 48px; padding: 14px 16px; border-radius: 4px; background: var(--isurf); color: var(--ion); opacity: 0; transition: opacity .15s linear; pointer-events: none; }
+#snack.on { opacity: 1; }
+.open #snack { bottom: 88px; }
+
+/* Player: the cover gradient under a scrim stands for the blurred cover */
+#player { display: flex; z-index: 5; padding-bottom: 16px; color: var(--pt); background: linear-gradient(var(--scrim), var(--scrim)), linear-gradient(160deg, var(--a1, #444), var(--a2, #222)); transition: translate var(--ds-ms) var(--ds), visibility 0s; }
+#player::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 48px; background: var(--surface); }
+#player.closed { translate: 0 100%; visibility: hidden; transition: translate var(--ds-ms) var(--ds), visibility 0s linear var(--ds-ms); }
+#player .sub { color: inherit; }
+.phandle { position: absolute; left: 0; right: 0; top: 0; height: 56px; z-index: 1; display: grid; place-items: center; }
+.phandle button { width: 64px; height: 48px; display: grid; place-items: center; border-radius: 24px; }
+.phandle i { width: 32px; height: 4px; border-radius: 2px; background: var(--pt); opacity: .6; box-shadow: 0 0 4px rgb(0 0 0 / .4); }
+.pstage { position: relative; flex: none; height: calc(var(--w, 400px) + 24px); }
+.pcover { position: absolute; inset: 56px 16px 0; border-radius: 28px; --fade: 0px; -webkit-mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent 100%); mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent 100%); transition: inset var(--ds-ms) var(--ds), border-radius var(--ds-ms) var(--ds), scale var(--ds-ms) var(--ds), --fade var(--ds-ms) var(--ds); }
+#phone:not(.playing) .pcover { scale: .86; }
+/* 4. Cover to the edges while a song plays */
+#phone.playing .bleed .pcover { inset: 0; border-radius: 0; --fade: 180px; }
+.ptitle { position: relative; display: flex; align-items: center; gap: 8px; padding: 16px 16px 0 24px; flex: none; transition: translate var(--ds-ms) var(--ds); }
+#phone.playing .bleed .ptitle { translate: 0 -24px; }
+.ptitle b { font-size: 26px; line-height: 32px; font-weight: 700; }
+.ptitle .sub { font-size: 16px; line-height: 24px; }
+.ptitle .ib { background: color-mix(in srgb, var(--pt) 16%, transparent); }
+.seek { padding: 4px 24px 0; flex: none; }
+.sbar { display: block; padding: 8px 0; cursor: pointer; border-radius: 8px; }
+.sbar svg { width: 100%; height: 16px; overflow: visible; }
+.wv, .wt { fill: none; stroke-width: 4; stroke-linecap: round; }
+.wv { stroke: var(--np); }
+.wt { stroke: color-mix(in srgb, var(--pt) 24%, transparent); }
+.times { display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; font-weight: 500; }
+.trans { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 24px; flex: 1; min-height: 96px; }
+.side, .bigp { display: grid; place-items: center; height: 88px; transition: border-radius var(--fs-ms) var(--fs), scale var(--fs-ms) var(--fs); }
+.side { width: 68px; border-radius: 34px; background: var(--npc); color: var(--nonpc); }
+.bigp { width: 136px; border-radius: 44px; background: var(--np); color: var(--nonp); }
+#phone.playing .bigp { border-radius: 28px; }
+.bigp svg { width: 36px; height: 36px; }
+.side:active, .bigp:active { scale: .94; }
+.prow { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; flex: none; }
+.ghost { display: flex; gap: 4px; }
+.ghost button { height: 48px; padding: 0 16px; border-radius: 24px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.ghost button > * { opacity: .72; }
+.ghost [aria-pressed="true"] { background: color-mix(in srgb, var(--pt) 12%, transparent); }
+.ghost [aria-pressed="true"] > * { opacity: 1; }
+.phead { display: flex; align-items: center; gap: 16px; padding: 56px 16px 8px 24px; flex: none; }
+.phead .art { width: 56px; height: 56px; border-radius: 12px; }
+.phead b { font-weight: 700; }
+.pplay { width: 56px; height: 56px; border-radius: 16px; background: var(--np); color: var(--nonp); }
+
+/* Lyrics today: one size, one dim color, the current line in the cover color */
+.ly { flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 24px 24px 320px; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 12%, #000 86%, transparent); }
+.ln { display: block; width: 100%; text-align: left; padding: 6px 0; border-radius: 8px; font-size: 24px; line-height: 32px; font-weight: 700; color: color-mix(in srgb, var(--pt) 55%, transparent); transform-origin: 0 50%; transition: scale var(--ds-ms) var(--ds), opacity .25s linear, color .25s linear; }
+.ln.cur { color: var(--np); }
+/* 3. Lyrics with depth: size and brightness show the place, and the current line fills */
+.rich .ln { padding: 10px 0; font-size: 28px; line-height: 36px; scale: .86; color: var(--pt); opacity: .72; }
+.rich .ln.past { opacity: .36; }
+.rich .ln.cur { scale: 1; opacity: 1; }
+.rich .ln.cur span { background: linear-gradient(to right, var(--np) var(--fill, 0%), var(--pt) calc(var(--fill, 0%) + 8%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground, GrayText); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pair > span { color: var(--muted-foreground, GrayText); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg label { position: relative; }
+.seg span { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; color: var(--foreground, CanvasText); border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); border-color: var(--foreground, CanvasText); }
+.seg input:focus-visible + span, .prop input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.prop { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border, #8886); }
+.prop input { width: 20px; height: 20px; margin: 0; flex: none; cursor: pointer; }
+.prop label { display: block; font-weight: 600; cursor: pointer; }
+.prop p { margin: 4px 0 0; color: var(--muted-foreground, GrayText); }
+.prop p b { font-weight: 600; color: var(--foreground, CanvasText); }
+.prop > div { min-width: 0; }
+.prop code { font-size: 12px; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .pal * { transition: none !important; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <section id="phone" class="pal boot" data-theme="dark" aria-label="Muzik phone mockup">
+      <div class="scene" data-scene="home"></div>
+      <div class="scene" data-scene="album"></div>
+      <div id="chrome"><div id="fade"></div><div id="mini"></div><nav id="nav" aria-label="Main"></nav></div>
+      <div class="scene closed" id="player" role="dialog" aria-label="Player"></div>
+      <div id="snack" role="status"></div>
+    </section>
+  </div>
+
+  <div class="panel">
+    <p class="hint">Five changes to the look of screens that Muzik already has, each seen in other music apps. No change adds a feature. Each switch turns one on; with all switches off the phone shows the app today. Scroll the Home and Album pages, and press Play in the player.</p>
+    <div class="bar">
+      <div class="pair"><span>Show</span><div class="seg"><label><input type="radio" name="mode" value="today"><span>Today</span></label><label><input type="radio" name="mode" value="all" checked><span>All ideas</span></label></div></div>
+      <div class="pair"><span>Theme</span><div class="seg"><label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label></div></div>
+    </div>
+    <div class="bar">
+      <div class="pair"><span>Screen</span><div class="seg" id="screens"></div></div>
+      <div class="pair"><span>Album cover</span><div class="seg" id="covers"></div></div>
+    </div>
+    <div id="props"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+const ICONS = {
+  arrow_back: 'M20.7 12c0 0.66-0.54 1.2-1.2 1.2h-12.1l4.45 4.45c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-6.5-6.5c-0.47-0.47-0.47-1.23 0-1.7l6.5-6.5c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.45 4.45h12.1c0.66 0 1.2 0.54 1.2 1.2z',
+  download: 'M12 2.3c0.66 0 1.2 0.54 1.2 1.2v7.6l2.45-2.45c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.5 4.5c-0.47 0.47-1.23 0.47-1.7 0l-4.5-4.5c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.45 2.45v-7.6c0-0.66 0.54-1.2 1.2-1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z',
+  favorite: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92z',
+  favorite_outline: 'M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92zM17.21 5.97l-0.62-0.19-0.73-0.07-0.72 0.03-0.44 0.09-0.3 0.14-0.49 0.4c-0.04 0.03-0.07 0.06-0.12 0.09-0.04 0.03-0.08 0.06-0.12 0.08l-0.17 0.12c-0.11 0.07-0.22 0.14-0.34 0.19-0.12 0.05-0.24 0.1-0.37 0.13l-0.12 0.03c-0.16 0.05-0.32 0.08-0.49 0.09-0.17 0.01-0.33 0-0.5-0.02l-0.12-0.02c-0.14-0.02-0.27-0.04-0.4-0.09-0.13-0.04-0.26-0.1-0.38-0.16l-0.16-0.07c-0.06-0.03-0.12-0.06-0.17-0.1-0.06-0.03-0.11-0.07-0.17-0.11l-0.58-0.41-0.45-0.23-0.5-0.13-0.64-0.05-0.7 0.07-0.62 0.19-0.56 0.31-0.49 0.4-0.41 0.5-0.31 0.56-0.19 0.62-0.07 0.67 0.07 0.67 0.2 0.63 0.31 0.57 0.48 0.58 6.18 6.18 6.2-6.19 0.47-0.58 0.31-0.57 0.19-0.61 0.07-0.67-0.07-0.68-0.19-0.62-0.31-0.56-0.41-0.5-0.49-0.4z',
+  home: 'M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z',
+  library_music: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z',
+  lyrics: 'M5 17.86c-1.45-0.43-2.5-1.77-2.5-3.36v-8.5c0-1.93 1.57-3.5 3.5-3.5h12c1.93 0 3.5 1.57 3.5 3.5v8.5c0 1.93-1.57 3.5-3.5 3.5h-9.18l-2.48 2.27c-0.23 0.21-0.57 0.27-0.86 0.14-0.29-0.13-0.48-0.42-0.48-0.73zM10.6 11.13c-1.36 0-2.46 1.1-2.46 2.47 0 1.36 1.1 2.46 2.46 2.46 1.05 0 1.95-0.66 2.3-1.58 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.13z',
+  more_vert: 'M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z',
+  music_note: 'M4.5 17c0-2.21 1.79-4 4-4 0.73 0 1.41 0.19 2 0.54v-9.54c0-0.42 0.22-0.8 0.57-1.02 0.36-0.22 0.8-0.24 1.17-0.05l6.3 3.2c0.59 0.3 0.83 1.02 0.53 1.61-0.3 0.59-1.02 0.83-1.61 0.53l-4.56-2.31v11.04c0 0.41-0.21 0.78-0.52 0.99-0.44 1.73-2.01 3.01-3.88 3.01-2.21 0-4-1.79-4-4z',
+  notifications_outline: 'M6.39 15.4c0.07-0.12 0.11-0.24 0.11-0.4v-3.7c0-0.08 0.01-0.15 0.03-0.22-0.02-0.19-0.03-0.38-0.03-0.58 0-2.59 1.8-4.77 4.21-5.35-0.07-0.17-0.11-0.36-0.11-0.55v-0.2c0-0.77 0.63-1.4 1.4-1.4 0.77 0 1.4 0.63 1.4 1.4v0.2c0 0.2-0.04 0.38-0.11 0.55 2.42 0.58 4.21 2.75 4.21 5.35 0 0.2-0.01 0.39-0.03 0.58 0.02 0.07 0.03 0.14 0.03 0.22l0 3.7c0.01 0.16 0.03 0.28 0.11 0.4h0.29c0.61 0 1.1 0.49 1.1 1.1 0 0.61-0.49 1.1-1.1 1.1h-11.8c-0.61 0-1.1-0.49-1.1-1.1 0-0.61 0.49-1.1 1.1-1.1zM8.7 11.45v3.35l6.61 0-0.01-3.35c-0.03-0.2-0.04-0.4-0.02-0.6 0.02-0.13 0.02-0.21 0.02-0.35 0-0.91-0.18-1.38-0.72-2.06-0.54-0.67-0.94-1.01-1.81-1.15-0.28-0.07-0.54-0.19-0.77-0.35-0.23 0.17-0.49 0.29-0.77 0.35-0.86 0.14-1.27 0.48-1.81 1.15-0.54 0.68-0.72 1.15-0.72 2.06 0 0.14 0 0.22 0.02 0.35 0.02 0.2 0.01 0.4-0.02 0.6zM10.7 21.7c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h2.6c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2z',
+  pause: 'M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z',
+  play_arrow: 'M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z',
+  playlist_add: 'M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM15.4 6c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v2.6l-2.6 0c-0.5 0-0.9 0.4-0.9 0.9 0 0.5 0.4 0.9 0.9 0.9h2.6v2.6c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9v-2.6l2.6 0c0.5 0 0.9-0.4 0.9-0.9 0-0.5-0.4-0.9-0.9-0.9h-2.6z',
+  queue_music: 'M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z',
+  repeat: 'M4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z',
+  search: 'M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z',
+  shuffle: 'M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z',
+  skip_next: 'M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+  skip_previous: 'M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z',
+};
+
+// Album songs have no cover of their own: they take the cover picked in the panel.
+const SONGS = {
+  a1: ['Morning Light', 'The Harbor Lights', 215], a2: ['Slow Tide', 'The Harbor Lights', 187], a3: ['Low Water', 'The Harbor Lights', 178],
+  a4: ['Breakwater', 'The Harbor Lights', 251], a5: ['Salt and Rust', 'The Harbor Lights', 206], a6: ['Night Ferry', 'The Harbor Lights', 229],
+  a7: ['Signal Fires', 'The Harbor Lights', 195], a8: ['Gull Song', 'The Harbor Lights', 164], a9: ['Undertow', 'The Harbor Lights', 242], a10: ['Last Light', 'The Harbor Lights', 308],
+  boats: ['Paper Boats', 'Mira Vale', 242, 'boats'], lanterns: ['Lanterns', 'Mira Vale', 199, 'lanterns'], ember: ['Ember Road', 'Northbound', 226, 'ember'],
+  glass: ['Glass Sky', 'Juniper Lane', 203, 'glass'], moss: ['Under the Moss', 'Northbound', 231, 'moss'],
+};
+const ALBUM = { name: 'Harbor Nights', by: 'The Harbor Lights', ids: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10'] };
+const SEEDS = { dawn: [216, 113, 63], tide: [31, 110, 140], lanterns: [104, 48, 150], boats: [176, 186, 110], ember: [140, 59, 46], glass: [79, 124, 172], moss: [94, 125, 58] };
+const COVERS = [['dawn', 'Dawn'], ['tide', 'Tide'], ['lanterns', 'Lanterns'], ['boats', 'Boats']];
+const LINES = ['First light on the water', 'Boats leave the harbor', 'We sing the slow tide home', 'Lanterns on the shore', 'Salt in the morning air', 'Ropes and rusted iron', 'Every wave a little hymn', 'For the ones still out at sea', 'Hold the line and hold the note', 'Until the fog has lifted', 'Then the gulls will call us in', 'And the day begins again'];
+const TABS = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library_music']];
+const SCREENS = [['home', 'Home'], ['album', 'Album'], ['player', 'Player'], ['lyrics', 'Lyrics']];
+const PROPS = [
+  { id: 'tint', scene: 'album', title: '1. Cover color on album pages', seen: 'Spotify, Apple Music, YouTube Music, Metrolist album-colored themes', today: 'Album, playlist, and mix pages use the purple theme for every cover. Only the player and the mini player take their colors from the cover.', next: 'The page uses the cover colors that the player already makes. The container color fades out behind the header. Play, Shuffle, and the playing row use the cover roles. Change the album cover above to compare.', code: 'rememberArtworkScheme(cover) around CollectionScreen; a vertical gradient from primaryContainer to surface behind PageHeader' },
+  { id: 'collapse', scene: 'album', title: '2. Header that collapses', seen: 'Spotify, Apple Music, YouTube Music', today: 'When the list scrolls, the cover, the title, and Play leave the screen. The top bar does not name the album.', next: 'The cover shrinks and fades while you scroll. The title moves into the top bar. When Play leaves the screen, a round Play button comes into the top bar on the fast spatial spring.', code: 'the grid scroll offset sets the cover scale and alpha in graphicsLayer; the bar title and a FilledIconButton appear from the same offset' },
+  { id: 'lyrics', scene: 'lyrics', title: '3. Lyrics with depth', seen: 'Apple Music, Spotify, Metrolist', today: 'All lines have one size. Past lines and coming lines look the same; only the color marks the current line.', next: 'The current line is larger and fills with the cover color while it plays. Past lines are dimmer than coming lines. The size change uses the default spatial spring.', code: 'graphicsLayer scale for each line with spatialSpec; a horizontal Brush on the current line. LRCLIB gives a time for each line only, so the fill is even across the line' },
+  { id: 'bleed', scene: 'player', title: '4. Cover to the edges', seen: 'YouTube Music full-screen cover test, Metrolist full-screen artwork, Apple Music', today: 'The cover is a card with margins. While playback is paused, the card is 86% of its size.', next: 'While a song plays, the cover grows to the screen edges and under the status bar, and its lower edge fades into the background. Paused, it returns to the card. Press Play or Pause to see the change.', code: 'animate the cover padding and corner with spatialSpec; a DstIn vertical gradient for the fade; SheetMorphOverlay ends on the new bounds' },
+  { id: 'dock', scene: 'home', title: '5. Bottom bar that makes room', seen: 'Apple Music on iOS 26', today: 'The tab bar and the mini player always take two rows over the list, about 170dp.', next: 'Scroll down: the tab bar shrinks to the current tab and the mini player moves beside it, in one row. Scroll up, reach the top, or tap the tab to get the bar back.', code: 'a scroll direction flag from a NestedScrollConnection; FloatingNavBar animates its item widths; LocalMiniPlayerInset follows the smaller height' },
+];
+
+const $ = id => document.getElementById(id);
+const phone = $('phone');
+const Q = (sel, root = phone) => root.querySelector(sel);
+const QA = (sel, root = phone) => [...root.querySelectorAll(sel)];
+const Clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const Time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const Count = n => `${n} song${n === 1 ? '' : 's'}`;
+const Mins = ids => `${Math.round(ids.reduce((t, id) => t + SONGS[id][2], 0) / 60)} min`;
+const Svg = (name, cls = '') => `<svg data-icon="${name}"${cls ? ` class="${cls}"` : ''}></svg>`;
+const PlayPause = Svg('play_arrow', 'i-play') + Svg('pause', 'i-pause');
+const Reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The MotionScheme.expressive() springs as CSS linear() curves: fast spatial and default spatial.
+function Spring(damping, stiffness) {
+  const w = Math.sqrt(stiffness), wd = w * Math.sqrt(1 - damping * damping);
+  const X = t => 1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + damping * w / wd * Math.sin(wd * t));
+  let end = 0.02;
+  for (let t = 0; t < 3; t += 0.004) if (Math.abs(1 - X(t)) > 0.002) end = t + 0.004;
+  const pts = Array.from({ length: 41 }, (_, i) => X(end * i / 40).toFixed(4));
+  pts[40] = '1';
+  return [`linear(${pts.join(', ')})`, `${Math.round(end * 1000)}ms`];
+}
+for (const [k, d, s] of [['fs', .6, 800], ['ds', .8, 380]]) {
+  const [curve, ms] = Spring(d, s);
+  phone.style.setProperty(`--${k}`, curve);
+  phone.style.setProperty(`--${k}-ms`, ms);
+}
+
+// The CIELAB tones of artworkScheme in ui/ArtworkColors.kt.
+const Lin = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+const Gam = c => Math.round(255 * Clamp(c <= .0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - .055, 0, 1));
+const LabF = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+const LabG = t => t ** 3 > .008856 ? t ** 3 : (t - 16 / 116) / 7.787;
+function Tone(seed, lightness, maxChroma) {
+  const [r, g, b] = seed.map(Lin);
+  const x = LabF((.4124 * r + .3576 * g + .1805 * b) / .95047), y = LabF(.2126 * r + .7152 * g + .0722 * b), z = LabF((.0193 * r + .1192 * g + .9505 * b) / 1.08883);
+  const a0 = 500 * (x - y), b0 = 200 * (y - z), chroma = Math.hypot(a0, b0), k = chroma > maxChroma ? maxChroma / chroma : 1;
+  const fy = (lightness + 16) / 116, X = LabG(fy + a0 * k / 500) * .95047, Y = LabG(fy), Z = LabG(fy - b0 * k / 200) * 1.08883;
+  return [Gam(3.2406 * X - 1.5372 * Y - .4986 * Z), Gam(-.9689 * X + 1.8758 * Y + .0415 * Z), Gam(.0557 * X - .204 * Y + 1.057 * Z)];
+}
+const ROLES = ['p', 'onp', 'pc', 'onpc', 'sc', 'onsc'];
+const TONES = { dark: [[82, 48], [18, 40], [26, 36], [94, 12], [36, 20], [94, 12]], light: [[38, 48], [100, 0], [90, 24], [12, 24], [80, 20], [12, 24]] };
+const Role = (seed, role) => Tone(seed, ...TONES[phone.dataset.theme][ROLES.indexOf(role)]);
+const Css = c => `rgb(${c.join(', ')})`;
+
+const on = Object.fromEntries(PROPS.map(p => [p.id, true]));
+const liked = new Set();
+let scene, open, view, playing, queue, index, pos, cover, docked, lastY, phase = 0, snackTimer, shown, shownLine, shownBar;
+
+function Init() {
+  scene = 'home'; open = false; view = 'player'; playing = false; cover = 'dawn'; docked = false; lastY = 0; shown = null;
+  queue = [...ALBUM.ids]; index = 0; pos = 62;
+  liked.clear();
+}
+
+function Icons(root) {
+  for (const svg of root.querySelectorAll('svg[data-icon]')) {
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = `<path fill-rule="evenodd" d="${ICONS[svg.dataset.icon]}"/>`;
+  }
+}
+// Keeps the elements when nothing changed, so scroll positions stay and CSS transitions run.
+function Put(el, html) {
+  if (el.shownHtml === html) return false;
+  el.shownHtml = html;
+  el.innerHTML = html;
+  Icons(el);
+  return true;
+}
+
+const Art = id => SONGS[id][3] ?? cover;
+const LineAt = (id, i) => SONGS[id][2] * (.05 + i * .075);
+function CurLine() {
+  let cur = -1;
+  LINES.forEach((_, i) => { if (LineAt(queue[index], i) <= pos) cur = i; });
+  return cur;
+}
+
+function Paint() {
+  for (const [pre, seed] of [['a', SEEDS[cover]], ['n', SEEDS[Art(queue[index])]]]) for (const role of ROLES) phone.style.setProperty(`--${pre}${role}`, Css(Role(seed, role)));
+}
+
+const More = id => `<button class="ib" data-act="soon" data-what="The song menu" aria-label="More options for ${SONGS[id][0]}">${Svg('more_vert')}</button>`;
+const SCENES = {
+  home() {
+    const mix = (id, why) => `<button class="mixc art ${Art(id)}" data-act="one" data-id="${id}"><span><b>${SONGS[id][0]}</b><small>Mix · ${why}</small></span></button>`;
+    const pick = (id, chip) => `<div class="row"><button class="rmain" data-act="one" data-id="${id}"><span class="art ${Art(id)}"></span><span class="txt"><b class="clip">${SONGS[id][0]}</b><span class="sub clip">${SONGS[id][1]}</span>${chip ? `<span class="chip">${chip}</span>` : ''}</span></button>${More(id)}</div>`;
+    const card = id => `<button class="cardb" data-act="one" data-id="${id}"><span class="art ${Art(id)}"></span><b class="clip">${SONGS[id][0]}</b><span class="sub clip">${SONGS[id][1]}</span></button>`;
+    return `<div class="top"><span class="logo">${Svg('music_note')}</span></div><div class="scroll"><div class="sec"><h2>Your mixes</h2></div><div class="mixrow">${mix('a1', 'Your last song')}${mix('lanterns', 'You liked it')}</div><div class="sec"><h2>Suggested for you</h2><button class="btn fill" data-act="one" data-id="glass">${Svg('play_arrow')}Play all</button></div>${pick('glass', 'New artist')}${pick('moss')}${pick('ember')}<div class="sec"><h2>Recent</h2></div><div class="cards"><button class="cardb" data-act="album"><span class="art ${cover}"></span><b class="clip">${ALBUM.name}</b><span class="sub clip">Album · ${ALBUM.by}</span></button>${card('boats')}${card('lanterns')}${card('moss')}</div></div>`;
+  },
+  album() {
+    const row = (id, i) => `<div class="row${queue[index] === id ? ' now' : ''}"><button class="rmain" data-act="track" data-i="${i}"><span class="num">${i + 1}</span><span class="txt"><b class="clip">${SONGS[id][0]}</b><span class="sub clip">${Time(SONGS[id][2])}</span></span></button>${More(id)}</div>`;
+    return `<div class="top"><button class="ib" data-act="back" aria-label="Back">${Svg('arrow_back')}</button><b class="ttl clip grow" aria-hidden="true">${ALBUM.name}</b><span class="acts"><button class="ib" data-act="soon" data-what="Add to playlist" aria-label="Add all to a playlist">${Svg('playlist_add')}</button><button class="btn outl" data-act="soon" data-what="Follow">${Svg('notifications_outline')}Follow</button></span><button class="dplay" data-act="playall" aria-label="Play ${ALBUM.name}">${Svg('play_arrow')}</button></div><div class="scroll"><div class="wash"></div><div class="head"><span class="art hcover ${cover}"></span><b>${ALBUM.name}</b><span class="sub">${ALBUM.by} · ${Count(ALBUM.ids.length)} · ${Mins(ALBUM.ids)}</span></div><div class="pbtns"><button class="wide main" data-act="playall">${Svg('play_arrow')}Play</button><button class="wide tonal" data-act="playall" data-mix="1">${Svg('shuffle')}Shuffle</button><button class="ib" data-act="soon" data-what="Download" aria-label="Download all">${Svg('download')}</button></div><div class="seglist">${ALBUM.ids.map(row).join('')}</div></div>`;
+  },
+};
+
+function WavyLine(f) {
+  const w = 320, a = Math.max(2, (w - 4) * f), pts = [];
+  for (let x = 2; x <= a; x += 2) pts.push(`${x},${(8 + (playing && !Reduced() ? 3 : 0) * Math.sin(2 * Math.PI * (x - phase) / 40)).toFixed(1)}`);
+  const active = pts.length > 1 ? `<polyline class="wv" points="${pts.join(' ')}"/>` : '';
+  const track = a + 12 < w - 2 ? `<line class="wt" x1="${a + 12}" y1="8" x2="${w - 2}" y2="8"/>` : '';
+  return `<svg viewBox="0 0 ${w} 16" preserveAspectRatio="none" aria-hidden="true">${active}${track}<rect x="${a + 3}" y="0" width="4" height="16" rx="2" fill="var(--np)"/></svg>`;
+}
+
+function PlayerHtml(id) {
+  const [title, artist, dur] = SONGS[id];
+  const handle = '<div class="phandle"><button data-act="closeplayer" aria-label="Close player"><i></i></button></div>';
+  const tabs = `<div class="prow"><button class="ib" data-act="soon" data-what="Shuffle" aria-label="Shuffle">${Svg('shuffle')}</button><div class="ghost"><button data-act="view" data-v="lyrics" aria-pressed="${view === 'lyrics'}">${Svg('lyrics')}<span>Lyrics</span></button><button data-act="soon" data-what="The queue" aria-pressed="false">${Svg('queue_music')}<span>Queue</span></button></div><button class="ib" data-act="soon" data-what="Repeat" aria-label="Repeat">${Svg('repeat')}</button></div>`;
+  if (view === 'lyrics') return `${handle}<div class="phead"><span class="art ${Art(id)}"></span><span class="txt"><b class="clip">${title}</b><span class="sub clip">${artist}</span></span><button class="ib pplay" data-act="toggle">${PlayPause}</button></div><div class="ly${on.lyrics ? ' rich' : ''}">${LINES.map((text, i) => `<button class="ln" data-act="line" data-i="${i}"><span>${text}</span></button>`).join('')}</div>${tabs}`;
+  return `${handle}<div class="pstage"><span class="art pcover ${Art(id)}"></span></div><div class="ptitle"><span class="txt"><b class="clip">${title}</b><span class="sub clip">${artist}</span></span><button class="ib" data-act="like" data-id="${id}" aria-pressed="${liked.has(id)}" aria-label="Like">${Svg(liked.has(id) ? 'favorite' : 'favorite_outline')}</button>${More(id)}</div><div class="seek"><div class="sbar" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="${dur}" data-act="seek"></div><div class="times"><span class="t0"></span><span>${Time(dur)}</span></div></div><div class="trans"><button class="side" data-act="skip" data-d="-1" aria-label="Previous">${Svg('skip_previous')}</button><button class="bigp" data-act="toggle">${PlayPause}</button><button class="side" data-act="skip" data-d="1" aria-label="Next">${Svg('skip_next')}</button></div>${tabs}`;
+}
+
+function Snack(text) {
+  const el = $('snack');
+  el.textContent = text;
+  el.classList.add('on');
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => el.classList.remove('on'), 2800);
+}
+function Start(ids, i) { queue = [...ids]; index = i; pos = 0; playing = true; }
+function Skip(d) {
+  if (d < 0 && pos > 3) { pos = 0; return; }
+  const n = index + d;
+  if (n >= queue.length) playing = false;
+  index = n >= queue.length ? 0 : Math.max(0, n);
+  pos = 0;
+}
+function Go(s) {
+  if (s === 'player' || s === 'lyrics') { open = true; view = s; return; }
+  open = false; scene = s;
+}
+const Screen = () => open ? view : scene;
+
+const ACT = {
+  tab(d) {
+    if (docked) { docked = false; return; }
+    if (d.t !== 'home') return Snack(`${d.t === 'search' ? 'Search' : 'Library'} is not part of this prototype`);
+    Go('home');
+  },
+  soon(d) { Snack(`${d.what} does not change in this prototype`); },
+  album() { scene = 'album'; },
+  back() { scene = 'home'; },
+  one(d) { Start([d.id, ...Object.keys(SONGS).filter(id => SONGS[id][3] && id !== d.id)], 0); },
+  track(d) { Start(ALBUM.ids, +d.i); },
+  playall(d) { Start(d.mix ? [...ALBUM.ids].reverse() : ALBUM.ids, 0); },
+  openplayer() { open = true; },
+  closeplayer() { open = false; view = 'player'; },
+  view(d) { view = view === d.v ? 'player' : d.v; },
+  toggle() { playing = !playing; },
+  skip(d) { Skip(+d.d); },
+  like(d) { liked.has(d.id) ? liked.delete(d.id) : liked.add(d.id); },
+  seek(d, e) {
+    const r = Q('#player .sbar').getBoundingClientRect();
+    pos = Clamp((e.clientX - r.left) / r.width, 0, 1) * (SONGS[queue[index]][2] - 1);
+  },
+  line(d) { pos = LineAt(queue[index], +d.i); },
+};
+
+// Scroll drives the collapsing header (2) and the docked bottom bar (5).
+function OnScroll(box) {
+  const y = box.scrollTop, sc = box.closest('.scene');
+  if (sc.dataset.scene === 'album') {
+    const c = on.collapse, title = Q('.head b', sc), plays = Q('.pbtns', sc), art = Q('.hcover', sc);
+    const titled = c && y > title.offsetTop + title.offsetHeight - 64, played = c && y > plays.offsetTop + plays.offsetHeight - 80;
+    sc.classList.toggle('scrolled', y > 8);
+    sc.classList.toggle('titled', titled);
+    sc.classList.toggle('played', played);
+    Q('.acts', sc).inert = titled;
+    Q('.dplay', sc).inert = !played;
+    art.style.scale = c ? (1 - .3 * Clamp(y / 220, 0, 1)).toFixed(3) : '';
+    art.style.opacity = c ? (1 - Clamp((y - 90) / 130, 0, 1)).toFixed(3) : '';
+    art.style.translate = c ? `0 ${(Math.min(y, 220) * .3).toFixed(1)}px` : '';
+  }
+  const d = y - lastY;
+  lastY = y;
+  if (!on.dock || y < 16 || d < -6) docked = false;
+  else if (d > 6) docked = true;
+  Dock();
+}
+function Dock() {
+  $('chrome').classList.toggle('docked', docked);
+  for (const t of QA('.tab')) t.inert = docked && !t.hasAttribute('aria-current');
+}
+
+function UpdateProgress(jump) {
+  const id = queue[index], f = pos / SONGS[id][2], bar = Q('#player .sbar'), box = Q('#player .ly');
+  $('mini').style.setProperty('--f', `${(f * 100).toFixed(2)}%`);
+  if (bar) {
+    const svg = WavyLine(f);
+    if (svg !== shownBar) { bar.innerHTML = shownBar = svg; bar.setAttribute('aria-valuenow', Math.floor(pos)); bar.setAttribute('aria-valuetext', Time(Math.floor(pos))); Q('#player .t0').textContent = Time(Math.floor(pos)); }
+  }
+  if (!box) return;
+  const cur = CurLine(), lines = QA('.ln', box);
+  if (cur >= 0) lines[cur].style.setProperty('--fill', `${(Clamp((pos - LineAt(id, cur)) / (SONGS[id][2] * .075 * .85), 0, 1) * 108 - 8).toFixed(1)}%`);
+  if (cur === shownLine) return;
+  shownLine = cur;
+  lines.forEach((el, i) => { el.classList.toggle('cur', i === cur); el.classList.toggle('past', i < cur); });
+  box.scrollTo({ top: lines[Math.max(0, cur)].offsetTop - box.clientHeight * .3, behavior: jump || Reduced() ? 'auto' : 'smooth' });
+}
+
+function Render() {
+  Paint();
+  const id = queue[index], moved = shown !== scene;
+  if (moved) { docked = false; lastY = 0; }
+  shown = scene;
+  for (const el of QA('.scene[data-scene]')) {
+    const act = el.dataset.scene === scene;
+    el.classList.toggle('on', act);
+    el.classList.toggle('tinted', on.tint);
+    el.inert = open;
+    if (!act) continue;
+    const top = moved ? 0 : Q('.scroll', el)?.scrollTop ?? 0;
+    if (Put(el, SCENES[scene]()) || moved) Q('.scroll', el).scrollTop = top;
+    lastY = top;
+  }
+  Put($('nav'), TABS.map(([k, text, icon]) => `<button class="tab" data-act="tab" data-t="${k}"${k === 'home' ? ' aria-current="page"' : ''} aria-label="${text}">${Svg(icon)}<span>${text}</span></button>`).join(''));
+  Put($('mini'), `<button class="mopen" data-act="openplayer" aria-label="Open player: ${SONGS[id][0]} by ${SONGS[id][1]}"><span class="art ${Art(id)}"></span><span class="txt"><b class="clip">${SONGS[id][0]}</b><span class="sub clip">${SONGS[id][1]}</span></span></button><button class="ib" data-act="toggle">${PlayPause}</button><button class="ib" data-act="skip" data-d="1" aria-label="Next">${Svg('skip_next')}</button>`);
+  $('chrome').inert = open;
+  const p = $('player');
+  p.className = `scene ${open ? 'open' : 'closed'} ${on.bleed ? 'bleed' : ''} ${Art(id)}`;
+  p.inert = !open;
+  Put(p, PlayerHtml(id));
+  phone.classList.toggle('open', open);
+  phone.classList.toggle('playing', playing);
+  for (const b of QA('[data-act=toggle]')) b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  OnScroll(Q('.scene.on .scroll'));
+  shownLine = shownBar = null;
+  UpdateProgress(true);
+  document.querySelector(`input[name=screen][value=${Screen()}]`).checked = true;
+  document.querySelector(`input[name=cover][value=${cover}]`).checked = true;
+}
+
+function Tick() {
+  phase += 2;
+  if (playing) {
+    pos += .06;
+    if (pos >= SONGS[queue[index]][2]) { Skip(1); Render(); return; }
+  }
+  UpdateProgress();
+}
+
+function SetAll(v) { for (const p of PROPS) { on[p.id] = v; $('p-' + p.id).checked = v; } Render(); }
+function SetTheme(t) { phone.dataset.theme = t; document.querySelector(`input[name=theme][value=${t}]`).checked = true; Render(); }
+function Fit() { phone.style.setProperty('--w', `${phone.clientWidth}px`); }
+
+function BuildPanel() {
+  $('screens').innerHTML = SCREENS.map(([k, label]) => `<label><input type="radio" name="screen" value="${k}"><span>${label}</span></label>`).join('');
+  $('covers').innerHTML = COVERS.map(([k, label]) => `<label><input type="radio" name="cover" value="${k}"><span>${label}</span></label>`).join('');
+  $('props').innerHTML = PROPS.map(p => `<div class="prop"><input type="checkbox" role="switch" id="p-${p.id}" checked><div><label for="p-${p.id}">${p.title}</label><p><b>Seen in:</b> ${p.seen}</p><p><b>Today:</b> ${p.today}</p><p><b>Idea:</b> ${p.next}</p><p><code>${p.code}</code></p></div></div>`).join('');
+  for (const p of PROPS) $('p-' + p.id).addEventListener('change', e => { on[p.id] = e.target.checked; Go(p.scene); Render(); });
+  for (const r of document.querySelectorAll('input[name=screen]')) r.addEventListener('change', () => { Go(r.value); Render(); });
+  for (const r of document.querySelectorAll('input[name=cover]')) r.addEventListener('change', () => { cover = r.value; Render(); });
+  for (const r of document.querySelectorAll('input[name=mode]')) r.addEventListener('change', () => SetAll(r.value === 'all'));
+  for (const r of document.querySelectorAll('input[name=theme]')) r.addEventListener('change', () => SetTheme(r.value));
+}
+
+phone.addEventListener('scroll', e => { if (e.target.matches?.('.scene.on .scroll')) OnScroll(e.target); }, true);
+phone.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || !phone.contains(b)) return;
+  ACT[b.dataset.act](b.dataset, e);
+  Render();
+});
+phone.addEventListener('keydown', e => {
+  const step = { ArrowLeft: -5, ArrowRight: 5 }[e.key];
+  if (step && e.target.matches('.sbar')) { pos = Clamp(pos + step, 0, SONGS[queue[index]][2] - 1); UpdateProgress(); return; }
+  if (e.key !== 'Escape' || !open) return;
+  if (view !== 'player') view = 'player'; else open = false;
+  Render();
+});
+addEventListener('resize', Fit);
+
+function SelfTest() {
+  const Check = (ok, msg) => { if (!ok) throw new Error('selftest failed: ' + msg); };
+  const Click = sel => { const el = Q(sel); Check(el, 'no element ' + sel); el.click(); };
+  const Style = (sel, prop) => getComputedStyle(Q(sel))[prop];
+  const Show = s => { Go(s); Render(); };
+  const Scroll = y => { const box = Q('.scene.on .scroll'); box.scrollTop = y; OnScroll(box); };
+  const Has = (sel, cls) => Q(sel).classList.contains(cls);
+  for (const all of [true, false]) {
+    Init(); SetAll(all);
+    for (const [s] of SCREENS) {
+      Show(s);
+      for (const name of new Set(QA('svg[data-icon]').map(x => x.dataset.icon))) Check(ICONS[name], `unknown icon ${name}`);
+      Check(QA('button').every(x => x.textContent.trim() || x.getAttribute('aria-label')), `${s}: a button has no name`);
+    }
+  }
+
+  // 1. Cover color
+  Init(); SetAll(false); Show('album');
+  Check(!Has('[data-scene=album]', 'tinted') && Style('.wide.main', 'backgroundColor') === 'rgb(208, 188, 255)' && Style('.wash', 'opacity') === '0', 'today: the theme color');
+  SetAll(true);
+  Check(Style('.wide.main', 'backgroundColor') === Css(Tone(SEEDS.dawn, 82, 48)) && Style('.wash', 'opacity') === '1', 'tint: Play takes the cover primary');
+  cover = 'tide'; Render();
+  Check(Style('.wide.main', 'backgroundColor') === Css(Tone(SEEDS.tide, 82, 48)) && Style('.wide.tonal', 'backgroundColor') === Css(Tone(SEEDS.tide, 36, 20)), 'tint: follows the cover');
+  SetTheme('light');
+  Check(Style('.wide.main', 'backgroundColor') === Css(Tone(SEEDS.tide, 38, 48)) && Style('.wide.main', 'color') === 'rgb(255, 255, 255)', 'tint: light tones');
+  SetTheme('dark');
+
+  // 2. Collapsing header
+  Init(); SetAll(false); Show('album'); Scroll(500);
+  Check(Q('.scene.on .scroll').scrollTop === 500, 'the album list scrolls');
+  Check(!Has('[data-scene=album]', 'titled') && !Has('[data-scene=album]', 'played') && Style('.hcover', 'opacity') === '1' && Style('.ttl', 'opacity') === '0', 'today: the header only scrolls away');
+  Init(); SetAll(true); Show('album'); Scroll(120);
+  Check(!Has('[data-scene=album]', 'titled') && +Style('.hcover', 'scale') < 1 && +Style('.hcover', 'opacity') < 1, 'collapse: the cover shrinks first');
+  Scroll(300);
+  Check(Has('[data-scene=album]', 'titled') && !Has('[data-scene=album]', 'played') && Q('.acts').inert && Q('.dplay').inert, 'collapse: then the title');
+  Scroll(500);
+  Check(Has('[data-scene=album]', 'played') && !Q('.dplay').inert && Style('.dplay', 'scale') === '1', 'collapse: then Play');
+  Click('.dplay');
+  Check(playing && queue[0] === 'a1' && Q('.scene.on .scroll').scrollTop === 500, 'collapse: the docked Play plays and keeps the scroll place');
+  Scroll(0);
+  Check(!Has('[data-scene=album]', 'titled') && !Has('[data-scene=album]', 'scrolled') && !Q('.acts').inert, 'collapse: back at the top');
+
+  // 3. Lyrics
+  Init(); SetAll(false); Show('lyrics');
+  pos = LineAt('a1', 2) + 4; UpdateProgress(true);
+  Check(!Q('.ly.rich') && QA('.ln.cur').length === 1 && QA('.ln')[2].classList.contains('cur') && Style('.ln.cur', 'scale') === 'none', 'today: one size');
+  Init(); SetAll(true); Show('lyrics');
+  pos = LineAt('a1', 2) + 4; UpdateProgress(true);
+  Check(Q('.ly.rich') && QA('.ln.past').length === 2 && Style('.ln.cur', 'scale') === '1' && Style('.ln.past', 'scale') === '0.86', 'lyrics: size shows the place');
+  Check(+Style('.ln.past', 'opacity') < +Style('.ln:not(.past):not(.cur)', 'opacity'), 'lyrics: past lines are dimmer than coming lines');
+  const fill = parseFloat(QA('.ln')[2].style.getPropertyValue('--fill'));
+  pos += 4; UpdateProgress();
+  Check(fill > 0 && parseFloat(QA('.ln')[2].style.getPropertyValue('--fill')) > fill, 'lyrics: the current line fills');
+  Click('.ln:nth-child(6)');
+  Check(Math.abs(pos - LineAt('a1', 5)) < .01 && QA('.ln')[5].classList.contains('cur'), 'lyrics: a tap still seeks');
+
+  // 4. Cover to the edges
+  Init(); SetAll(false); Show('player'); Click('.bigp');
+  Check(playing && Style('.pcover', 'top') === '56px' && Style('.pcover', 'borderTopLeftRadius') === '28px' && Style('.pcover', 'scale') === 'none', 'today: a card');
+  Init(); SetAll(true); Show('player');
+  Check(Style('.pcover', 'top') === '56px' && Style('.pcover', 'scale') === '0.86', 'bleed: paused is the card');
+  Click('.bigp');
+  Check(Style('.pcover', 'top') === '0px' && Style('.pcover', 'left') === '0px' && Style('.pcover', 'borderTopLeftRadius') === '0px' && Q('.bigp').getAttribute('aria-label') === 'Pause', 'bleed: playing fills the width');
+
+  // 5. Bottom bar
+  Init(); SetAll(false); Show('home'); Scroll(300);
+  Check(Q('.scene.on .scroll').scrollTop === 300 && !Has('#chrome', 'docked') && Style('#mini', 'bottom') === '92px', 'today: two rows');
+  Init(); SetAll(true); Show('home'); Scroll(300);
+  Check(Has('#chrome', 'docked') && Style('#mini', 'bottom') === '16px' && Style('#nav', 'left') === '16px' && QA('.tab').filter(t => t.inert).length === 2, 'dock: one row on scroll down');
+  Scroll(260);
+  Check(!Has('#chrome', 'docked'), 'dock: scroll up brings the bar back');
+  Scroll(400); Click('.tab[aria-current]');
+  Check(!Has('#chrome', 'docked') && scene === 'home', 'dock: a tap on the tab brings the bar back');
+  Scroll(500); Scroll(0);
+  Check(!Has('#chrome', 'docked'), 'dock: the top brings the bar back');
+  Scroll(300); Click('.cardb[data-act=album]');
+  Check(scene === 'album' && !Has('#chrome', 'docked') && Q('.scene.on .scroll').scrollTop === 0, 'dock: a new page starts with the full bar');
+
+  SetTheme('light');
+  Check(getComputedStyle(phone).backgroundColor === 'rgb(254, 247, 255)', 'light theme');
+  SetTheme('dark');
+  Init(); SetAll(true);
+  document.title = 'selftest ok';
+}
+
+Init();
+Fit();
+BuildPanel();
+Render();
+const args = new Set(location.hash.slice(1).split(/[^\w=]+/));
+if (args.has('light')) SetTheme('light');
+if (args.has('today')) SetAll(false);
+for (const [k] of COVERS) if (args.has(k)) cover = k;
+for (const [s] of SCREENS) if (args.has(s)) Go(s);
+if (args.has('playing')) playing = true;
+Render();
+for (const a of args) if (a.startsWith('scroll=')) { const box = Q('.scene.on .scroll'); box.scrollTop = +a.slice(7); OnScroll(box); }
+requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.remove('boot')));
+if (args.has('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+setInterval(Tick, 60);
+})();
+</script>

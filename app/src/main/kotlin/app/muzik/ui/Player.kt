@@ -228,6 +228,8 @@ import app.muzik.data.formatOffset
 import app.muzik.data.romanize
 import app.muzik.playback.Sleep
 import kotlinx.coroutines.delay
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.layout.findRootCoordinates
 
 val MINI_PLAYER_HEIGHT = 64.dp
 private const val VIEW_BACK_PREVIEW = 0.35f
@@ -1075,7 +1077,7 @@ private fun FullPlayer(
     CompositionLocalProvider(LocalContentColor provides onContainer) {
         Box(modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().zIndex(1f).padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
                     Box(
                         Modifier.size(64.dp, 48.dp)
                             .focusRequester(closeFocus)
@@ -1164,6 +1166,13 @@ private fun PlayerTab(label: String, icon: Int, selected: Boolean, shapes: Toggl
     }
 }
 
+private class BleedShape(private val card: Float, private val full: Float) : Shape {
+    fun grown(size: Size): Float = if (full > card) ((size.width - card) / (full - card)).coerceIn(0f, 1f) else 0f
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
+        RoundedCornerShape(minOf(size.minDimension / 4, with(density) { 32.dp.toPx() }) * (1f - grown(size))).createOutline(size, layoutDirection, density)
+}
+
 private object PlayerArtworkShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
         RoundedCornerShape(minOf(size.minDimension / 4, with(density) { 32.dp.toPx() })).createOutline(size, layoutDirection, density)
@@ -1245,20 +1254,52 @@ private fun Playing(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
-        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+        val bleed = animateFloatAsState(if (state.playing || state.buffering) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "cover bleed")
+        var origin by remember { mutableStateOf(Offset.Unspecified) }
+        var screen by remember { mutableIntStateOf(0) }
+        BoxWithConstraints(
+            Modifier.weight(1f, fill = false).onGloballyPositioned { box ->
+                val sheet = morph.sheet?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+                origin = sheet.localPositionOf(box, Offset.Zero)
+                screen = box.findRootCoordinates().size.width
+            },
+        ) {
             val side = minOf(480.dp, maxWidth, maxHeight)
+            val card = with(LocalDensity.current) { side.toPx() }
+            val edges = 24.dp
+            val shape = remember(card, screen) { BleedShape(card, screen.toFloat()) }
             AnimatedContent(current, transitionSpec = { trackSlide(cover = true) }, contentKey = { it.track.id }, label = "cover") { page ->
                 Artwork(
                     page.track.thumbnail,
                     side,
-                    artwork(page.track)
+                    Modifier
+                        .layout { measurable, constraints ->
+                            val cardPx = card.roundToInt()
+                            val start = origin
+                            val fits = start.isSpecified && screen > cardPx && start.x < edges.toPx() && abs(screen - (2 * start.x + cardPx)) < 2f
+                            val amount = if (fits) bleed.value.coerceAtLeast(0f) else 0f
+                            val size = (cardPx + (screen - cardPx) * amount).roundToInt().coerceAtLeast(cardPx)
+                            val placeable = measurable.measure(Constraints.fixed(size, size))
+                            layout(cardPx, cardPx) {
+                                if (fits) placeable.place((-start.x * amount).roundToInt(), (-start.y * amount).roundToInt()) else placeable.place(0, 0)
+                            }
+                        }
+                        .then(artwork(page.track))
                         .morphSlot(morph, "cover", mini = false, active = active && page.track.id == track.id, scale = { rest.value })
                         .graphicsLayer {
                             scaleX = rest.value
                             scaleY = rest.value
+                            compositingStrategy = if (shape.grown(size) > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            val grown = shape.grown(size)
+                            if (grown > 0f) {
+                                drawRect(Brush.verticalGradient(0.45f to Color.Black, 1f to Color.Black.copy(alpha = 1f - grown)), blendMode = BlendMode.DstIn)
+                            }
                         },
                     maxPx = PLAYER_COVER_PX,
-                    shape = PlayerArtworkShape,
+                    shape = shape,
                 )
             }
         }
@@ -1584,7 +1625,13 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState, timing: Boolea
                         return@Box
                     }
                     val romanized = remember(value) { value.lines.map { romanize(it.text) } }
-                    val active = currentLine(value.lines, positionOf(model, state) - offset)
+                    val position = positionOf(model, state) - offset
+                    val active = currentLine(value.lines, position)
+                    val sung = remember { mutableStateOf(-1 to 0f) }
+                    val start = value.lines.getOrNull(active)?.timeMs ?: 0L
+                    val end = value.lines.getOrNull(active + 1)?.timeMs ?: (start + LAST_LYRIC_MS)
+                    val progress = ((position - start).toFloat() / (end - start).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                    SideEffect { sung.value = active to progress }
                     val list = rememberLazyListState()
                     LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
                     LazyColumn(
@@ -1593,15 +1640,35 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState, timing: Boolea
                         contentPadding = PaddingValues(vertical = 24.dp),
                     ) {
                         itemsIndexed(value.lines) { index, line ->
+                            val place = index.compareTo(active)
+                            val scale = animateFloatAsState(if (place == 0) 1f else LYRIC_REST_SCALE, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "lyric scale")
+                            val dim by animateFloatAsState(
+                                when {
+                                    place == 0 -> 1f
+                                    place < 0 -> 0.36f
+                                    else -> 0.72f
+                                },
+                                MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                label = "lyric alpha",
+                            )
                             Column(
                                 Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Play from this line") { model.seek((line.timeMs + offset).coerceAtLeast(0)) }
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 8.dp)
+                                    .graphicsLayer {
+                                        scaleX = scale.value
+                                        scaleY = scale.value
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                    },
                             ) {
-                                Text(
-                                    line.text.ifBlank { "♪" },
-                                    style = if (index == active) MaterialTheme.typography.headlineSmallEmphasized else MaterialTheme.typography.titleLarge,
-                                    color = if (index == active) MaterialTheme.colorScheme.primary else LocalContentColor.current.copy(alpha = 0.55f),
-                                )
+                                val text = line.text.ifBlank { "♪" }
+                                val style = MaterialTheme.typography.headlineSmallEmphasized
+                                val content = LocalContentColor.current
+                                if (place == 0) {
+                                    val fill by animateFloatAsState(sung.value.let { (at, part) -> if (at == index) part else 0f }, tween(LYRIC_TICK_MS, easing = LinearEasing), label = "lyric fill")
+                                    Text(text, style = style.copy(brush = lyricFill(fill, MaterialTheme.colorScheme.primary, content)))
+                                } else {
+                                    Text(text, style = style, color = content.copy(alpha = dim))
+                                }
                                 romanized[index]?.let {
                                     Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
                                 }
@@ -1613,6 +1680,21 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState, timing: Boolea
             }
         }
     }
+}
+
+private const val LYRIC_REST_SCALE = 0.86f
+private const val LYRIC_TICK_MS = 500
+private const val LAST_LYRIC_MS = 5_000L
+private const val LYRIC_EDGE = 0.08f
+
+private fun lyricFill(fill: Float, sung: Color, rest: Color): Brush {
+    val edge = fill * (1f + LYRIC_EDGE) - LYRIC_EDGE
+    return Brush.horizontalGradient(
+        0f to sung,
+        edge.coerceIn(0f, 1f) to sung,
+        (edge + LYRIC_EDGE).coerceIn(0f, 1f) to rest,
+        1f to rest,
+    )
 }
 
 @Composable
