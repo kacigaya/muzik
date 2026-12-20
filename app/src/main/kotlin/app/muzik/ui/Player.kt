@@ -3,6 +3,7 @@
 package app.muzik.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.SeekableTransitionState
 import app.muzik.data.artworkCandidates
@@ -373,7 +374,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                 if (showMini) {
                     MiniPlayer(state, model, morph, tinted.onPrimaryContainer, onOpen = { onOpenChange(true) }, Modifier.graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) })
                 }
-                if (moving) SheetMorphOverlay(morph, state, tinted.onPrimaryContainer)
+                if (moving) SheetMorphOverlay(morph, state, playbackFix(state, model), tinted.onPrimaryContainer)
             }
     }
     }
@@ -526,7 +527,7 @@ private fun SeekMorphLine(model: MuzikViewModel, morph: SheetMorph, state: Playe
 }
 
 @Composable
-private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, miniContent: Color) {
+private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, fix: PlaybackFix?, miniContent: Color) {
     val track = state.current ?: return
     val colors = MaterialTheme.colorScheme
     val content = { lerp(miniContent, colors.onPrimaryContainer, coverFade(morph.progress())) }
@@ -625,8 +626,9 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, miniContent
             contentAlignment = Alignment.Center,
         ) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onPrimary) {
-                PlayPauseGlyph(
+                PlayGlyph(
                     state.playing,
+                    fix,
                     Modifier.layout { measurable, _ ->
                         val end = if (playTo.height > 60.dp.toPx()) 40.dp.toPx() else 22.dp.toPx()
                         val glyph = lerp(22.dp.toPx(), end, morph.progress()).roundToInt()
@@ -905,14 +907,20 @@ private fun PlayPause(
 ) {
     val corner by animateDpAsState(if (state.playing) playingCorner else 48.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "play shape")
     val haptics = LocalHapticFeedback.current
-    WithTooltip(if (state.playing) "Pause" else "Play") {
+    val fix = playbackFix(state, model)
+    WithTooltip(fix?.label ?: if (state.playing) "Pause" else "Play") {
         FilledIconButton(
             {
-                haptics.performHapticFeedback(if (state.playing) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                model.toggle()
+                if (fix != null) {
+                    haptics.performHapticFeedback(fix.haptic)
+                    fix.action()
+                } else {
+                    haptics.performHapticFeedback(if (state.playing) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                    model.toggle()
+                }
             },
             modifier.semantics {
-                contentDescription = if (state.playing) "Pause" else "Play"
+                contentDescription = fix?.let { "${it.label}. ${state.error}" } ?: if (state.playing) "Pause" else "Play"
                 if (state.buffering) stateDescription = "Loading"
             },
             shape = RoundedCornerShape(corner - 10.dp * (press?.value ?: 0f)),
@@ -921,15 +929,36 @@ private fun PlayPause(
             val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
             val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
             AnimatedContent(
-                state.buffering,
+                state.buffering to fix?.icon,
                 transitionSpec = { fadeIn(effects) + scaleIn(spatial, initialScale = 0.6f) togetherWith fadeOut(effects) + scaleOut(spatial, targetScale = 0.6f) },
                 contentAlignment = Alignment.Center,
                 label = "play loading",
-            ) { loading ->
-                if (loading) LoadingIndicator(Modifier.size(iconSize * 1.6f), color = LocalContentColor.current) else PlayPauseGlyph(state.playing, Modifier.size(iconSize))
+            ) { (loading, _) ->
+                if (loading) LoadingIndicator(Modifier.size(iconSize * 1.6f), color = LocalContentColor.current) else PlayGlyph(state.playing, fix, Modifier.size(iconSize))
             }
         }
     }
+}
+
+private class PlaybackFix(@param:DrawableRes val icon: Int, val label: String, val haptic: HapticFeedbackType, val action: () -> Unit)
+
+@Composable
+private fun playbackFix(state: PlayerState, model: MuzikViewModel): PlaybackFix? {
+    val saved by model.downloadedTracks.collectAsStateWithLifecycle()
+    val failure = state.failure?.takeIf { it != PlaybackFailure.RETRYING } ?: return null
+    return when {
+        failure == PlaybackFailure.UNAVAILABLE && state.hasNext -> PlaybackFix(R.drawable.ic_skip_next, "Play next song", HapticFeedbackType.SegmentTick) {
+            model.next()
+            model.retry()
+        }
+        failure == PlaybackFailure.BLOCKED && saved.isNotEmpty() -> PlaybackFix(R.drawable.ic_download_done, "Play downloads", HapticFeedbackType.Confirm) { model.play(saved) }
+        else -> PlaybackFix(R.drawable.ic_refresh, "Try again", HapticFeedbackType.Confirm, model::retry)
+    }
+}
+
+@Composable
+private fun PlayGlyph(playing: Boolean, fix: PlaybackFix?, modifier: Modifier) {
+    if (fix != null) Icon(painterResource(fix.icon), null, modifier) else PlayPauseGlyph(playing, modifier)
 }
 
 @Composable
@@ -1330,7 +1359,8 @@ private fun Playing(
         val seekShown = { maxOf(slider.coercedValueAsFraction, drain.value) }
         var seekWidth by remember { mutableIntStateOf(0) }
         val seekRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        Column(Modifier.padding(horizontal = 8.dp)) {
+        val seekAlpha by animateFloatAsState(if (state.failure != null) 0.38f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "seek alpha")
+        Column(Modifier.padding(horizontal = 8.dp).graphicsLayer { alpha = seekAlpha }) {
             Slider(
                 state = slider,
                 onValueChange = {
@@ -1344,14 +1374,14 @@ private fun Playing(
                     seekEdge = null
                     model.seek(slider.value.toLong())
                 },
-                enabled = state.durationMs > 0,
+                enabled = state.durationMs > 0 && state.failure == null,
                 colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
                 interactionSource = seekInteraction,
                 thumb = {
                     SliderDefaults.Thumb(
                         interactionSource = seekInteraction,
                         colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary),
-                        enabled = state.durationMs > 0,
+                        enabled = state.durationMs > 0 && state.failure == null,
                         thumbSize = DpSize(10.dp, 44.dp),
                         modifier = Modifier.graphicsLayer {
                             alpha = if (morph.hidden("seek")) 0f else 1f
@@ -1395,28 +1425,6 @@ private fun Playing(
             )
         }
         SleepStatus(model)
-        state.error?.let { error ->
-            if (state.failure == PlaybackFailure.RETRYING) {
-                Text(error)
-            } else {
-                Text(error, textAlign = TextAlign.Center)
-                Row {
-                    if (state.failure == PlaybackFailure.BLOCKED) {
-                        val saved by model.downloadedTracks.collectAsStateWithLifecycle()
-                        if (saved.isNotEmpty()) {
-                            TextButton({
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                model.play(saved)
-                            }) { Text("Play downloads") }
-                        }
-                    }
-                    TextButton({
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        model.retry()
-                    }) { Text("Retry") }
-                }
-            }
-        }
     }
     if (menu) {
         val download = downloads[track.id]
