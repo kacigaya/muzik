@@ -49,6 +49,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.isFocused
@@ -456,6 +457,26 @@ class ScreenshotTest : ScreenshotCase() {
         val after = IntArray(side * side).also { moving.getPixels(it, 0, side, 0, 0, side, side) }
         val changed = before.indices.count { i -> listOf(16, 8, 0).any { abs((before[i] shr it and 0xFF) - (after[i] shr it and 0xFF)) > 24 } }
         assertTrue("$changed of ${before.size} cover pixels changed", changed < before.size / 2_000)
+    }
+
+    @Test
+    fun playButtonGrowsFromLyricsToThePlayer() {
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000, hasNext = true))
+        show()
+        compose.onNode(openPlayer).performClick()
+        compose.onNodeWithText("Lyrics").performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Lyrics").performClick()
+        enteringBounds(hasContentDescription("Previous track"))
+        val growing = playButtonHeight()
+        assertTrue("$growing", growing > 48.dp && growing < 90.dp)
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(96f, playButtonHeight().value, 0.5f)
+    }
+
+    private fun playButtonHeight(): Dp = with(compose.density) {
+        compose.onAllNodes(hasContentDescription("Pause") and hasClickAction()).fetchSemanticsNodes().maxOf { it.size.height }.toDp()
     }
 
     @Test

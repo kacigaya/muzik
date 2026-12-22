@@ -94,6 +94,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.lerp
 import androidx.navigationevent.NavigationEventInfo
@@ -871,7 +872,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                     Icon(painterResource(R.drawable.ic_skip_previous), "Previous track")
                 }
             }
-            PlayPause(state, model, Modifier.size(48.dp).morphSlot(morph, "play", mini = true), iconSize = 22.dp, playingCorner = 14.dp)
+            PlayPause(state, model, Modifier.size(48.dp).morphSlot(morph, "play", mini = true), playingCorner = 14.dp)
             WithTooltip("Next track") {
                 IconButton({ skipWith(haptics, model::next) }, Modifier.morphSlot(morph, "next", mini = true), enabled = state.hasNext, colors = skip) {
                     Icon(painterResource(R.drawable.ic_skip_next), "Next track")
@@ -919,7 +920,6 @@ private fun PlayPause(
     state: PlayerState,
     model: MuzikViewModel,
     modifier: Modifier,
-    iconSize: Dp,
     playingCorner: Dp,
     interaction: MutableInteractionSource? = null,
     press: State<Float>? = null,
@@ -953,7 +953,7 @@ private fun PlayPause(
                 contentAlignment = Alignment.Center,
                 label = "play loading",
             ) { (loading, _) ->
-                if (loading) LoadingIndicator(Modifier.size(iconSize * 1.6f), color = LocalContentColor.current) else PlayGlyph(state.playing, fix, Modifier.size(iconSize))
+                if (loading) LoadingIndicator(Modifier.playIconSize(1.6f), color = LocalContentColor.current) else PlayGlyph(state.playing, fix, Modifier.playIconSize())
             }
         }
     }
@@ -1047,9 +1047,16 @@ private fun SkipButton(next: Boolean, enabled: Boolean, onClick: () -> Unit, col
     }
 }
 
-private fun Modifier.pressWidth(height: Dp, width: () -> Float) = layout { measurable, _ ->
-    val placeable = measurable.measure(Constraints.fixed(width().dp.roundToPx(), height.roundToPx()))
+private fun Modifier.pressWidth(height: Dp, width: () -> Float) = layout { measurable, constraints ->
+    val size = Constraints.fixed(width().dp.roundToPx(), height.roundToPx())
+    val placeable = measurable.measure(constraints.constrain(size))
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+private fun Modifier.playIconSize(scale: Float = 1f) = layout { measurable, constraints ->
+    val side = ((constraints.maxHeight.toDp() * 0.375f + 4.dp) * scale).roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(side, side))
+    layout(side, side) { placeable.place(0, 0) }
 }
 
 @Composable
@@ -1207,7 +1214,7 @@ private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork:
             Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         extra()
-        PlayPause(state, model, play.size(48.dp), iconSize = 22.dp, playingCorner = 14.dp)
+        PlayPause(state, model, play.size(48.dp), playingCorner = 14.dp)
     }
 }
 
@@ -1472,7 +1479,7 @@ private fun Playing(
             PlayPause(
                 state, model,
                 play.pressWidth(96.dp) { 144f + 16f * playPress.value - 12f * (previousPress.value + nextPress.value) },
-                iconSize = 40.dp, playingCorner = 28.dp, interaction = playTouch, press = playPress,
+                playingCorner = 28.dp, interaction = playTouch, press = playPress,
             )
             SkipButton(
                 next = true, enabled = state.hasNext, onClick = model::next, colors = side, interaction = nextTouch, press = nextPress,
