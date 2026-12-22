@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.4.0
+
+- You can follow artists. Muzik checks for new albums and singles every 12 hours on Wi-Fi and downloads them. A tap on Follow downloads nothing by itself.
+- Library > Following lists the artists you follow, and backups include them.
+- Follow is a solid button, so it is easier to see on album, playlist, and artist pages.
+- The app download is about 32% smaller.
+- In the light theme, the player stays light and readable over dark covers.
+- The cover no longer jumps when the player opens or closes.
+- After you scroll down, the current tab and the mini player have a gap between them and matching shapes.
+- Back closes the open player first, also over Search results and Edit playlist.
+
+Requires Android 8.0 or later. Install `muzik-2.4.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.3.0
 
 - Settings has a new Appearance group: choose System, Light, or Dark, and turn Dynamic color on or off. The splash screen follows your choice on Android 12 and later.
