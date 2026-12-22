@@ -2071,7 +2071,7 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                     if (page.songs.isEmpty() && page.albums.isEmpty()) full("empty") { Message("No songs or albums found for this artist.") }
                     if (page.songs.isNotEmpty()) {
                         full("actions") { PlayButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
-                        artistSection("Top songs")
+                        artistSection("Top songs", top = 8.dp)
                         full("songs") {
                             SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, limit = TOP_SONGS)
                         }
@@ -2182,18 +2182,18 @@ private fun ArtistHero(artist: Artist) {
     }
 }
 
-private fun LazyGridScope.artistSection(title: String) = full("title-$title") {
+private fun LazyGridScope.artistSection(title: String, top: Dp = 20.dp) = full("title-$title") {
     Text(
         title,
         style = MaterialTheme.typography.titleLargeEmphasized,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top, bottom = 8.dp).semantics { heading() },
     )
 }
 
 private fun LazyGridScope.artistSkeleton() {
     full("actions-loading") { PlayButtons({}, {}, loading = true) }
-    artistSection("Top songs")
+    artistSection("Top songs", top = 8.dp)
     full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
     artistSection("Albums")
     full("albums-loading") { RecentSkeleton() }
