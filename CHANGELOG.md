@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.1
+
+- The Play button and its icon grow smoothly when you go from Lyrics or Queue back to the player. Before, they jumped to full size.
+- On artist pages, the Top songs and Albums headings have even space above and below.
+
+Requires Android 8.0 or later. Install `muzik-2.4.1.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.4.0
 
 - You can follow artists. Muzik checks for new albums and singles every 12 hours on Wi-Fi and downloads them. A tap on Follow downloads nothing by itself.
