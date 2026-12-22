@@ -367,6 +367,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                     Modifier.matchParentSize().graphicsLayer { alpha = coverFade(progress.value) },
                 )
                 if (moving) SeekMorphLine(model, morph, state, tinted.onPrimaryContainer)
+                if (moving) CoverMorph(morph, state)
                 if (showFull) {
                     FullPlayer(
                         model, actions, state, morph, rest, openArtist, open, onClose = { onOpenChange(false) },
@@ -416,6 +417,7 @@ private class SheetMorph(val progress: () -> Float, val lineHeight: State<Dp>, v
     val mini = mutableStateMapOf<String, Rect>()
     val full = mutableStateMapOf<String, Rect>()
     val scales = HashMap<String, () -> Float>()
+    val bleeds = HashMap<String, (Size) -> Float>()
     val drawn = mutableStateSetOf<String>()
 
     fun hidden(key: String): Boolean {
@@ -434,14 +436,17 @@ private fun MorphDrawn(morph: SheetMorph, key: String) {
 
 private val MORPH_PLAYING_KEYS = listOf("seek", "prev", "next", "title")
 
-private fun Modifier.morphSlot(morph: SheetMorph, key: String, mini: Boolean, active: Boolean = true, scale: () -> Float = { 1f }) =
+private fun Modifier.morphSlot(morph: SheetMorph, key: String, mini: Boolean, active: Boolean = true, scale: () -> Float = { 1f }, bleed: (Size) -> Float = { 0f }) =
     onGloballyPositioned { coordinates ->
         val sheet = morph.sheet?.takeIf { it.isAttached } ?: return@onGloballyPositioned
         if (!active) return@onGloballyPositioned
         val bounds = sheet.localBoundingBoxOf(coordinates, clipBounds = false)
         val rects = if (mini) morph.mini else morph.full
         if (rects[key] != bounds) rects[key] = bounds
-        if (!mini) morph.scales[key] = scale
+        if (!mini) {
+            morph.scales[key] = scale
+            morph.bleeds[key] = bleed
+        }
     }.graphicsLayer { alpha = if (morph.hidden(key)) 0f else 1f }
 
 private fun smoothMin(a: Float, b: Float, k: Float): Float = minOf(a, b) - k * ln(1f + exp(-abs(a - b) / k))
@@ -534,6 +539,52 @@ private fun SeekMorphLine(model: MuzikViewModel, morph: SheetMorph, state: Playe
 }
 
 @Composable
+private fun CoverMorph(morph: SheetMorph, state: PlayerState) {
+    val track = state.current ?: return
+    val from = morph.mini["cover"] ?: return
+    val to = morph.full["cover"] ?: return
+    MorphDrawn(morph, "cover")
+    val side = to.width.roundToInt().coerceAtLeast(1)
+    val bleed = morph.bleeds["cover"]?.invoke(to.size) ?: 0f
+    Artwork(
+        track.thumbnail,
+        with(LocalDensity.current) { side.toDp() },
+        Modifier
+            .layout { measurable, _ ->
+                val placeable = measurable.measure(Constraints.fixed(side, side))
+                layout(0, 0) {
+                    placeable.placeWithLayer(0, 0) {
+                        val p = morph.progress()
+                        val bounds = lerp(from, to, p)
+                        val rest = morph.scales["cover"]?.invoke() ?: 1f
+                        val visible = bounds.width * lerp(1f, rest, p)
+                        val scale = visible / side
+                        val corner = lerp(12.dp.toPx(), minOf(to.width / 4f, 32.dp.toPx()) * rest * (1f - bleed), p)
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = bounds.center.x - visible / 2f
+                        translationY = bounds.center.y - visible / 2f
+                        shape = RoundedCornerShape(corner / scale)
+                        clip = true
+                        compositingStrategy = if (bleed > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    }
+                }
+            }
+            .drawWithContent {
+                drawContent()
+                fadeLowerEdge(bleed * morph.progress())
+            },
+        shape = RectangleShape,
+        maxPx = PLAYER_COVER_PX,
+    )
+}
+
+private fun DrawScope.fadeLowerEdge(amount: Float) {
+    if (amount > 0f) drawRect(Brush.verticalGradient(0.45f to Color.Black, 1f to Color.Black.copy(alpha = 1f - amount)), blendMode = BlendMode.DstIn)
+}
+
+@Composable
 private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, fix: PlaybackFix?, miniContent: Color) {
     val track = state.current ?: return
     val colors = MaterialTheme.colorScheme
@@ -559,38 +610,6 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, fix: Playba
                 },
             )
         }
-    }
-    val coverFrom = morph.mini["cover"]
-    val coverTo = morph.full["cover"]
-    if (coverFrom != null && coverTo != null) {
-        MorphDrawn(morph, "cover")
-        val side = coverTo.width.roundToInt().coerceAtLeast(1)
-        Artwork(
-            track.thumbnail,
-            with(LocalDensity.current) { side.toDp() },
-            Modifier.layout { measurable, _ ->
-                val placeable = measurable.measure(Constraints.fixed(side, side))
-                layout(0, 0) {
-                    placeable.placeWithLayer(0, 0) {
-                        val p = morph.progress()
-                        val bounds = lerp(coverFrom, coverTo, p)
-                        val rest = morph.scales["cover"]?.invoke() ?: 1f
-                        val visible = bounds.width * lerp(1f, rest, p)
-                        val scale = visible / side
-                        val corner = lerp(12.dp.toPx(), minOf(coverTo.width / 4f, 32.dp.toPx()) * rest, p)
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = bounds.center.x - visible / 2f
-                        translationY = bounds.center.y - visible / 2f
-                        shape = RoundedCornerShape(corner / scale)
-                        clip = true
-                    }
-                }
-            },
-            shape = RectangleShape,
-            maxPx = PLAYER_COVER_PX,
-        )
     }
     val titleFrom = morph.mini["title"].takeIf { state.error == null }
     val titleTo = morph.full["title"]
@@ -1289,7 +1308,7 @@ private fun Playing(
                             }
                         }
                         .then(artwork(page.track))
-                        .morphSlot(morph, "cover", mini = false, active = active && page.track.id == track.id, scale = { rest.value })
+                        .morphSlot(morph, "cover", mini = false, active = active && page.track.id == track.id, scale = { rest.value }, bleed = shape::grown)
                         .graphicsLayer {
                             scaleX = rest.value
                             scaleY = rest.value
@@ -1297,10 +1316,7 @@ private fun Playing(
                         }
                         .drawWithContent {
                             drawContent()
-                            val grown = shape.grown(size)
-                            if (grown > 0f) {
-                                drawRect(Brush.verticalGradient(0.45f to Color.Black, 1f to Color.Black.copy(alpha = 1f - grown)), blendMode = BlendMode.DstIn)
-                            }
+                            fadeLowerEdge(shape.grown(size))
                         },
                     maxPx = PLAYER_COVER_PX,
                     shape = shape,

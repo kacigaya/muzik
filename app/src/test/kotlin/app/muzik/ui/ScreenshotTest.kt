@@ -104,6 +104,7 @@ import app.muzik.data.toHidden
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Assert.assertTrue
+import kotlin.math.abs
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -400,6 +401,23 @@ class ScreenshotTest : ScreenshotCase() {
         Espresso.pressBack()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Download all").assertDoesNotExist()
+    }
+
+    @Test
+    fun coverDoesNotJumpWhenThePlayerLands() {
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
+        show()
+        compose.onNode(openPlayer).performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val landed = compose.onRoot().captureToImage().asAndroidBitmap()
+        backGesture(0.0001f)
+        val moving = compose.onRoot().captureToImage().asAndroidBitmap()
+        val side = landed.width
+        val before = IntArray(side * side).also { landed.getPixels(it, 0, side, 0, 0, side, side) }
+        val after = IntArray(side * side).also { moving.getPixels(it, 0, side, 0, 0, side, side) }
+        val changed = before.indices.count { i -> listOf(16, 8, 0).any { abs((before[i] shr it and 0xFF) - (after[i] shr it and 0xFF)) > 24 } }
+        assertTrue("$changed of ${before.size} cover pixels changed", changed < before.size / 2_000)
     }
 
     @Test
