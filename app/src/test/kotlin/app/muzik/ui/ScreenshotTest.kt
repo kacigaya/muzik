@@ -652,7 +652,7 @@ class ScreenshotTest : ScreenshotCase() {
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
         show()
         awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
-        compose.onRoot().performTouchInput { swipe(Offset(centerX, 1_500f), Offset(centerX, 1_000f), 2_000) }
+        compose.onRoot().performTouchInput { swipe(Offset(centerX, 1_500f), Offset(centerX, 1_000f), 300) }
         compose.waitForIdle()
         val tab = compose.onNodeWithContentDescription("Home. Show all tabs").getUnclippedBoundsInRoot()
         val mini = compose.onNode(openPlayer).getUnclippedBoundsInRoot()
