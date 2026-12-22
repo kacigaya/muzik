@@ -275,12 +275,15 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
         if (progress.targetValue != target) progress.animateTo(target, spring)
     }
     val back = rememberNavigationEventState(NavigationEventInfo.None)
-    NavigationBackHandler(
-        back,
-        isBackEnabled = open,
-        onBackCancelled = { scope.launch { progress.animateTo(1f, spring) } },
-        onBackCompleted = { onOpenChange(false) },
-    )
+    val showFull by remember { derivedStateOf { progress.value > 0f } }
+    if (open || showFull) {
+        NavigationBackHandler(
+            back,
+            isBackEnabled = open,
+            onBackCancelled = { scope.launch { progress.animateTo(1f, spring) } },
+            onBackCompleted = { onOpenChange(false) },
+        )
+    }
     LaunchedEffect(back) {
         snapshotFlow { (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress }
             .collect { swipe -> if (swipe != null) progress.snapTo(1f - swipe * 0.15f) }
@@ -310,7 +313,6 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
     val tinted = rememberArtworkScheme(state.current?.thumbnail)
     val scheme = tinted.copy(onPrimaryContainer = if (dark) Color.White else Color(0xFF1D1B20))
     val showMini by remember { derivedStateOf { progress.value < 0.25f } }
-    val showFull by remember { derivedStateOf { progress.value > 0f } }
     val expanded by remember { derivedStateOf { progress.value > 0.5f } }
     val moving by remember { derivedStateOf { progress.value > 0f && progress.value < 1f } }
     val lineHeight = animateDpAsState(if (state.playing) 4.dp else 2.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "line height")
