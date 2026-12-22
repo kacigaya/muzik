@@ -307,7 +307,11 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
     }
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val tinted = rememberArtworkScheme(state.current?.thumbnail)
-    val scheme = tinted.copy(onPrimaryContainer = if (dark) Color.White else Color(0xFF1D1B20))
+    val scheme = if (dark) {
+        tinted.copy(onPrimaryContainer = Color.White)
+    } else {
+        tinted.copy(primaryContainer = tinted.secondaryContainer, onPrimaryContainer = Color(0xFF1D1B20))
+    }
     val showMini by remember { derivedStateOf { progress.value < 0.25f } }
     val moving by remember { derivedStateOf { progress.value > 0f && progress.value < 1f } }
     val lineHeight = animateDpAsState(if (state.playing) 4.dp else 2.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "line height")
@@ -351,7 +355,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
                         clip = true
                         shadowElevation = (1f - progress.value.coerceIn(0f, 1f)) * 6.dp.toPx()
                     }
-                    .drawBehind { drawRect(scheme.primaryContainer) }
+                    .drawBehind { drawRect(tinted.primaryContainer) }
                     .thresholdHaptics { sheetTarget(progress.value, 0f) == 1f }
                     .nestedScroll(scroll)
                     .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) })
@@ -359,7 +363,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
             ) {
                 CoverBackdrop(
                     state.current?.thumbnail,
-                    if (dark) Color.Black.copy(alpha = 0.55f) else lerp(Color.White, scheme.primaryContainer, 0.5f).copy(alpha = 0.85f),
+                    if (dark) Color.Black.copy(alpha = 0.55f) else lerp(Color.White, tinted.primaryContainer, 0.5f).copy(alpha = 0.85f),
                     Modifier.matchParentSize().graphicsLayer { alpha = coverFade(progress.value) },
                 )
                 if (moving) SeekMorphLine(model, morph, state, tinted.onPrimaryContainer)
