@@ -25,6 +25,7 @@ import app.muzik.data.channelId
 import app.muzik.data.AlbumHit
 import app.muzik.data.albumResults
 import app.muzik.data.artistAlbums
+import app.muzik.data.newReleases
 import app.muzik.data.namesSong
 import app.muzik.data.alternatePicks
 import app.muzik.data.currentLine
@@ -281,6 +282,19 @@ class MuzikTest {
             ),
             artistAlbums(json, "Nekfeu"),
         )
+    }
+
+    @Test
+    fun findsOnlyRecentReleasesThatAreNotKnown() {
+        fun release(id: String, subtitle: String) = MusicCollection(id, CollectionKind.ALBUM, id, subtitle, null)
+        val known = release("known", "1995 · 2026")
+        val single = release("single", "1995 · Single · 2026")
+        val lastYear = release("lastYear", "1995 · 2025")
+        val old = release("old", "1995 · 2024")
+        val undated = release("undated", "1995 · Single")
+        val releases = listOf(known, single, lastYear, old, undated)
+        assertEquals(listOf(single, lastYear, undated), newReleases(releases, setOf("known"), 2026))
+        assertEquals(emptyList<MusicCollection>(), newReleases(releases, null, 2026))
     }
 
     @Test

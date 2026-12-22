@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.OutlinedToggleButton
+import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
@@ -236,6 +237,8 @@ import androidx.compose.ui.res.stringResource
 import app.muzik.R
 import app.muzik.data.Artist
 import app.muzik.data.CollectionKind
+import app.muzik.data.toArtist
+import app.muzik.data.toCollection
 import app.muzik.data.DownloadState
 import app.muzik.data.MusicCollection
 import app.muzik.data.Track
@@ -581,7 +584,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 CollectionScreen(model, key.collection, actions, back, notify = { scope.launch { snackbar.showSnackbar(it) } }) { addToPlaylist = it }
                             }
                             entry<ArtistKey>(metadata = detail) { key ->
-                                ArtistScreen(model, key.artist, actions, back) { backStack.add(CollectionKey(it)) }
+                                ArtistScreen(model, key.artist, actions, back, notify = { scope.launch { snackbar.showSnackbar(it) } }) { backStack.add(CollectionKey(it)) }
                             }
                             entry<PlaylistKey>(metadata = detail) { key ->
                                 PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
@@ -2046,7 +2049,7 @@ private fun ArtistCard(artist: Artist, onClick: () -> Unit) {
 private const val TOP_SONGS = 5
 
 @Composable
-private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackActions, onBack: (() -> Unit)?, open: (MusicCollection) -> Unit) {
+private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackActions, onBack: (() -> Unit)?, notify: (String) -> Unit, open: (MusicCollection) -> Unit) {
     LaunchedEffect(artist.id) { model.openArtist(artist) }
     val state by model.artist.collectAsStateWithLifecycle()
     val liked by model.likedIds.collectAsStateWithLifecycle()
@@ -2102,7 +2105,55 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                     }
                 }
             }
+            Spacer(Modifier.weight(1f))
+            FollowButton(
+                model,
+                artist.toCollection(),
+                "Following ${artist.name}. New releases download on Wi-Fi.",
+                notify,
+                ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            )
         }
+    }
+}
+
+@Composable
+private fun FollowButton(
+    model: MuzikViewModel,
+    collection: MusicCollection,
+    message: String,
+    notify: (String) -> Unit,
+    colors: ToggleButtonColors,
+    border: BorderStroke? = null,
+) {
+    val follows by model.follows.collectAsStateWithLifecycle()
+    val following = follows.any { it.id == collection.id }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val haptics = LocalHapticFeedback.current
+    OutlinedToggleButton(
+        checked = following,
+        onCheckedChange = { follow ->
+            haptics.performHapticFeedback(if (follow) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+            if (follow && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            model.toggleFollow(collection)
+            if (follow) notify(message)
+        },
+        colors = colors,
+        border = if (following) null else border,
+        contentPadding = ButtonDefaults.SmallContentPadding,
+        modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
+    ) {
+        Icon(
+            painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
+            null,
+            Modifier.size(ButtonDefaults.SmallIconSize),
+        )
+        Text(if (following) "Following" else "Follow", Modifier.padding(start = ButtonDefaults.IconSpacing))
     }
 }
 
@@ -2225,24 +2276,29 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
             }
             if (follows.isEmpty()) {
                 full("no-follows") {
-                    EmptyCard(MaterialShapes.Cookie9Sided.toShape(), R.drawable.ic_notifications_outline, "Nothing followed yet", "Tap the bell on an album or playlist. Muzik then downloads its new songs.") {
+                    EmptyCard(MaterialShapes.Cookie9Sided.toShape(), R.drawable.ic_notifications_outline, "Nothing followed yet", "Tap Follow on an album, playlist, or artist. Muzik then downloads new songs.") {
                         SmallTonalButton("Find music", R.drawable.ic_search, "Find music", onClick = onSearch)
                     }
                 }
             }
             itemsIndexed(follows, key = { _, collection -> "follow-${collection.id}" }) { index, collection ->
+                val artist = collection.kind == CollectionKind.ARTIST
                 val status = statuses[collection.id] ?: FollowStatus()
                 val fresh = !status.checking && status.checkedAt > 0 && status.added > 0
                 SegmentedListItem(
-                    selected = (selected as? CollectionKey)?.collection?.id == collection.id,
-                    onClick = { open(CollectionKey(collection)) },
+                    selected = ((selected as? CollectionKey)?.collection?.id ?: (selected as? ArtistKey)?.artist?.id) == collection.id,
+                    onClick = { open(if (artist) ArtistKey(collection.toArtist()) else CollectionKey(collection)) },
                     shapes = ListItemDefaults.segmentedShapes(index, follows.size),
                     colors = segmentColors(),
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
-                    leadingContent = { Artwork(collection.thumbnail, 56.dp) },
+                    leadingContent = { Artwork(collection.thumbnail, 56.dp, if (artist) Modifier.clip(CircleShape) else Modifier) },
                     supportingContent = {
                         Column {
-                            val kind = if (collection.kind == CollectionKind.ALBUM) "Album" else "Playlist"
+                            val kind = when (collection.kind) {
+                                CollectionKind.ALBUM -> "Album"
+                                CollectionKind.PLAYLIST -> "Playlist"
+                                CollectionKind.ARTIST -> "Artist"
+                            }
                             Text(listOf(kind, collection.owner).filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             FollowStatusLine(status)
                         }
@@ -2560,7 +2616,6 @@ private fun CollectionScreen(
     val player by model.player.collectAsStateWithLifecycle()
     val following = follows.any { it.id == collection.id }
     val online by model.online.collectAsStateWithLifecycle()
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val tracks = (state as? Loadable.Ready)?.value.orEmpty()
     val haptics = LocalHapticFeedback.current
     MaterialTheme(colorScheme = rememberArtworkScheme(collection.thumbnail)) {
@@ -2677,31 +2732,19 @@ private fun CollectionScreen(
                             WithTooltip("Add all to a playlist", below = true) {
                                 IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
                             }
-                            OutlinedToggleButton(
-                                checked = following,
-                                onCheckedChange = { follow ->
-                                    haptics.performHapticFeedback(if (follow) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                                    if (follow && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    model.toggleFollow(collection)
-                                    if (follow) notify("Following ${collection.title}. Its songs download now, and new songs download on Wi-Fi.")
-                                },
-                                colors = ToggleButtonDefaults.colors(
+                            FollowButton(
+                                model,
+                                collection,
+                                "Following ${collection.title}. Its songs download now, and new songs download on Wi-Fi.",
+                                notify,
+                                ToggleButtonDefaults.colors(
                                     containerColor = Color.Transparent,
                                     contentColor = scheme.primary,
                                     checkedContainerColor = scheme.secondaryContainer,
                                     checkedContentColor = scheme.onSecondaryContainer,
                                 ),
-                                border = if (following) null else BorderStroke(1.dp, scheme.outlineVariant),
-                                contentPadding = ButtonDefaults.SmallContentPadding,
-                                modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
-                            ) {
-                                Icon(
-                                    painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
-                                    null,
-                                    Modifier.size(ButtonDefaults.SmallIconSize),
-                                )
-                                Text(if (following) "Following" else "Follow", Modifier.padding(start = ButtonDefaults.IconSpacing))
-                            }
+                                BorderStroke(1.dp, scheme.outlineVariant),
+                            )
                         }
                     }
                     AnimatedVisibility(played && tracks.isNotEmpty(), enter = scaleIn(pop) + fadeIn(effects), exit = scaleOut(pop) + fadeOut(effects)) {

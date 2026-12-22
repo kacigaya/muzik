@@ -70,7 +70,7 @@ internal fun decodeBackup(text: String): DecodedBackup {
         it.copy(trackIds = it.trackIds.filter(ids::contains).distinct())
     }
     val follows = root.readRows<MusicCollection>("follows")
-        .filter { LIST_ID.matches(it.id) && it.title.isNotBlank() }
+        .filter { (if (it.kind == CollectionKind.ARTIST) CHANNEL_ID else LIST_ID).matches(it.id) && it.title.isNotBlank() }
         .distinctBy { it.id }
         .map { it.copy(thumbnail = trustedArtworkUrl(it.thumbnail)) }
     val plays = root.readRows<BackupPlay>("plays").filter { it.trackId in ids && it.playedAt >= 0 }

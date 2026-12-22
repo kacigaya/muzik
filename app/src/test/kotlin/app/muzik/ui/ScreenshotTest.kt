@@ -100,6 +100,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import app.muzik.data.HiddenKind
+import app.muzik.data.toCollection
 import app.muzik.data.toHidden
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -631,6 +632,9 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.artist.value is Loadable.Ready }
         capture("artist")
+        runBlocking { app.dao.follow(artist.toCollection()) }
+        awaitRoom { model.follows.value.isNotEmpty() }
+        compose.onNodeWithText("Following").assertExists()
     }
 
     @Test
@@ -800,12 +804,13 @@ class ScreenshotTest : ScreenshotCase() {
             dao.addToPlaylist(id, tracks)
             dao.setDownload(Download(tracks[0].id, DownloadState.DONE, 0))
             dao.follow(album)
+            dao.follow(artist.toCollection())
         }
         app.getSharedPreferences(FOLLOW_STATUS, Context.MODE_PRIVATE).edit()
             .putLong("checked-${album.id}", System.currentTimeMillis() - 2 * 3_600_000).putInt("added-${album.id}", 1).commit()
         show()
         openTab("Library")
-        compose.waitUntil(5_000) { model.follows.value.isNotEmpty() && model.playlists.value.isNotEmpty() && model.downloadedTracks.value.isNotEmpty() }
+        compose.waitUntil(5_000) { model.follows.value.size == 2 && model.playlists.value.isNotEmpty() && model.downloadedTracks.value.isNotEmpty() }
         capture("library")
     }
 
