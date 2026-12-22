@@ -66,7 +66,7 @@ const FEATURES: { name: string; text: string; accent: string; icon: ReactNode }[
   },
   {
     name: "Follow new releases",
-    text: "Follow an album or playlist. Muzik checks it every 12 hours and downloads new tracks for you.",
+    text: "Follow an album, playlist, or artist. Muzik checks it every 12 hours and downloads new tracks for you.",
     accent: "a2",
     icon: (
       <svg {...iconProps} aria-hidden="true" focusable="false">
@@ -94,7 +94,7 @@ const SERVICES = [
     name: "YouTube",
     href: "https://www.youtube.com/",
     use: "Search, artist, album, and playlist pages, audio streams, downloads, cover images, playlist import",
-    sent: "Search text, the IDs of the songs, albums, and playlists you open, play, download, or follow, and titles and artists from an import you start",
+    sent: "Search text, the IDs of the songs, albums, playlists, and artists you open, play, download, or follow, and titles and artists from an import you start",
   },
   {
     name: "Spotify",

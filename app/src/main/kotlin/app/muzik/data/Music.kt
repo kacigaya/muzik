@@ -38,7 +38,7 @@ data class Track(
 )
 
 @Serializable
-enum class CollectionKind { ALBUM, PLAYLIST }
+enum class CollectionKind { ALBUM, PLAYLIST, ARTIST }
 
 @Serializable
 data class Artist(val id: String, val name: String, val thumbnail: String?)
@@ -52,6 +52,10 @@ data class MusicCollection(
     val subtitle: String,
     val thumbnail: String?,
 )
+
+fun Artist.toCollection() = MusicCollection(id, CollectionKind.ARTIST, name, "", thumbnail)
+
+fun MusicCollection.toArtist() = Artist(id, title, thumbnail)
 
 @Entity(
     tableName = "follow_tracks",

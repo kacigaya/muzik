@@ -13,9 +13,12 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.muzik.MuzikApp
 import app.muzik.R
+import app.muzik.data.CollectionKind
 import app.muzik.data.DownloadState
 import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
+import app.muzik.data.newReleases
+import app.muzik.data.toArtist
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -31,6 +34,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.Year
 
 private const val CHUNK_BYTES = 4L * 1024 * 1024
 const val FOLLOW_STATUS = "follow_status"
@@ -59,6 +63,7 @@ fun forgetFollowStatus(context: Context, id: String) {
         remove("checked-$id")
         remove("added-$id")
         remove("checking-$id")
+        remove("releases-$id")
     }
 }
 private const val MAX_BYTES = 300L * 1024 * 1024
@@ -184,8 +189,14 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         for (collection in follows) {
             status.edit { putLong("checking-${collection.id}", System.currentTimeMillis()) }
             try {
-                val tracks = YouTube.tracks(collection)
-                if (!app.dao.saveFollowTracks(collection.id, tracks)) continue
+                val releases = if (collection.kind == CollectionKind.ARTIST) YouTube.releases(collection.toArtist()) else null
+                val seen = status.getStringSet("releases-${collection.id}", null)
+                val tracks = if (releases == null) {
+                    YouTube.tracks(collection)
+                } else {
+                    newReleases(releases, seen, Year.now().value).flatMap { YouTube.tracks(it) }.distinctBy { it.id }
+                }
+                if (releases == null && !app.dao.saveFollowTracks(collection.id, tracks)) continue
                 val known = tracks.mapNotNull { app.dao.download(it.id) }.filter { it.state != DownloadState.FAILED }.map { it.trackId }.toSet()
                 val added = tracks.filter { it.id !in known }
                 app.queueDownloads(added, collection.id)
@@ -193,6 +204,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 status.edit {
                     putLong("checked-${collection.id}", System.currentTimeMillis())
                     putInt("added-${collection.id}", if (only == null) added.size else 0)
+                    if (!releases.isNullOrEmpty()) putStringSet("releases-${collection.id}", seen.orEmpty() + releases.map { it.id })
                 }
                 if (!app.dao.isFollowed(collection.id)) {
                     forgetFollowStatus(app, collection.id)

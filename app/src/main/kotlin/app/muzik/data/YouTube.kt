@@ -109,7 +109,7 @@ object YouTube {
         val songs = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
         val albums = async {
             try {
-                browseAlbums(artist)
+                releases(artist)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -126,7 +126,8 @@ object YouTube {
         )
     }
 
-    private suspend fun browseAlbums(artist: Artist): List<MusicCollection> = withContext(Dispatchers.IO) {
+    suspend fun releases(artist: Artist): List<MusicCollection> = withContext(Dispatchers.IO) {
+        require(CHANNEL_ID.matches(artist.id)) { "Invalid artist." }
         artistAlbums(musicApi("browse") { put("browseId", artist.id) }, artist.name)
     }
 
@@ -497,6 +498,10 @@ internal fun namesSong(query: String, track: Track): Boolean {
     val wanted = normalizedWords(query) - normalizedWords(track.artist)
     return wanted.isNotEmpty() && normalizedWords(track.title).containsAll(wanted)
 }
+
+internal fun newReleases(releases: List<MusicCollection>, known: Set<String>?, year: Int): List<MusicCollection> =
+    if (known == null) emptyList()
+    else releases.filter { it.id !in known && (YEAR.findAll(it.subtitle.substringAfter(" · ")).lastOrNull()?.value?.toInt() ?: year) >= year - 1 }
 
 internal fun artistAlbums(json: String, artist: String): List<MusicCollection> {
     val items = Json.parseToJsonElement(json).find("musicTwoRowItemRenderer").filterIsInstance<JsonObject>()

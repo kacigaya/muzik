@@ -53,6 +53,15 @@ class LibraryBackupTest {
     }
 
     @Test
+    fun keepsFollowedArtistsWithAChannelId() {
+        val artist = Artist("UCharborlights00000000ab", "The Harbor Lights", null).toCollection()
+        val backup = LibraryBackup(BACKUP_VERSION, emptyList(), emptyList(), emptyList(), listOf(artist, artist.copy(id = "PLplaylist000001")), emptyList())
+        val decoded = backup.encode().inputStream().decodeBackup()
+        assertEquals(listOf(artist), decoded.library.follows)
+        assertEquals(1, decoded.skipped)
+    }
+
+    @Test
     fun keepsSkipsAndValidHiddenItems() {
         val track = Track("aaaaaaaaaa1", "A", "Mira Vale", null, null, 42)
         val hidden = listOf(
