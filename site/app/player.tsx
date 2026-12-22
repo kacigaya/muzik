@@ -82,7 +82,7 @@ function frame(now: number) {
   const target = song.playing ? 1 : 0;
   const still = reduced();
   clock.amp += (target - clock.amp) * Math.min(1, dt * (still ? 100 : 8));
-  if (!still) clock.phase += dt * 2 * Math.PI * 0.9;
+  if (!still) clock.phase += (dt * 2 * Math.PI) / 1.8;
   if (song.playing) {
     clock.pos += dt;
     if (clock.pos >= TRACKS[song.i].dur) go(song.i + 1, 1);
@@ -114,7 +114,8 @@ export function SongColors() {
   return null;
 }
 
-function Seek() {
+// Draws the app's song line (drawSongLine in ui/Player.kt). dp is the number of CSS pixels per app dp.
+function Seek({ dp }: { dp: number }) {
   const svg = useRef<SVGSVGElement>(null);
   const pos = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -128,22 +129,25 @@ function Seek() {
       const h = el.clientHeight;
       if (!w) return;
       const mid = h / 2;
-      const x = Math.min(w - 4, Math.max(4, (clock.pos / TRACKS[song.i].dur) * w));
-      const gap = 8;
-      const amp = clock.amp * h * 0.16;
-      let d = `M2 ${mid}`;
-      for (let px = 2; px <= x - gap; px += 2) d += `L${px} ${(mid + amp * Math.sin((px / 40) * 2 * Math.PI - clock.phase)).toFixed(2)}`;
+      const start = 5 * dp;
+      const end = w - start;
+      const x = start + (end - start) * Math.min(1, clock.pos / TRACKS[song.i].dur);
+      const wavelength = 36 * dp;
+      let d = `M${start} ${mid}`;
+      for (let px = start; px < x; px += 2) {
+        const taper = Math.min(1, (px - start) / (wavelength / 2), (x - px) / (wavelength / 2));
+        d += `L${px.toFixed(2)} ${(mid + 3.5 * dp * clock.amp * taper * Math.sin(((px - start) / wavelength) * 2 * Math.PI - clock.phase)).toFixed(2)}`;
+      }
+      d += `L${x.toFixed(2)} ${mid}`;
       el.setAttribute("viewBox", `0 0 ${w} ${h}`);
       act.setAttribute("d", d);
-      trk.setAttribute("x1", String(Math.min(x + gap, w - 4)));
-      trk.setAttribute("x2", String(w - 4));
+      trk.setAttribute("x1", String(Math.min(x + 8 * dp, end)));
+      trk.setAttribute("x2", String(end));
       trk.setAttribute("y1", String(mid));
       trk.setAttribute("y2", String(mid));
-      dot.setAttribute("cx", String(w - 2));
+      dot.setAttribute("cx", String(end));
       dot.setAttribute("cy", String(mid));
-      knob.setAttribute("x", String(x - 2));
-      knob.setAttribute("y", String(mid - h * 0.4));
-      knob.setAttribute("height", String(h * 0.8));
+      knob.setAttribute("x", String(x - 5 * dp));
     };
     painters.add(paint);
     paint();
@@ -154,15 +158,15 @@ function Seek() {
       painters.delete(paint);
       resize.disconnect();
     };
-  }, []);
+  }, [dp]);
   const { i } = useSong();
   return (
     <>
-      <svg ref={svg} className="seek" aria-hidden="true">
+      <svg ref={svg} className="seek" style={{ height: 44 * dp }} strokeWidth={10 * dp} aria-hidden="true">
         <path className="act" />
         <line className="trk" />
-        <circle className="dot" r="2" />
-        <rect className="knob" width="4" rx="2" />
+        <circle className="dot" r={2 * dp} />
+        <rect className="knob" width={10 * dp} height={44 * dp} rx={5 * dp} />
       </svg>
       <div className="times">
         <span ref={pos}>{time(clock.pos)}</span>
@@ -174,7 +178,7 @@ function Seek() {
 
 const slide = (s: Song) => (s.turn ? { className: "slide", style: { "--dx": `${s.dir * 48}px` } as CSSProperties } : {});
 
-function Title() {
+function Title({ more = false }: { more?: boolean }) {
   const s = useSong();
   const t = TRACKS[s.i];
   const liked = s.liked.has(s.i);
@@ -200,6 +204,11 @@ function Title() {
         </svg>
         <Icon name={liked ? "favorite" : "favorite_outline"} />
       </button>
+      {more && (
+        <span className="more" aria-hidden="true">
+          <Icon name="more_vert" />
+        </span>
+      )}
     </div>
   );
 }
@@ -275,13 +284,19 @@ export function Phone() {
         <div key={s.turn} className={s.turn ? "cover-wrap slide" : "cover-wrap"} style={{ "--dx": `${s.dir * 48}px` } as CSSProperties}>
           <div className="cover" style={art(t.art)} />
         </div>
-        <Title />
-        <Seek />
+        <Title more />
+        <Seek dp={282 / 411} />
         <Controls />
         <div className="row4" aria-hidden="true">
           <Icon name="shuffle" />
-          <Icon name="lyrics" />
-          <Icon name="queue_music" />
+          <span>
+            <Icon name="lyrics" />
+            Lyrics
+          </span>
+          <span>
+            <Icon name="queue_music" />
+            Queue
+          </span>
           <Icon name="repeat" />
         </div>
       </div>
@@ -294,7 +309,7 @@ export function Deck() {
   return (
     <div className={playing ? "deck playing" : "deck"} role="group" aria-label="Player controls">
       <Title />
-      <Seek />
+      <Seek dp={1} />
       <Controls />
     </div>
   );

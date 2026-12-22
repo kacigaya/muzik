@@ -6,6 +6,8 @@
 @property --sosc { syntax: "<color>"; inherits: true; initial-value: #1d192b; }
 @property --stc { syntax: "<color>"; inherits: true; initial-value: #ffd8e4; }
 @property --sotc { syntax: "<color>"; inherits: true; initial-value: #31111d; }
+@property --skip { syntax: "<color>"; inherits: true; initial-value: #cbc2db; }
+@property --fade { syntax: "<number>"; inherits: false; initial-value: 0; }
 @property --dp { syntax: "<color>"; inherits: true; initial-value: #d0bcff; }
 @property --dop { syntax: "<color>"; inherits: true; initial-value: #381e72; }
 @property --dpc { syntax: "<color>"; inherits: true; initial-value: #4f378b; }
@@ -44,8 +46,8 @@
 
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
 
-  --scrim: rgb(255 255 255 / 0.6);
-  --on-player: #1c1b1f;
+  --scrim: color-mix(in srgb, color-mix(in srgb, #fff, var(--spc)) 85%, transparent);
+  --on-player: #1d1b20;
   --panel-dark: var(--md-sys-color-inverse-surface);
   --on-panel-dark: var(--md-sys-color-inverse-on-surface);
   --margin: 16px;
@@ -60,6 +62,7 @@
     --sosc var(--de-ms) var(--de),
     --stc var(--de-ms) var(--de),
     --sotc var(--de-ms) var(--de),
+    --skip var(--de-ms) var(--de),
     --dp var(--de-ms) var(--de),
     --dop var(--de-ms) var(--de),
     --dpc var(--de-ms) var(--de),
@@ -488,11 +491,10 @@ main > section.install {
 .phone {
   position: relative;
   justify-self: center;
-  align-self: end;
   width: 300px;
   max-width: 100%;
   height: 624px;
-  margin-bottom: -72px;
+  margin-bottom: clamp(32px, 6vw, 72px);
   padding: 9px;
   border-radius: 44px;
   background: #1b1b1d;
@@ -524,7 +526,7 @@ main > section.install {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 0 20px;
+  padding: 0 16px;
   overflow: hidden;
   border-radius: 35px;
   color: var(--on-player);
@@ -537,7 +539,7 @@ main > section.install {
   inset: -40px;
   background: var(--art);
   background-size: cover;
-  filter: blur(28px) saturate(1.3);
+  filter: blur(28px);
 }
 
 .screen::before {
@@ -551,6 +553,11 @@ main > section.install {
 .screen > :not(.backdrop) {
   position: relative;
   z-index: 2;
+}
+
+.screen > .status,
+.screen > .handle {
+  z-index: 3;
 }
 
 .status {
@@ -581,28 +588,39 @@ main > section.install {
 .handle {
   width: 32px;
   height: 4px;
-  margin: 4px auto 14px;
+  margin: 4px auto 24px;
   border-radius: 2px;
   background: currentColor;
   opacity: 0.4;
 }
 
+/* The card sits 68px below the top of the screen and 11px from its sides. While a song plays,
+   it grows to the screen edges and stays square, and its lower part fades out. */
 .cover-wrap {
+  flex: none;
   aspect-ratio: 1;
+  margin: 0 -5px;
 }
 
 .cover {
-  width: 100%;
-  height: 100%;
-  border-radius: var(--md-sys-shape-corner-extra-large);
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
   background: var(--art);
   background-size: cover;
-  box-shadow: 0 12px 28px rgb(0 0 0 / 0.25);
+  mask-image: linear-gradient(#000 45%, rgb(0 0 0 / calc(1 - var(--fade))));
   transform: scale(0.86);
-  transition: transform var(--ds-ms) var(--ds);
+  transition:
+    inset var(--ds-ms) var(--ds),
+    transform var(--ds-ms) var(--ds),
+    border-radius var(--ds-ms) var(--ds),
+    --fade var(--ds-ms) var(--ds);
 }
 
 .playing .cover {
+  --fade: 1;
+  inset: -68px -11px 46px;
+  border-radius: 0;
   transform: none;
 }
 
@@ -640,7 +658,6 @@ main > section.install {
 .seek {
   display: block;
   width: 100%;
-  height: 28px;
   margin-top: 6px;
   overflow: visible;
 }
@@ -648,22 +665,17 @@ main > section.install {
 .seek .act {
   fill: none;
   stroke: var(--sp);
-  stroke-width: 4;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .seek .trk {
   stroke: currentColor;
-  stroke-width: 4;
   stroke-linecap: round;
-  opacity: 0.45;
+  opacity: 0.22;
 }
 
-.seek .dot {
-  fill: currentColor;
-  opacity: 0.5;
-}
-
+.seek .dot,
 .seek .knob {
   fill: var(--sp);
 }
@@ -739,10 +751,24 @@ main > section.install {
 
 .row4 {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   margin-top: auto;
-  padding: 12px 8px 24px;
-  opacity: 0.8;
+  padding: 12px 0 18px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.row4 svg.i {
+  width: 18px;
+  height: 18px;
+}
+
+.row4 span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0.72;
 }
 
 .like {
@@ -758,6 +784,115 @@ main > section.install {
 
 .like[aria-pressed="true"] {
   color: var(--sp);
+}
+
+/* The phone draws the app's 411dp wide player on 282px. */
+.phone .ttl {
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.phone .ttl b {
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+}
+
+.phone .ttl span {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.phone .like,
+.phone .more {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 17px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  transition:
+    border-radius var(--ds-ms) var(--ds),
+    box-shadow var(--de-ms) var(--de);
+}
+
+.phone .more {
+  opacity: 1;
+}
+
+.phone .like svg.i,
+.phone .more svg.i {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+
+.phone .like[aria-pressed="true"] {
+  border-radius: 11px;
+  background: var(--sp);
+  color: var(--sop);
+}
+
+.phone .times {
+  opacity: 1;
+}
+
+.phone .grp {
+  --round: 25px;
+  align-self: center;
+  gap: 5px;
+  width: 208px;
+  height: 66px;
+}
+
+.phone .grp > button {
+  flex-grow: 72;
+  background: var(--skip);
+  color: var(--on-player);
+}
+
+.phone .grp > button.press {
+  flex-grow: 84;
+  border-radius: 14px;
+}
+
+.phone .grp > .play {
+  --round: 33px;
+  flex-grow: 144;
+  background: var(--sp);
+  color: var(--sop);
+}
+
+.phone .playing .grp > .play {
+  border-radius: 19px;
+}
+
+.phone .grp > .play.press {
+  flex-grow: 160;
+  border-radius: 26px;
+}
+
+.phone .playing .grp > .play.press {
+  border-radius: 12px;
+}
+
+.phone .grp:has(> .play.press) > :not(.play) {
+  flex-grow: 64;
+}
+
+.phone .grp:has(> .press:not(.play)) > .play {
+  flex-grow: 132;
+}
+
+.phone .grp > button svg {
+  width: 22px;
+  height: 22px;
+}
+
+.phone .grp > .play svg {
+  width: 28px;
+  height: 28px;
 }
 
 .burst {
@@ -953,10 +1088,6 @@ main > section.install {
 .deck .ttl b {
   font-size: 28px;
   line-height: 34px;
-}
-
-.deck .seek {
-  height: 36px;
 }
 
 /* Screenshots */

@@ -8,6 +8,7 @@ export type Scheme = {
   onSecondary: Rgb;
   tertiary: Rgb;
   onTertiary: Rgb;
+  skip: Rgb;
 };
 export type Track = { title: string; artist: string; dur: number; seed: Rgb; art: string };
 
@@ -60,6 +61,7 @@ export function scheme(seed: Rgb, dark: boolean): Scheme {
         onSecondary: tone(seed, 92, 10),
         tertiary: tone(seed, 30, 24, 60),
         onTertiary: tone(seed, 92, 12, 60),
+        skip: tone(seed, 26, 36),
       }
     : {
         primary: tone(seed, 38, 48),
@@ -70,6 +72,7 @@ export function scheme(seed: Rgb, dark: boolean): Scheme {
         onSecondary: tone(seed, 12, 16),
         tertiary: tone(seed, 90, 24, 60),
         onTertiary: tone(seed, 12, 24, 60),
+        skip: tone(seed, 80, 20),
       };
 }
 
@@ -109,6 +112,7 @@ export function songVars(seed: Rgb, dark: boolean): Record<string, string> {
     "--sosc": css(s.onSecondary),
     "--stc": css(s.tertiary),
     "--sotc": css(s.onTertiary),
+    "--skip": css(s.skip),
     "--dp": css(d.primary),
     "--dop": css(d.onPrimary),
     "--dpc": css(d.container),

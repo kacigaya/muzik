@@ -10,6 +10,7 @@ test("every song keeps 4.5:1 text contrast in both themes", () => {
       assert.ok(contrast(s.onContainer, s.container) >= 4.5, `${t.title} container, dark=${dark}`);
       assert.ok(contrast(s.onSecondary, s.secondary) >= 4.5, `${t.title} secondary, dark=${dark}`);
       assert.ok(contrast(s.onTertiary, s.tertiary) >= 4.5, `${t.title} tertiary, dark=${dark}`);
+      assert.ok(contrast(dark ? [255, 255, 255] : [29, 27, 32], s.skip) >= 4.5, `${t.title} skip, dark=${dark}`);
     }
   }
 });
