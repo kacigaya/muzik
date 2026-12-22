@@ -2052,7 +2052,6 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
     val liked by model.likedIds.collectAsStateWithLifecycle()
     val downloads by model.downloads.collectAsStateWithLifecycle()
     val player by model.player.collectAsStateWithLifecycle()
-    var allSongs by rememberSaveable(artist.id) { mutableStateOf(false) }
     val grid = rememberLazyGridState()
     val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 } }
     val bar by animateColorAsState(
@@ -2071,13 +2070,13 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                     if (page.songs.isEmpty() && page.albums.isEmpty()) full("empty") { Message("No songs or albums found for this artist.") }
                     if (page.songs.isNotEmpty()) {
                         full("actions") { PlayButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
-                        searchSection("Top songs", !allSongs && page.songs.size > TOP_SONGS) { allSongs = true }
+                        artistSection("Top songs")
                         full("songs") {
-                            SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, limit = if (allSongs) page.songs.size else TOP_SONGS)
+                            SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, limit = TOP_SONGS)
                         }
                     }
                     if (page.albums.isNotEmpty()) {
-                        searchSection("Albums", more = false) {}
+                        artistSection("Albums")
                         full("row-albums") {
                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 items(page.albums, key = { it.id }) { album -> CollectionCard(album) { open(album) } }
@@ -2137,11 +2136,20 @@ private fun ArtistHero(artist: Artist) {
     }
 }
 
+private fun LazyGridScope.artistSection(title: String) = full("title-$title") {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleLargeEmphasized,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
+    )
+}
+
 private fun LazyGridScope.artistSkeleton() {
     full("actions-loading") { PlayButtons({}, {}, loading = true) }
-    searchSection("Top songs", more = false) {}
+    artistSection("Top songs")
     full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
-    searchSection("Albums", more = false) {}
+    artistSection("Albums")
     full("albums-loading") { RecentSkeleton() }
 }
 
