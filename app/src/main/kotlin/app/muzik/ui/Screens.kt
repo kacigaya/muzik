@@ -43,8 +43,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.OutlinedToggleButton
-import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
@@ -2111,12 +2109,6 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                 artist.toCollection(),
                 "Following ${artist.name}. New releases download on Wi-Fi.",
                 notify,
-                ToggleButtonDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
             )
         }
     }
@@ -2128,14 +2120,13 @@ private fun FollowButton(
     collection: MusicCollection,
     message: String,
     notify: (String) -> Unit,
-    colors: ToggleButtonColors,
-    border: BorderStroke? = null,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val follows by model.follows.collectAsStateWithLifecycle()
     val following = follows.any { it.id == collection.id }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val haptics = LocalHapticFeedback.current
-    OutlinedToggleButton(
+    ToggleButton(
         checked = following,
         onCheckedChange = { follow ->
             haptics.performHapticFeedback(if (follow) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
@@ -2143,8 +2134,12 @@ private fun FollowButton(
             model.toggleFollow(collection)
             if (follow) notify(message)
         },
-        colors = colors,
-        border = if (following) null else border,
+        colors = ToggleButtonDefaults.colors(
+            containerColor = scheme.primary,
+            contentColor = scheme.onPrimary,
+            checkedContainerColor = scheme.secondaryContainer,
+            checkedContentColor = scheme.onSecondaryContainer,
+        ),
         contentPadding = ButtonDefaults.SmallContentPadding,
         modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
     ) {
@@ -2737,13 +2732,6 @@ private fun CollectionScreen(
                                 collection,
                                 "Following ${collection.title}. Its songs download now, and new songs download on Wi-Fi.",
                                 notify,
-                                ToggleButtonDefaults.colors(
-                                    containerColor = Color.Transparent,
-                                    contentColor = scheme.primary,
-                                    checkedContainerColor = scheme.secondaryContainer,
-                                    checkedContentColor = scheme.onSecondaryContainer,
-                                ),
-                                BorderStroke(1.dp, scheme.outlineVariant),
                             )
                         }
                     }
