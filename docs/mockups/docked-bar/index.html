@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik docked bar</title>
+<style>
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 411px; width: 100%; max-width: 411px; min-width: 0; margin-inline: auto; }
+.panel { flex: 1 1 260px; min-width: 0; font-size: 14px; line-height: 20px; }
+
+.pal[data-theme="dark"] { --surface: #131313; --cont: #1F1F1F; --on: #E2E2E2; --onv: #C6C6C6; --pc: #D4D4D4; --onpc: #000000; }
+.pal[data-theme="light"] { --surface: #F9F9F9; --cont: #EEEEEE; --on: #1B1B1B; --onv: #474747; --pc: #3B3B3B; --onpc: #FFFFFF; }
+.pal[data-theme="dark"] [data-song="0"] { --m: #68244A; --onm: #FFD8EA; --mp: #FFACE1; --onmp: #4A0A33; }
+.pal[data-theme="dark"] [data-song="1"] { --m: #0F4C5C; --onm: #C9F0FA; --mp: #86D3E6; --onmp: #00363F; }
+.pal[data-theme="dark"] [data-song="2"] { --m: #3A3A3A; --onm: #EDEDED; --mp: #C8C8C8; --onmp: #1E1E1E; }
+.pal[data-theme="light"] [data-song="0"] { --m: #FFD8EA; --onm: #68244A; --mp: #8A3A66; --onmp: #FFFFFF; }
+.pal[data-theme="light"] [data-song="1"] { --m: #C2EDF8; --onm: #0F4C5C; --mp: #206878; --onmp: #FFFFFF; }
+.pal[data-theme="light"] [data-song="2"] { --m: #DEDEDE; --onm: #303030; --mp: #555555; --onmp: #FFFFFF; }
+.pal { position: relative; overflow: hidden; background: var(--surface); color: var(--on); user-select: none; -webkit-user-select: none; font-size: 14px; line-height: 20px; }
+:where(.pal) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pal :focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.pal svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.art { flex: none; background-image: radial-gradient(circle at 62% 36%, var(--sun) 0 19%, transparent 20%), linear-gradient(160deg, var(--a1), var(--a2)); }
+.a0 { --sun: #FFE08A; --a1: #B9C7CF; --a2: #D07C4A; }
+.a1 { --sun: #8DE4EC; --a1: #1F8CB5; --a2: #0E3A67; }
+.a2 { --sun: #F4F4F4; --a1: #9A9A9A; --a2: #3D3D3D; }
+.a3 { --sun: #FF7A59; --a1: #6B2D92; --a2: #2A1050; }
+.a4 { --sun: #E9F5C8; --a1: #7FA24E; --a2: #2F4B26; }
+
+#phone { width: 100%; height: 720px; border-radius: 32px; border: 1px solid var(--border, #8884); }
+.top { height: 64px; display: flex; align-items: center; padding: 0 16px; font-size: 22px; font-weight: 700; }
+.scroll { position: absolute; inset: 64px 0 0; overflow-y: auto; padding-bottom: 200px; scrollbar-width: none; }
+.row { display: flex; align-items: center; gap: 16px; height: 72px; padding: 0 12px 0 16px; }
+.row .art { width: 56px; height: 56px; border-radius: 12px; }
+.row b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.row .txt { flex: 1; min-width: 0; }
+.row small { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--onv); }
+.row small svg { width: 16px; height: 16px; }
+
+.chrome { position: absolute; inset: 0; pointer-events: none; --r: 20px; --ar: 12px; }
+.chrome > :not(.fade) { pointer-events: auto; }
+.fade { position: absolute; left: 0; right: 0; bottom: 0; height: 184px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 45%, transparent) 60%, color-mix(in srgb, var(--surface) 75%, transparent)); transition: height var(--ds-ms) var(--ds); }
+.docked .fade { height: 104px; }
+.docked.strong .fade { height: 144px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 80%, transparent) 45%, var(--surface) 80%); }
+.nav { position: absolute; left: 50%; bottom: 40px; translate: -50% 0; height: 64px; border-radius: 32px; display: flex; align-items: center; padding: 0 8px; background: var(--cont); box-shadow: 0 3px 8px rgb(0 0 0 / .25); transition: left var(--ds-ms) var(--ds), translate var(--ds-ms) var(--ds), padding var(--fs-ms) var(--fs), background-color .15s linear, box-shadow .15s linear; }
+.tab { height: 48px; max-width: 48px; border-radius: 32px; display: flex; align-items: center; justify-content: center; padding: 0 12px; overflow: hidden; color: var(--onv); transition: max-width var(--fs-ms) var(--fs), padding var(--fs-ms) var(--fs), height var(--fs-ms) var(--fs), opacity .15s linear, background-color .15s linear, color .15s linear; }
+.tab span { max-width: 0; overflow: hidden; white-space: nowrap; font-weight: 600; transition: max-width var(--fs-ms) var(--fs), padding var(--fs-ms) var(--fs); }
+.tab[aria-current] { background: var(--pc); color: var(--onpc); padding: 0 20px; max-width: 160px; }
+.tab[aria-current] span { max-width: 80px; padding-left: 8px; }
+.mini { position: absolute; left: 8px; right: 8px; bottom: 112px; height: 64px; border-radius: 20px; background: var(--m); color: var(--onm); overflow: hidden; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 8px; box-shadow: 0 4px 12px rgb(0 0 0 / .3); transition: left var(--ds-ms) var(--ds), right var(--ds-ms) var(--ds), bottom var(--ds-ms) var(--ds), padding var(--ds-ms) var(--ds), border-radius var(--ds-ms) var(--ds), background-color .2s linear; }
+.mini::before, .mini::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--mp); opacity: .35; }
+.mini::after { width: var(--f, 18%); opacity: .7; border-radius: 2px; }
+.playing .mini::before, .playing .mini::after { height: 4px; }
+.playing .mini::after { opacity: 1; }
+.mini .art { width: 48px; height: 48px; margin-right: 8px; border-radius: 12px; transition: border-radius var(--ds-ms) var(--ds); }
+.mini .txt { flex: 1; min-width: 0; }
+.mini .txt b { font-weight: 600; }
+.mini .txt span { opacity: .75; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; }
+.ib.play { background: var(--mp); color: var(--onmp); transition: border-radius var(--ds-ms) var(--ds), background-color .2s linear; }
+.playing .ib.play { border-radius: 14px; }
+.i-pause, .playing .i-play { display: none !important; }
+.playing .i-pause { display: block !important; }
+
+.docked .nav { left: 16px; translate: 0 0; }
+.docked .tab:not([aria-current]) { max-width: 0; padding: 0; opacity: 0; }
+.docked .tab[aria-current] { max-width: 48px; padding: 0 12px; }
+.docked .tab[aria-current] span { max-width: 0; padding-left: 0; }
+.docked .mini { left: 80px; right: 16px; bottom: 40px; }
+.docked:is([data-look="gap"], [data-look="pills"], [data-look="solid"]) .mini { left: 88px; }
+.docked:is([data-look="pills"], [data-look="solid"], [data-look="one"]) .mini { border-radius: 32px; }
+.docked:is([data-look="pills"], [data-look="solid"]) .mini .art { border-radius: 24px; }
+.docked[data-look="solid"] .nav { background: var(--pc); padding: 0; }
+.docked[data-look="solid"] .tab[aria-current] { height: 64px; max-width: 64px; padding: 0 20px; }
+.docked[data-look="one"] .mini { left: 16px; padding-left: 64px; }
+.docked[data-look="one"] .nav { background: transparent; box-shadow: none; z-index: 1; }
+.docked[data-look="one"] .tab[aria-current] { background: color-mix(in srgb, var(--onm) 16%, transparent); color: var(--onm); }
+
+.pill { position: absolute; left: 50%; bottom: 10px; width: 108px; height: 4px; margin-left: -54px; border-radius: 2px; background: var(--on); opacity: .8; }
+.guide { position: absolute; bottom: 34px; height: 76px; background: #FF5A5A; opacity: .85; pointer-events: none; }
+.guide i { position: absolute; bottom: 100%; left: 50%; translate: -50% -4px; padding: 0 8px; border-radius: 10px; background: #FF5A5A; color: #1B0000; font-style: normal; font-weight: 700; font-size: 12px; white-space: nowrap; }
+.boot *, .card .pal * { transition: none !important; }
+.pal [hidden] { display: none !important; }
+
+.hint { margin: 0 0 12px; color: var(--muted-foreground, GrayText); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg label { position: relative; }
+.seg span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--border, #8886); border-radius: var(--radius, 8px); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); border-color: var(--foreground, CanvasText); }
+.seg input:focus-visible + span, .opt input:focus-visible, .chk input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.chk { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
+.chk input { accent-color: var(--primary, #6750A4); margin: 0; }
+.opt { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border, #8886); cursor: pointer; align-items: flex-start; }
+.opt input { flex: none; margin: 3px 0 0; accent-color: var(--primary, #6750A4); }
+.opt b { display: block; font-weight: 600; }
+.opt span span { display: block; color: var(--muted-foreground, GrayText); }
+.read { margin: 0 0 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cards { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.card { min-width: 0; font-size: 14px; }
+.card p { margin: 0 0 6px; font-weight: 600; }
+.card .pal { width: 411px; height: 150px; border-radius: 20px; zoom: .82; }
+.card .rows { position: absolute; left: 0; right: 0; bottom: 6px; }
+@media (prefers-reduced-motion: reduce) { .pal * { transition: none !important; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <section id="phone" class="pal boot" data-theme="dark" aria-label="Muzik phone mockup">
+      <div class="top" id="title"></div>
+      <div class="scroll" id="scroll" tabindex="0" aria-label="Songs"></div>
+      <div class="chrome" id="chrome"></div>
+      <div class="guide" id="guide" hidden><i></i></div>
+      <div class="pill"></div>
+    </section>
+  </div>
+  <div class="panel">
+    <p class="hint">Scroll the list to dock the bar. Tap the round tab, or scroll up, to bring the full bar back. Next changes the song and its color.</p>
+    <p class="read" id="readout" role="status"></p>
+    <div id="looks"></div>
+    <div class="bar" style="border-top: 1px solid var(--border, #8886); padding-top: 12px">
+      <label class="chk"><input type="checkbox" id="strong" checked> Stronger page fade behind the row (not in Today)</label>
+      <label class="chk"><input type="checkbox" id="guides"> Show the gap</label>
+    </div>
+    <div class="bar">
+      <div class="seg"><label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label></div>
+      <div class="seg"><label><input type="radio" name="dock" value="1" checked><span>Docked</span></label><label><input type="radio" name="dock" value="0"><span>Full bar</span></label></div>
+    </div>
+  </div>
+  <div class="cards" id="cards"></div>
+</div>
+
+<script>
+(() => {
+const ICONS = {
+  "home": "M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z",
+  "search": "M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z",
+  "library_music": "M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z",
+  "skip_previous": "M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z",
+  "skip_next": "M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z",
+  "play_arrow": "M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z",
+  "pause": "M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z",
+  "favorite": "M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92z",
+  "more_vert": "M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z"
+};
+const LOOKS = {
+  today: ['Today', 'The tab and the player touch: the gap is 0dp. Their corners differ (32dp and 20dp).'],
+  gap: ['A. Gap only', 'Adds the missing 8dp. The smallest change, but the corners still differ.'],
+  pills: ['B. Matching pills (recommended)', 'Adds the 8dp gap. The docked player also gets 32dp corners and a round cover, so both shapes match.'],
+  solid: ['C. Solid tab', 'B, and the tab color fills the whole circle, so the dark ring goes away. The tab becomes the brightest shape.'],
+  one: ['D. One bar', 'The tab moves inside the player. No gap to align, but a swipe or tap near the tab can hit the player.'],
+};
+const TABS = [['Home', 'home'], ['Search', 'search'], ['Library', 'library_music']];
+const SONGS = [['Rewind', 'Marlow'], ['Paper Boats', 'Tide Atlas'], ['Night Bus to the Coast', 'Glass Harbour']];
+const ROWS = ['Amber Room', 'Slow Signal', 'Lanterns', 'Undertow', 'Field Notes', 'Second Sun', 'Harbour Lights', 'Low Tide', 'Static Bloom', 'North Window', 'Copper Wire', 'Afterglow', 'Hollow Moon', 'Long Way Down'];
+const $ = id => document.getElementById(id);
+const phone = $('phone'), chrome = $('chrome'), scroll = $('scroll');
+const Svg = (name, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${cls}"><path fill-rule="evenodd" d="${ICONS[name]}"/></svg>`;
+const Row = (name, i) => `<div class="row"><div class="art a${(i + 1) % 5}"></div><div class="txt"><b class="clip">${name}</b><small>${Svg('favorite')}Marlow · 3:${10 + i}</small></div>${Svg('more_vert')}</div>`;
+const Bar = (tab, song) => `<div class="fade"></div>
+  <nav class="nav" aria-label="Main">${TABS.map(([label, icon], i) => `<button class="tab" data-tab="${i}" aria-label="${label}"${i === tab ? ' aria-current="page"' : ''}>${Svg(icon)}<span>${label}</span></button>`).join('')}</nav>
+  <div class="mini"><div class="art a${song}"></div><div class="txt"><b class="clip">${SONGS[song][0]}</b><span class="clip">${SONGS[song][1]}</span></div>
+  <button class="ib" data-act="prev" aria-label="Previous track">${Svg('skip_previous')}</button>
+  <button class="ib play" data-act="play" aria-label="Play">${Svg('play_arrow', 'i-play')}${Svg('pause', 'i-pause')}</button>
+  <button class="ib" data-act="next" aria-label="Next track">${Svg('skip_next')}</button></div>`;
+
+const state = { look: 'pills', docked: true, strong: true, tab: 0, song: 0, playing: false };
+let lastY = 0;
+
+function Spring(damping, stiffness) {
+  const w = Math.sqrt(stiffness), wd = w * Math.sqrt(1 - damping * damping);
+  const X = t => 1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + damping * w / wd * Math.sin(wd * t));
+  let end = 0.02;
+  for (let t = 0; t < 3; t += 0.004) if (Math.abs(1 - X(t)) > 0.002) end = t + 0.004;
+  const pts = Array.from({ length: 41 }, (_, i) => X(end * i / 40).toFixed(4));
+  pts[40] = '1';
+  return [`linear(${pts.join(', ')})`, `${Math.round(end * 1000)}ms`];
+}
+for (const [k, d, s] of [['fs', .6, 800], ['ds', .8, 380]]) {
+  const [curve, ms] = Spring(d, s);
+  document.documentElement.style.setProperty(`--${k}`, curve);
+  document.documentElement.style.setProperty(`--${k}-ms`, ms);
+}
+
+function Paint(el, look, docked) {
+  el.dataset.look = look;
+  el.dataset.song = state.song;
+  el.classList.toggle('docked', docked);
+  el.classList.toggle('strong', state.strong && look !== 'today');
+  el.classList.toggle('playing', state.playing);
+  const tabs = [...el.querySelectorAll('.tab')];
+  tabs.forEach((tab, i) => {
+    const on = i === state.tab;
+    if (on) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
+    tab.inert = docked && !on;
+    tab.setAttribute('aria-label', docked && on ? `${TABS[i][0]}. Show all tabs` : TABS[i][0]);
+  });
+  el.querySelector('.mini .art').className = `art a${state.song}`;
+  const [title, artist] = el.querySelectorAll('.mini .clip');
+  [title.textContent, artist.textContent] = SONGS[state.song];
+  el.querySelector('.play').setAttribute('aria-label', state.playing ? 'Pause' : 'Play');
+}
+function Measure() {
+  const p = phone.getBoundingClientRect(), nav = chrome.querySelector('.nav').getBoundingClientRect(), mini = chrome.querySelector('.mini').getBoundingClientRect();
+  const gap = mini.left - nav.right, title = chrome.querySelector('.mini .txt').getBoundingClientRect().width;
+  const shown = state.docked && state.look !== 'one';
+  $('readout').textContent = !state.docked ? 'Full bar: two rows' : `${shown ? `Gap ${Math.round(gap)}dp` : 'No gap: one shape'} · ${Math.round(title)}dp for the title`;
+  const guide = $('guide');
+  guide.hidden = !shown || !$('guides').checked;
+  guide.style.left = nav.right - p.left - 1 + 'px';
+  guide.style.width = Math.max(2, gap) + 'px';
+  guide.firstChild.textContent = `${Math.round(gap)}dp`;
+  return { gap, title, nav, mini };
+}
+function Render() {
+  Paint(chrome, state.look, state.docked);
+  for (const el of document.querySelectorAll('.card .chrome')) Paint(el, el.dataset.look, true);
+  $('title').textContent = TABS[state.tab][0];
+  $('strong').disabled = state.look === 'today';
+  document.querySelector(`[name="look"][value="${state.look}"]`).checked = true;
+  document.querySelector(`[name="dock"][value="${+state.docked}"]`).checked = true;
+  Measure();
+}
+function SetTheme(theme) {
+  for (const el of document.querySelectorAll('.pal')) el.dataset.theme = theme;
+  document.querySelector(`[name="theme"][value="${theme}"]`).checked = true;
+}
+function OnScroll() {
+  const y = scroll.scrollTop, d = y - lastY;
+  lastY = y;
+  const docked = d > 6 ? true : d < -6 || y <= 0 ? false : state.docked;
+  if (docked !== state.docked) { state.docked = docked; Render(); }
+}
+
+scroll.innerHTML = ROWS.map(Row).join('');
+chrome.innerHTML = Bar(0, 0);
+$('looks').innerHTML = Object.entries(LOOKS).map(([look, [name, text]]) =>
+  `<label class="opt"><input type="radio" name="look" value="${look}"><span><b>${name}</b><span>${text}</span></span></label>`).join('');
+$('cards').innerHTML = Object.entries(LOOKS).map(([look, [name]]) =>
+  `<div class="card"><p>${name}</p><div class="pal" data-theme="dark" inert><div class="rows">${ROWS.slice(0, 2).map(Row).join('')}</div><div class="chrome" data-look="${look}">${Bar(0, 0)}</div><div class="pill"></div></div></div>`).join('');
+
+chrome.addEventListener('click', e => {
+  const tab = e.target.closest('.tab'), act = e.target.closest('[data-act]')?.dataset.act;
+  if (tab) {
+    if (!state.docked) state.tab = +tab.dataset.tab;
+    state.docked = false;
+  } else if (act === 'play') state.playing = !state.playing;
+  else if (act) state.song = (state.song + (act === 'next' ? 1 : 2)) % 3;
+  else return;
+  Render();
+});
+chrome.addEventListener('transitionend', Measure);
+scroll.addEventListener('scroll', OnScroll, { passive: true });
+for (const input of document.querySelectorAll('[name="look"]')) input.addEventListener('change', () => { state.look = input.value; state.docked = true; Render(); });
+for (const input of document.querySelectorAll('[name="theme"]')) input.addEventListener('change', () => SetTheme(input.value));
+for (const input of document.querySelectorAll('[name="dock"]')) input.addEventListener('change', () => { state.docked = input.value === '1'; Render(); });
+$('strong').addEventListener('change', e => { state.strong = e.target.checked; Render(); });
+$('guides').addEventListener('change', Measure);
+addEventListener('resize', Measure);
+
+function SelfTest() {
+  const Check = (ok, name) => { if (!ok) throw new Error('selftest failed: ' + name); };
+  for (const [look, gap, radius] of [['today', 0, '20px'], ['gap', 8, '20px'], ['pills', 8, '32px'], ['solid', 8, '32px']]) {
+    Object.assign(state, { look, docked: true });
+    Render();
+    const m = Measure();
+    Check(Math.abs(m.gap - gap) < .6, `${look}: ${gap}dp gap, got ${m.gap}`);
+    Check(Math.abs(m.nav.width - 64) < .6 && Math.abs(m.nav.top - m.mini.top) < .6 && Math.abs(m.nav.height - m.mini.height) < .6, `${look}: same row and height`);
+    Check(getComputedStyle(chrome.querySelector('.mini')).borderRadius === radius, `${look}: ${radius} corners`);
+  }
+  state.look = 'one';
+  Render();
+  const one = Measure();
+  Check(one.nav.left >= one.mini.left && one.nav.right < one.mini.right, 'one: the tab is inside the player');
+  state.look = 'pills';
+  chrome.querySelector('.tab[aria-current]').click();
+  Check(!state.docked && state.tab === 0, 'a tap on the docked tab only brings the bar back');
+  chrome.querySelectorAll('.tab')[2].click();
+  Check(state.tab === 2 && $('title').textContent === 'Library', 'a tap on a tab selects it');
+  scroll.scrollTop = 200; OnScroll();
+  Check(state.docked, 'scroll down docks');
+  scroll.scrollTop = 100; OnScroll();
+  Check(!state.docked, 'scroll up brings the bar back');
+  chrome.querySelector('[data-act="next"]').click();
+  Check(state.song === 1, 'Next changes the song');
+  chrome.querySelector('[data-act="play"]').click();
+  Check(state.playing && chrome.classList.contains('playing'), 'Play toggles');
+  Object.assign(state, { docked: true, tab: 0, song: 0, playing: false });
+  Render();
+  document.title = 'selftest ok';
+}
+
+const args = new Set(location.hash.slice(1).split(/[^\w=]+/));
+SetTheme(args.has('light') ? 'light' : 'dark');
+for (const look of Object.keys(LOOKS)) if (args.has('look=' + look)) state.look = look;
+if (args.has('full')) state.docked = false;
+if (args.has('gap')) $('guides').checked = true;
+scroll.scrollTop = lastY = 100;
+Render();
+if (args.has('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.remove('boot')));
+})();
+</script>
+</html>

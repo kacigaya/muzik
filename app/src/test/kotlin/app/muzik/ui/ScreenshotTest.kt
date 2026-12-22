@@ -647,6 +647,21 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun scrollDownDocksTheBarBesideTheMiniPlayer() {
+        seedMixes()
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
+        show()
+        awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
+        compose.onRoot().performTouchInput { swipe(Offset(centerX, 1_500f), Offset(centerX, 1_000f), 2_000) }
+        compose.waitForIdle()
+        val tab = compose.onNodeWithContentDescription("Home. Show all tabs").getUnclippedBoundsInRoot()
+        val mini = compose.onNode(openPlayer).getUnclippedBoundsInRoot()
+        val toolbarPadding = 8.dp
+        assertEquals(8f, (mini.left - tab.right - toolbarPadding).value, 0.5f)
+        capture("docked_bar")
+    }
+
+    @Test
     fun suggestionMenuAndUndo() {
         seedMixes()
         show()

@@ -247,7 +247,7 @@ private fun positionOf(model: MuzikViewModel, state: PlayerState): Long {
 }
 
 @Composable
-fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: Boolean, openArtist: (Track) -> Unit, onOpenChange: (Boolean) -> Unit) {
+fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: State<Float>, open: Boolean, openArtist: (Track) -> Unit, onOpenChange: (Boolean) -> Unit) {
     val state by model.player.collectAsStateWithLifecycle()
     if (state.current == null) return
     val scope = rememberCoroutineScope()
@@ -316,7 +316,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
     val lineHeight = animateDpAsState(if (state.playing) 4.dp else 2.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "line height")
     val lineAlpha = animateFloatAsState(if (state.playing) 1f else 0.55f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "line alpha")
     val loading = animateFloatAsState(if (state.buffering) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "line loading")
-    val morph = remember { SheetMorph({ progress.value.coerceIn(0f, 1f) }, lineHeight, lineAlpha, loading) }
+    val morph = remember { SheetMorph({ progress.value.coerceIn(0f, 1f) }, lineHeight, lineAlpha, loading, dock) }
     val sweeping by remember { derivedStateOf { loading.value > 0f } }
     val waving = state.playing && showFull
     val sweepRuns = sweeping || state.buffering
@@ -351,7 +351,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, open: 
                         layout(width, height) { placeable.place(bounds.left.roundToInt(), bounds.top.roundToInt()) }
                     }
                     .graphicsLayer {
-                        shape = RoundedCornerShape(lerp(20.dp, 0.dp, progress.value.coerceIn(0f, 1f)))
+                        shape = RoundedCornerShape(lerp(lerp(20.dp, 32.dp, morph.docked), 0.dp, progress.value.coerceIn(0f, 1f)))
                         clip = true
                         shadowElevation = (1f - progress.value.coerceIn(0f, 1f)) * 6.dp.toPx()
                     }
@@ -409,7 +409,9 @@ private fun CoverBackdrop(url: String?, scrim: Color, modifier: Modifier) {
 
 fun coverFade(progress: Float): Float = (progress / 0.5f).coerceIn(0f, 1f)
 
-private class SheetMorph(val progress: () -> Float, val lineHeight: State<Dp>, val lineAlpha: State<Float>, val loading: State<Float>) {
+private class SheetMorph(val progress: () -> Float, val lineHeight: State<Dp>, val lineAlpha: State<Float>, val loading: State<Float>, private val dock: State<Float>) {
+    val docked: Float get() = dock.value.coerceIn(0f, 1f)
+    val coverCorner: Dp get() = lerp(12.dp, 24.dp, docked)
     var sheet: LayoutCoordinates? = null
     val phase = mutableFloatStateOf(0f)
     val sweep = mutableFloatStateOf(0f)
@@ -577,7 +579,7 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, fix: Playba
                         val rest = morph.scales["cover"]?.invoke() ?: 1f
                         val visible = bounds.width * lerp(1f, rest, p)
                         val scale = visible / side
-                        val corner = lerp(12.dp.toPx(), minOf(coverTo.width / 4f, 32.dp.toPx()) * rest, p)
+                        val corner = lerp(morph.coverCorner.toPx(), minOf(coverTo.width / 4f, 32.dp.toPx()) * rest, p)
                         transformOrigin = TransformOrigin(0f, 0f)
                         scaleX = scale
                         scaleY = scale
@@ -844,6 +846,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                 MiniInfo(
                     shown.track,
                     state.error.takeIf { shown.track.id == track.id },
+                    morph,
                     Modifier.graphicsLayer {
                         translationX = -direction * page.value * width + pull.value
                         alpha = if (next == null) 1f else 1f - 0.7f * page.value.coerceIn(0f, 1f)
@@ -855,6 +858,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                     MiniInfo(
                         next.track,
                         state.error.takeIf { next.track.id == track.id },
+                        morph,
                         Modifier.graphicsLayer {
                             translationX = direction * (1f - page.value) * width
                             alpha = 0.3f + 0.7f * page.value.coerceIn(0f, 1f)
@@ -879,10 +883,18 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
 }
 
 @Composable
-private fun MiniInfo(track: Track, error: String?, modifier: Modifier, cover: Modifier = Modifier, titles: Modifier = Modifier) {
+private fun MiniInfo(track: Track, error: String?, morph: SheetMorph, modifier: Modifier, cover: Modifier = Modifier, titles: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Row(modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(track.thumbnail, 48.dp, Modifier.padding(end = 12.dp).then(cover))
+        Artwork(
+            track.thumbnail,
+            48.dp,
+            Modifier.padding(end = 12.dp).then(cover).graphicsLayer {
+                shape = RoundedCornerShape(morph.coverCorner)
+                clip = true
+            },
+            shape = RectangleShape,
+        )
         Column(Modifier.weight(1f).then(titles)) {
             if (!miniFitsTwoLines()) {
                 Text(error ?: track.title, style = MaterialTheme.typography.titleSmallEmphasized, color = if (error != null) colors.error else Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
