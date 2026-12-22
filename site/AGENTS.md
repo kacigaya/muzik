@@ -20,6 +20,24 @@ the path data of the app's `ic_*.xml` drawables, plus the GitHub mark from Prime
 hover as an 8% state layer and change shape only on press; round corners use half the button
 height in px, never `9999px`, so the press morph is visible over its whole duration.
 
+The "See the app" section shows the app's screenshot test references in light and dark, following
+the system theme. `SCREENS` in `app/page.tsx` lists them. After a visual change in the app, build
+`public/screens/` again from the repository root:
+
+```sh
+uv run --with pillow python - <<'EOF'
+from pathlib import Path
+from PIL import Image
+
+for name in "home_mixes search_results artist lyrics queue library".split():
+    for theme in ("light", "dark"):
+        image = Image.open(f"app/src/test/screenshots/{name}_{theme}.png").convert("RGB")
+        out = Path(f"site/public/screens/{name}_{theme}.webp")
+        out.parent.mkdir(exist_ok=True)
+        image.resize((600, 1301), Image.Resampling.LANCZOS).save(out, quality=85, method=6)
+EOF
+```
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

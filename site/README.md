@@ -18,7 +18,7 @@ Open <http://localhost:3000>. The local server uses no base path by default.
 - `app/` holds the single page, its components, the global CSS, and the GitHub release lookup.
 - `app/globals.css` defines the Material 3 baseline tokens as CSS custom properties, light and dark.
 - `app/release.ts` turns the GitHub releases API into the download card data. The card refetches on the client.
-- `public/` holds files copied into the static export: the social card, `.nojekyll`, and the generated logo.
+- `public/` holds files copied into the static export: the social card, the app screenshots (`screens/`), `.nojekyll`, and the generated logo.
 
 ## Checks and static export
 

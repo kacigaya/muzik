@@ -89,6 +89,15 @@ const FEATURES: { name: string; text: string; accent: string; icon: ReactNode }[
   },
 ];
 
+const SCREENS = [
+  { file: "home_mixes", name: "Home", text: "Mixes and suggestions from what you play.", alt: "Home with two mixes and a list of suggested songs" },
+  { file: "search_results", name: "Search", text: "Songs, albums, artists, and playlists.", alt: "Search results with a top result, songs, and albums" },
+  { file: "artist", name: "Artist", text: "Top songs, releases, and a Follow button.", alt: "Artist page with a photo, Play and Shuffle buttons, and top songs" },
+  { file: "lyrics", name: "Lyrics", text: "The current line fills as the song plays.", alt: "Synced lyrics with the current line highlighted" },
+  { file: "queue", name: "Queue", text: "Reorder songs, or let Autoplay go on.", alt: "Queue with upcoming songs and the Autoplay switch turned on" },
+  { file: "library", name: "Library", text: "Likes, downloads, playlists, and follows.", alt: "Library with liked songs, downloads, a playlist, and followed music" },
+];
+
 const SERVICES = [
   {
     name: "YouTube",
@@ -194,6 +203,26 @@ export default async function Home() {
               </p>
             </div>
             <Deck />
+          </div>
+        </section>
+
+        <section className="shots" aria-labelledby="shots-title">
+          <div className="panel rv">
+            <h2 id="shots-title">See the app.</h2>
+            <div className="strip" role="region" aria-labelledby="shots-title" tabIndex={0}>
+              {SCREENS.map((s) => (
+                <figure key={s.file}>
+                  <picture>
+                    <source srcSet={`${base}/screens/${s.file}_dark.webp`} media="(prefers-color-scheme: dark)" />
+                    <img src={`${base}/screens/${s.file}_light.webp`} alt={s.alt} width={600} height={1301} loading="lazy" />
+                  </picture>
+                  <figcaption>
+                    <b>{s.name}</b>
+                    {s.text}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         </section>
 
