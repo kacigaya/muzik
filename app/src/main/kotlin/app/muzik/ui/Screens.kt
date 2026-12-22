@@ -264,6 +264,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onSizeChanged
 import android.view.accessibility.AccessibilityManager
 import kotlinx.serialization.Serializable
@@ -592,13 +594,13 @@ fun MuzikRoot(model: MuzikViewModel) {
                         },
                     )
                 }
-                if (floatingBar) BarFade({ lerp(barSpace + miniSpace, barSpace, dock.value) }, Modifier.align(Alignment.BottomCenter))
+                if (floatingBar) BarFade({ lerp(barSpace + miniSpace, barSpace + 40.dp, dock.value) }, { dock.value.coerceIn(0f, 1f) }, Modifier.align(Alignment.BottomCenter))
                 if (player.current != null) {
                     Box(
                         Modifier.align(Alignment.BottomCenter)
                             .layout { measurable, constraints ->
                                 val docking = dock.value
-                                val start = (8.dp.toPx() + (16.dp.toPx() + navWidth - 8.dp.toPx()) * docking).roundToInt()
+                                val start = (8.dp.toPx() + (16.dp.toPx() + navWidth) * docking).roundToInt()
                                 val end = lerp(8.dp, 16.dp, docking).roundToPx()
                                 val bottom = lerp(8.dp + barSpace, barSpace - FloatingToolbarDefaults.ContainerSize, docking).roundToPx()
                                 val placeable = measurable.measure(Constraints.fixed((constraints.maxWidth - start - end).coerceAtLeast(0), MINI_PLAYER_HEIGHT.roundToPx()))
@@ -630,7 +632,7 @@ fun MuzikRoot(model: MuzikViewModel) {
             }
         }
         miniSlot?.takeIf { player.current != null }?.let { slot ->
-            PlayerSheet(model, actions, slot, nowPlaying, openArtist) { nowPlaying = it }
+            PlayerSheet(model, actions, slot, dock, nowPlaying, openArtist) { nowPlaying = it }
             if (nowPlaying) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
         }
     }
@@ -647,7 +649,7 @@ fun MuzikRoot(model: MuzikViewModel) {
 }
 
 @Composable
-private fun BarFade(height: () -> Dp, modifier: Modifier) {
+private fun BarFade(height: () -> Dp, docked: () -> Float, modifier: Modifier) {
     val surface = MaterialTheme.colorScheme.surface
     Box(
         modifier.fillMaxWidth()
@@ -656,7 +658,16 @@ private fun BarFade(height: () -> Dp, modifier: Modifier) {
                 val placeable = measurable.measure(constraints.copy(minHeight = side, maxHeight = side))
                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
             }
-            .background(Brush.verticalGradient(0f to surface.copy(alpha = 0f), 0.6f to surface.copy(alpha = 0.45f), 1f to surface.copy(alpha = 0.75f))),
+            .drawBehind {
+                val amount = docked()
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to surface.copy(alpha = 0f),
+                        lerp(0.6f, 0.45f, amount) to surface.copy(alpha = lerp(0.45f, 0.8f, amount)),
+                        lerp(1f, 0.8f, amount) to surface.copy(alpha = lerp(0.75f, 1f, amount)),
+                    ),
+                )
+            },
     )
 }
 
@@ -700,6 +711,7 @@ private fun FloatingNavBar(selected: NavKey?, compact: Boolean, onSelect: (NavKe
                         Text(
                             label,
                             style = MaterialTheme.typography.labelLargeEmphasized,
+                            fontWeight = FontWeight.Bold,
                             color = content,
                             maxLines = 1,
                             modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},

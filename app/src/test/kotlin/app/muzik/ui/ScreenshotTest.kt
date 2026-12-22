@@ -404,6 +404,43 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
+    fun backClosesThePlayerBeforeTheSearchResults() {
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000, hasNext = true))
+        show()
+        search()
+        backClosesOnlyThePlayer()
+        assertTrue(model.search.results.value is Loadable.Ready)
+    }
+
+    @Test
+    fun backClosesThePlayerBeforeThePlaylistEditor() {
+        runBlocking { app.dao.addToPlaylist(app.dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000, hasNext = true))
+        show()
+        openTab("Library")
+        compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
+        compose.onNodeWithText("Road trip").performClick()
+        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("More for Road trip").performClick()
+        compose.onNodeWithText("Edit playlist").performClick()
+        compose.waitForIdle()
+        backClosesOnlyThePlayer()
+        compose.onNodeWithContentDescription("Rename playlist").assertExists()
+    }
+
+    private fun backClosesOnlyThePlayer() {
+        compose.onNode(openPlayer).performClick()
+        compose.onNodeWithText("Lyrics").performClick()
+        compose.waitForIdle()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Close player").assertExists()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Close player").assertDoesNotExist()
+    }
+
+    @Test
     fun coverDoesNotJumpWhenThePlayerLands() {
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
         show()
@@ -662,6 +699,21 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Mix · Your last song").performSemanticsAction(SemanticsActions.OnClick)
         awaitRoom { model.mix.value is Loadable.Ready }
         capture("mix")
+    }
+
+    @Test
+    fun scrollDownDocksTheBarBesideTheMiniPlayer() {
+        seedMixes()
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
+        show()
+        awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
+        compose.onRoot().performTouchInput { swipe(Offset(centerX, 1_500f), Offset(centerX, 1_000f), 300) }
+        compose.waitForIdle()
+        val tab = compose.onNodeWithContentDescription("Home. Show all tabs").getUnclippedBoundsInRoot()
+        val mini = compose.onNode(openPlayer).getUnclippedBoundsInRoot()
+        val toolbarPadding = 8.dp
+        assertEquals(8f, (mini.left - tab.right - toolbarPadding).value, 0.5f)
+        capture("docked_bar")
     }
 
     @Test
