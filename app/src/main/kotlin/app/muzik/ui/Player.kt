@@ -55,13 +55,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import android.app.Activity
-import android.content.ContextWrapper
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -311,9 +307,12 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
     }
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val tinted = rememberArtworkScheme(state.current?.thumbnail)
-    val scheme = tinted.copy(onPrimaryContainer = if (dark) Color.White else Color(0xFF1D1B20))
+    val scheme = if (dark) {
+        tinted.copy(onPrimaryContainer = Color.White)
+    } else {
+        tinted.copy(primaryContainer = tinted.secondaryContainer, onPrimaryContainer = Color(0xFF1D1B20))
+    }
     val showMini by remember { derivedStateOf { progress.value < 0.25f } }
-    val expanded by remember { derivedStateOf { progress.value > 0.5f } }
     val moving by remember { derivedStateOf { progress.value > 0f && progress.value < 1f } }
     val lineHeight = animateDpAsState(if (state.playing) 4.dp else 2.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "line height")
     val lineAlpha = animateFloatAsState(if (state.playing) 1f else 0.55f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "line alpha")
@@ -339,7 +338,6 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
     }
     LaunchedEffect(slot) { morph.mini["seek"] = Rect(0f, 0f, slot.width, slot.height) }
     val rest = animateFloatAsState(if (state.playing || state.buffering) 1f else 0.86f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "cover rest")
-    SystemBarIcons(light = !dark, enabled = expanded)
     MaterialTheme(colorScheme = scheme) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val full = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -357,7 +355,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
                         clip = true
                         shadowElevation = (1f - progress.value.coerceIn(0f, 1f)) * 6.dp.toPx()
                     }
-                    .drawBehind { drawRect(scheme.primaryContainer) }
+                    .drawBehind { drawRect(tinted.primaryContainer) }
                     .thresholdHaptics { sheetTarget(progress.value, 0f) == 1f }
                     .nestedScroll(scroll)
                     .draggable(rememberDraggableState(::moveBy), Orientation.Vertical, onDragStopped = { settle(it) })
@@ -365,7 +363,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
             ) {
                 CoverBackdrop(
                     state.current?.thumbnail,
-                    if (dark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f),
+                    if (dark) Color.Black.copy(alpha = 0.55f) else lerp(Color.White, tinted.primaryContainer, 0.5f).copy(alpha = 0.85f),
                     Modifier.matchParentSize().graphicsLayer { alpha = coverFade(progress.value) },
                 )
                 if (moving) SeekMorphLine(model, morph, state, tinted.onPrimaryContainer)
@@ -667,26 +665,6 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, fix: Playba
                         layout(glyph, glyph) { placeable.place(0, 0) }
                     },
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SystemBarIcons(light: Boolean, enabled: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(view, light, enabled) {
-        val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
-        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
-        val before = bars?.let { it.isAppearanceLightStatusBars to it.isAppearanceLightNavigationBars }
-        if (enabled && bars != null) {
-            bars.isAppearanceLightStatusBars = light
-            bars.isAppearanceLightNavigationBars = light
-        }
-        onDispose {
-            if (bars != null && before != null) {
-                bars.isAppearanceLightStatusBars = before.first
-                bars.isAppearanceLightNavigationBars = before.second
             }
         }
     }
