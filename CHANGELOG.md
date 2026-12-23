@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.2
+
+- Muzik no longer skips songs by itself. If a song fails, Muzik retries it once, then stops on it. If the song is not available, the Play button plays the next song.
+
+Requires Android 8.0 or later. Install `muzik-2.4.2.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.4.1
 
 - The Play button and its icon grow smoothly when you go from Lyrics or Queue back to the player. Before, they jumped to full size.

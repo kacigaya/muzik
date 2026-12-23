@@ -798,10 +798,10 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun updateDialog() {
         val update = AppUpdate(
-            "2.4.2",
-            "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-2.4.2.apk` over the previous version.",
-            "https://github.com/kacigaya/muzik/releases/download/v2.4.2/muzik-2.4.2.apk",
-            "https://github.com/kacigaya/muzik/releases/download/v2.4.2/SHA256SUMS.txt",
+            "2.4.3",
+            "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-2.4.3.apk` over the previous version.",
+            "https://github.com/kacigaya/muzik/releases/download/v2.4.3/muzik-2.4.3.apk",
+            "https://github.com/kacigaya/muzik/releases/download/v2.4.3/SHA256SUMS.txt",
         )
         var state by mutableStateOf<UpdateState>(UpdateState.Available(update))
         show { UpdateOffer(state, {}, {}) }
