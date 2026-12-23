@@ -69,20 +69,15 @@ internal fun playbackFailure(error: Throwable): PlaybackFailure {
 }
 
 internal class Recovery {
-    private var attempts = 0
+    private var retried = false
 
     fun reset() {
-        attempts = 0
+        retried = false
     }
 
-    fun target(failure: PlaybackFailure, index: Int, size: Int): Int? {
-        if (failure == PlaybackFailure.BLOCKED || index !in 0 until size) return null
-        if (attempts == 0) {
-            attempts++
-            return index
-        }
-        if (attempts > 3 || index + 1 >= size) return null
-        attempts++
-        return index + 1
+    fun retry(failure: PlaybackFailure): Boolean {
+        if (failure == PlaybackFailure.BLOCKED || retried) return false
+        retried = true
+        return true
     }
 }

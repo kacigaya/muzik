@@ -5,7 +5,8 @@ import app.muzik.data.HiddenKind
 import app.muzik.data.Track
 import app.muzik.data.toHidden
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.io.IOException
@@ -28,15 +29,13 @@ class ContinuationTest {
     }
 
     @Test
-    fun retriesOnceThenSkipsAtMostThreeWithoutWrapping() {
+    fun retriesOnceThenStopsUntilReset() {
         val recovery = Recovery()
         val failure = PlaybackFailure.UNAVAILABLE
-        assertEquals(2, recovery.target(failure, 2, 8))
-        for (index in 2..4) assertEquals(index + 1, recovery.target(failure, index, 8))
-        assertNull(recovery.target(failure, 5, 8))
+        assertTrue(recovery.retry(failure))
+        assertFalse(recovery.retry(failure))
         recovery.reset()
-        assertEquals(7, recovery.target(failure, 7, 8))
-        assertNull(recovery.target(failure, 7, 8))
+        assertTrue(recovery.retry(failure))
     }
 
     @Test
@@ -56,6 +55,6 @@ class ContinuationTest {
     fun botCheckStopsEvenOnFirstFailure() {
         val failure = playbackFailure(IOException(ReCaptchaException("check", "https://example.com")))
         assertEquals(PlaybackFailure.BLOCKED, failure)
-        assertNull(Recovery().target(failure, 0, 3))
+        assertFalse(Recovery().retry(failure))
     }
 }

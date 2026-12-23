@@ -344,7 +344,6 @@ class PlaybackService : MediaLibraryService() {
             .build()
         val status = app.playback
         val recovery = Recovery()
-        var automaticSeek = false
         var waitingForRadio = false
         val started = MutableStateFlow(false)
         var preparedQueue: List<Track>? = null
@@ -416,8 +415,7 @@ class PlaybackService : MediaLibraryService() {
                 app.resolver.forget()
                 val failure = playbackFailure(error)
                 val index = player.currentMediaItemIndex
-                val target = recovery.target(failure, index, player.mediaItemCount)
-                if (target == null || !player.playWhenReady) {
+                if (!player.playWhenReady || !recovery.retry(failure)) {
                     status.failure.value = failure
                     recovery.reset()
                     return
@@ -426,13 +424,6 @@ class PlaybackService : MediaLibraryService() {
                 scope.launch {
                     delay(350)
                     if (player.playerError !== error || !player.playWhenReady || player.currentMediaItemIndex != index) return@launch
-                    if (target != index && target < player.mediaItemCount) {
-                        val title = player.currentMediaItem?.mediaMetadata?.title
-                        val reason = if (app.online.value) failure.message else "Not downloaded."
-                        status.notices.tryEmit("Skipped $title. $reason")
-                        automaticSeek = true
-                        player.seekToDefaultPosition(target)
-                    }
                     player.prepare()
                 }
             }
@@ -473,10 +464,9 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 earlyAppended = null
-                if (!automaticSeek) recovery.reset()
+                recovery.reset()
                 status.failure.value = null
-                val skipped = skips.transition(!automaticSeek && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, SystemClock.elapsedRealtime())
-                automaticSeek = false
+                val skipped = skips.transition(reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, SystemClock.elapsedRealtime())
                 if (skipped != null && recommendations.getBoolean(LEARN_FROM_SKIPS, true)) scope.launch { app.dao.markSkipped(skipped) }
             }
 
