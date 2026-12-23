@@ -242,8 +242,10 @@ abstract class ScreenshotCase {
     protected fun capture(name: String, wholeScreen: Boolean = false) {
         val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/outputs/roborazzi", changeThreshold = 0.0001f))
         for (theme in listOf("light", "dark")) {
+            val switched = dark != (theme == "dark")
             dark = theme == "dark"
             compose.waitForIdle()
+            if (switched && !compose.mainClock.autoAdvance) compose.mainClock.advanceTimeBy(1_000)
             assertNamedActions()
             val path = "src/test/screenshots/${name}_$theme.png"
             if (wholeScreen) captureScreenRoboImage(path, options) else compose.onRoot().captureRoboImage(path, roborazziOptions = options)
