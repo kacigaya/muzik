@@ -244,6 +244,7 @@ import app.muzik.data.HiddenKind
 import app.muzik.data.MIX_TARGET
 import app.muzik.data.Mix
 import app.muzik.data.Pick
+import app.muzik.data.PlaySource
 import app.muzik.data.Seed
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -795,6 +796,7 @@ private fun LazyGridScope.tracks(
     paused: Boolean,
     actions: TrackActions,
     keyPrefix: String,
+    source: PlaySource,
     onRemove: ((Track) -> Unit)? = null,
     removeLabel: String = "Remove",
     limit: Int = tracks.size,
@@ -806,7 +808,7 @@ private fun LazyGridScope.tracks(
     itemsIndexed(shown, key = { index, track -> "$keyPrefix-$index-${track.id}" }) { index, track ->
         TrackRow(
             track, track.id in liked, downloads[track.id], track.id == currentId, actions,
-            onClick = { model.play(tracks, index) },
+            onClick = { model.play(tracks, index, source = source) },
             paused = paused,
             onRemove = onRemove?.let { { it(track) } },
             removeLabel = removeLabel,
@@ -1051,7 +1053,7 @@ private fun SearchResultList(
                     itemsIndexed(downloadMatches, key = { _, track -> "download-${track.id}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, track ->
                         TrackRow(
                             track, track.id in liked, downloads[track.id], track.id == current, actions,
-                            onClick = { model.play(downloadMatches, index) },
+                            onClick = { model.play(downloadMatches, index, source = PlaySource.SEARCH) },
                             paused = paused,
                             shape = segmentShape(index, downloadMatches.size),
                             modifier = Modifier.padding(bottom = 2.dp),
@@ -1103,17 +1105,17 @@ private fun SearchResultList(
                             full("top") {
                                 TopResultCard(
                                     top,
-                                    onPlay = if (songs.isEmpty()) null else ({ model.play(songs, start) }),
+                                    onPlay = if (songs.isEmpty()) null else ({ model.play(songs, start, source = PlaySource.SEARCH) }),
                                     onSecond = when {
                                         top is TopResult.SongResult -> ({ actions.onPlayNext(top.track) })
                                         songs.isEmpty() -> null
-                                        else -> ({ model.play(songs.shuffled()) })
+                                        else -> ({ model.play(songs.shuffled(), source = PlaySource.SEARCH) })
                                     },
                                 ) {
                                     when (top) {
                                         is TopResult.ArtistResult -> openArtist(top.artist)
                                         is TopResult.AlbumResult -> open(top.album)
-                                        is TopResult.SongResult -> model.play(songs, start)
+                                        is TopResult.SongResult -> model.play(songs, start, source = PlaySource.SEARCH)
                                     }
                                 }
                             }
@@ -1121,7 +1123,7 @@ private fun SearchResultList(
                         val skip = if (top is TopResult.SongResult) 1 else 0
                         if (results.songs.size > skip) {
                             searchSection("Songs", results.songs.size > skip + 4) { onFilter(SearchFilter.Songs) }
-                            full("songs") { SongGroup(model, results.songs, liked, downloads, current, paused, actions, skip = skip, limit = 4) }
+                            full("songs") { SongGroup(model, results.songs, liked, downloads, current, paused, actions, PlaySource.SEARCH, skip = skip, limit = 4) }
                         }
                         if (results.albums.isNotEmpty()) {
                             searchSection("Albums", results.albums.size > 1) { onFilter(SearchFilter.Albums) }
@@ -1148,17 +1150,17 @@ private fun SearchResultList(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(count(results.songs.size, "song"), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.weight(1f))
-                                Button({ model.play(results.songs) }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.SmallContentPadding) {
+                                Button({ model.play(results.songs, source = PlaySource.SEARCH) }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.SmallContentPadding) {
                                     Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.SmallIconSize))
                                     Text("Play all", Modifier.padding(start = ButtonDefaults.IconSpacing))
                                 }
-                                FilledTonalButton({ model.play(results.songs.shuffled()) }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.SmallContentPadding) {
+                                FilledTonalButton({ model.play(results.songs.shuffled(), source = PlaySource.SEARCH) }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.SmallContentPadding) {
                                     Icon(painterResource(R.drawable.ic_shuffle), null, Modifier.size(ButtonDefaults.SmallIconSize))
                                     Text("Shuffle", Modifier.padding(start = ButtonDefaults.IconSpacing))
                                 }
                             }
                         }
-                        tracks(model, results.songs, liked, downloads, current, paused, actions, "song")
+                        tracks(model, results.songs, liked, downloads, current, paused, actions, "song", PlaySource.SEARCH)
                     }
                     SearchFilter.Albums, SearchFilter.Playlists -> {
                         val list = if (filter == SearchFilter.Albums) results.albums else results.playlists
@@ -1203,6 +1205,7 @@ private fun SongGroup(
     currentId: String?,
     paused: Boolean,
     actions: TrackActions,
+    source: PlaySource,
     skip: Int = 0,
     limit: Int = songs.size,
 ) {
@@ -1211,7 +1214,7 @@ private fun SongGroup(
         shown.forEachIndexed { index, track ->
             TrackRow(
                 track, track.id in liked, downloads[track.id], track.id == currentId, actions,
-                onClick = { model.play(songs, skip + index) },
+                onClick = { model.play(songs, skip + index, source = source) },
                 paused = paused,
                 shape = segmentShape(index, shown.size),
             )
@@ -1540,9 +1543,10 @@ private fun HomeScreen(
                             }
                         }
                         full("title-Suggested for you") {
+                            LaunchedEffect(state.value) { model.recordShown(state.value) }
                             SuggestedTitle { compact ->
                                 if (picks.isNotEmpty()) {
-                                    val playAll = { model.play(picks.map { it.track } + more) }
+                                    val playAll = { model.play(picks.map { it.track } + more, source = PlaySource.SUGGESTION) }
                                     if (compact) {
                                         WithTooltip("Play all suggestions") {
                                             FilledIconButton(playAll, shapes = IconButtonDefaults.shapes()) {
@@ -1559,20 +1563,20 @@ private fun HomeScreen(
                             }
                         }
                         if (picks.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
-                        else picks(model, picks, null, liked, downloads, player.current?.id, !player.playing, actions, "suggested", grouped = false, more = more)
+                        else picks(model, picks, null, liked, downloads, player.current?.id, !player.playing, actions, "suggested", PlaySource.SUGGESTION, grouped = false, more = more)
                     }
                 }
                 sectionTitle("Recently played")
                 full("row-recent") {
                     LazyRow(state = recentRow, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         itemsIndexed(recent, key = { _, track -> track.id }) { index, track ->
-                            TrackCard(track, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recent, index) }
+                            TrackCard(track, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recent, index, source = PlaySource.LIBRARY) }
                         }
                     }
                 }
                 if (most.isNotEmpty()) {
                     sectionTitle("Most played")
-                    tracks(model, most, liked, downloads, player.current?.id, !player.playing, actions, "most")
+                    tracks(model, most, liked, downloads, player.current?.id, !player.playing, actions, "most", PlaySource.LIBRARY)
                 }
             }
         }
@@ -1644,6 +1648,7 @@ private fun LazyGridScope.picks(
     paused: Boolean,
     actions: TrackActions,
     keyPrefix: String,
+    source: PlaySource,
     grouped: Boolean = true,
     more: List<Track> = emptyList(),
 ) {
@@ -1651,7 +1656,7 @@ private fun LazyGridScope.picks(
     itemsIndexed(picks, key = { _, pick -> "$keyPrefix-${pick.track.id}" }) { index, pick ->
         TrackRow(
             pick.track, pick.track.id in liked, downloads[pick.track.id], pick.track.id == currentId, actions,
-            onClick = { model.play(tracks, index) },
+            onClick = { model.play(tracks, index, source = source) },
             paused = paused,
             shape = if (grouped) segmentShape(index, picks.size) else null,
             modifier = if (grouped) Modifier.padding(bottom = 2.dp) else Modifier,
@@ -1930,13 +1935,13 @@ private fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions, 
                 mix == null -> full("loading") { TrackSkeleton(5) }
                 else -> {
                     full("actions") {
-                        PlayButtons(onPlay = { model.play(tracks) }, onShuffle = { model.play(tracks.shuffled()) }, enabled = tracks.isNotEmpty()) {
+                        PlayButtons(onPlay = { model.play(tracks, source = PlaySource.MIX) }, onShuffle = { model.play(tracks.shuffled(), source = PlaySource.MIX) }, enabled = tracks.isNotEmpty()) {
                             PlayExtra(R.drawable.ic_playlist_add, "Save as playlist", enabled = tracks.isNotEmpty()) { onSave(tracks) }
                         }
                     }
                     sectionTitle("Up next in this mix")
                     if (mix.picks.isEmpty()) full("empty") { Message("You hid every song in this mix.") }
-                    else picks(model, mix.picks, seed.track, liked, downloads, player.current?.id, !player.playing, actions, "mix")
+                    else picks(model, mix.picks, seed.track, liked, downloads, player.current?.id, !player.playing, actions, "mix", PlaySource.MIX)
                 }
             }
         }
@@ -2070,10 +2075,10 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                     val page = current.value
                     if (page.songs.isEmpty() && page.albums.isEmpty()) full("empty") { Message("No songs or albums found for this artist.") }
                     if (page.songs.isNotEmpty()) {
-                        full("actions") { PlayButtons(onPlay = { model.play(page.songs) }, onShuffle = { model.play(page.songs.shuffled()) }) }
+                        full("actions") { PlayButtons(onPlay = { model.play(page.songs, source = PlaySource.COLLECTION) }, onShuffle = { model.play(page.songs.shuffled(), source = PlaySource.COLLECTION) }) }
                         artistSection("Top songs", top = 8.dp)
                         full("songs") {
-                            SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, limit = TOP_SONGS)
+                            SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, PlaySource.COLLECTION, limit = TOP_SONGS)
                         }
                     }
                     if (page.albums.isNotEmpty()) {
@@ -2455,14 +2460,14 @@ private fun TrackListScreen(
             }
             if (tracks.isEmpty() && busy.isEmpty() && failed.isEmpty()) full("empty") { Message(empty) } else {
                 if (tracks.isNotEmpty()) full("actions") {
-                    PlayButtons(onPlay = { model.play(sorted) }, onShuffle = { model.play(sorted.shuffled()) }) {
+                    PlayButtons(onPlay = { model.play(sorted, source = PlaySource.LIBRARY) }, onShuffle = { model.play(sorted.shuffled(), source = PlaySource.LIBRARY) }) {
                         if (downloads) PlayExtra(R.drawable.ic_more_vert, "More for downloads", menu = true) { menu = true }
                     }
                 }
                 if (busy.isNotEmpty()) {
                     sectionTitle("In progress")
                     full("download-bar") { DownloadBar(info, "Downloads") }
-                    tracks(model, busy, liked, states, player.current?.id, !player.playing, actions, "busy", grouped = true)
+                    tracks(model, busy, liked, states, player.current?.id, !player.playing, actions, "busy", PlaySource.LIBRARY, grouped = true)
                 }
                 if (failed.isNotEmpty()) {
                     full("failed-title") {
@@ -2481,12 +2486,12 @@ private fun TrackListScreen(
                             }, shapes = ButtonDefaults.shapes()) { Text("Retry all") }
                         }
                     }
-                    tracks(model, failed, liked, states, player.current?.id, !player.playing, actions, "failed", grouped = true)
+                    tracks(model, failed, liked, states, player.current?.id, !player.playing, actions, "failed", PlaySource.LIBRARY, grouped = true)
                 }
                 if (tracks.isEmpty()) return@LazyVerticalGrid
                 if (busy.isNotEmpty() || failed.isNotEmpty()) sectionTitle("Downloaded")
                 full("sort") { SortButtons(sort) { sort = it } }
-                tracks(model, sorted, liked, states, player.current?.id, !player.playing, actions, "list", grouped = true)
+                tracks(model, sorted, liked, states, player.current?.id, !player.playing, actions, "list", PlaySource.LIBRARY, grouped = true)
             }
         }
     }
@@ -2676,8 +2681,8 @@ private fun CollectionScreen(
                         full("actions") {
                             Box(Modifier.onGloballyPositioned { playBottom = it.boundsInWindow().bottom }) {
                                 PlayButtons(
-                                    onPlay = { model.play(tracks) },
-                                    onShuffle = { model.play(tracks.shuffled()) },
+                                    onPlay = { model.play(tracks, source = PlaySource.COLLECTION) },
+                                    onShuffle = { model.play(tracks.shuffled(), source = PlaySource.COLLECTION) },
                                     enabled = tracks.isNotEmpty(),
                                 ) {
                                     PlayExtra(R.drawable.ic_download, "Download all", enabled = tracks.isNotEmpty()) {
@@ -2700,7 +2705,7 @@ private fun CollectionScreen(
                         }
                         if (tracks.isEmpty()) full("empty") { Message("This collection has no playable tracks.") }
                         tracks(
-                            model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "collection",
+                            model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "collection", PlaySource.COLLECTION,
                             grouped = true, numbered = collection.kind == CollectionKind.ALBUM, owner = collection.owner,
                         )
                     }
@@ -2737,7 +2742,7 @@ private fun CollectionScreen(
                     }
                     AnimatedVisibility(played && tracks.isNotEmpty(), enter = scaleIn(pop) + fadeIn(effects), exit = scaleOut(pop) + fadeOut(effects)) {
                         WithTooltip("Play", below = true) {
-                            FilledIconButton({ model.play(tracks) }, modifier = Modifier.padding(end = 8.dp), shapes = IconButtonDefaults.shapes()) {
+                            FilledIconButton({ model.play(tracks, source = PlaySource.COLLECTION) }, modifier = Modifier.padding(end = 8.dp), shapes = IconButtonDefaults.shapes()) {
                                 Icon(painterResource(R.drawable.ic_play_arrow), "Play ${collection.title}")
                             }
                         }
@@ -2938,8 +2943,8 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
             }
             full("actions") {
                 PlayButtons(
-                    onPlay = { model.play(tracks) },
-                    onShuffle = { model.play(tracks.shuffled()) },
+                    onPlay = { model.play(tracks, source = PlaySource.LIBRARY) },
+                    onShuffle = { model.play(tracks.shuffled(), source = PlaySource.LIBRARY) },
                     enabled = tracks.isNotEmpty(),
                 ) {
                     PlayExtra(R.drawable.ic_more_vert, "More for $name", menu = true) { menu = true }
@@ -2947,7 +2952,7 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
             }
             if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") }
             tracks(
-                model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "playlist",
+                model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "playlist", PlaySource.LIBRARY,
                 onRemove = { model.removeFromPlaylist(id, it) }, removeLabel = "Remove from playlist", grouped = true,
             )
         }

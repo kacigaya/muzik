@@ -6,6 +6,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import app.muzik.data.LIST_ID
 import app.muzik.data.MusicDao
+import app.muzik.data.PlaySource
 import app.muzik.data.Track
 import app.muzik.data.VIDEO_ID
 import kotlinx.coroutines.flow.first
@@ -70,7 +71,7 @@ internal class LibraryBrowser(private val dao: MusicDao) {
     private fun List<Track>.toLibraryItems() = filter { VIDEO_ID.matches(it.id) }.map { it.toLibraryItem() }
 
     private fun Track.toLibraryItem(): MediaItem {
-        val item = toMediaItem()
+        val item = toMediaItem(PlaySource.LIBRARY)
         return item.buildUpon().setMediaMetadata(
             item.mediaMetadata.buildUpon()
                 .setIsPlayable(true)

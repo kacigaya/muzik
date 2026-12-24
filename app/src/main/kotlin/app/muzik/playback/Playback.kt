@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
@@ -43,11 +44,13 @@ import app.muzik.MuzikApp
 import app.muzik.R
 import app.muzik.data.AudioSource
 import app.muzik.data.LEARN_FROM_SKIPS
+import app.muzik.data.PlaySource
 import app.muzik.data.RECOMMENDATION_PREFS
 import app.muzik.data.Track
 import app.muzik.data.VIDEO_ID
 import app.muzik.data.YouTube
 import app.muzik.data.mediaArtworkUrl
+import app.muzik.data.sessionSkips
 import app.muzik.data.squareArtwork
 import app.muzik.download.ALTERNATE_SUFFIX
 import coil3.SingletonImageLoader
@@ -78,8 +81,9 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 private const val SCHEME = "muzik"
+private const val SOURCE_KEY = "source"
 
-fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
+fun Track.toMediaItem(source: PlaySource? = null): MediaItem = MediaItem.Builder()
     .setMediaId(id)
     .setUri("$SCHEME://track/$id")
     .setMediaMetadata(
@@ -89,9 +93,13 @@ fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
             .setAlbumTitle(album)
             .setArtworkUri(mediaArtworkUrl(thumbnail, 544)?.toUri())
             .setDurationMs(if (durationSeconds > 0) durationSeconds * 1000 else null)
+            .setExtras(source?.let { Bundle().apply { putString(SOURCE_KEY, it.name) } })
             .build(),
     )
     .build()
+
+val MediaItem.source: PlaySource?
+    get() = mediaMetadata.extras?.getString(SOURCE_KEY)?.let { name -> PlaySource.entries.firstOrNull { it.name == name } }
 
 fun MediaItem.toTrack(): Track = Track(
     id = mediaId,
@@ -304,6 +312,7 @@ class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = MutableStateFlow<List<Track>?>(null)
+    private val saving = MutableStateFlow<Pair<List<Track>, List<PlaySource?>>?>(null)
     private val saved by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
     private val recommendations by lazy { getSharedPreferences(RECOMMENDATION_PREFS, MODE_PRIVATE) }
     private val history = PlayHistory()
@@ -349,6 +358,14 @@ class PlaybackService : MediaLibraryService() {
         var preparedQueue: List<Track>? = null
         var autoplayWait: Job? = null
         var earlyAppended: MediaItem? = null
+        var candidates = emptyList<Track>()
+
+        suspend fun ranked(tracks: List<Track>) = radioTracks(
+            tracks,
+            candidates,
+            app.dao.hiddenList(),
+            if (recommendations.getBoolean(LEARN_FROM_SKIPS, true)) app.dao.sessionSkips(System.currentTimeMillis()) else emptySet(),
+        ).take(10)
 
         fun continueQueue() {
             autoplayWait?.cancel()
@@ -373,7 +390,7 @@ class PlaybackService : MediaLibraryService() {
                     if (step == AutoplayStep.Early) earlyAppended = player.currentMediaItem
                     preparedQueue = null
                     status.suggestions.value = null
-                    player.addMediaItems(more.map { it.toMediaItem() })
+                    player.addMediaItems(more.map { it.toMediaItem(PlaySource.RADIO) })
                     if (step == AutoplayStep.AfterEnd) {
                         player.seekToDefaultPosition(start)
                         player.prepare()
@@ -384,7 +401,6 @@ class PlaybackService : MediaLibraryService() {
 
         scope.launch {
             var previous: Track? = null
-            var candidates = emptyList<Track>()
             combine(queue, status.autoplay, app.online, started) { tracks, enabled, online, active ->
                 tracks?.takeIf { active && enabled && online && it.isNotEmpty() }
             }.collectLatest { tracks ->
@@ -399,14 +415,14 @@ class PlaybackService : MediaLibraryService() {
                         candidates = YouTube.radio(tracks.last())
                         previous = tracks.last()
                     }
-                    radioTracks(tracks, candidates, app.dao.hiddenList())
+                    ranked(tracks)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     null
                 }
                 preparedQueue = tracks
-                status.suggestions.value = more?.take(10)
+                status.suggestions.value = more
                 continueQueue()
             }
         }
@@ -443,7 +459,9 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                 val window = Timeline.Window()
-                val tracks = (0 until timeline.windowCount).map { timeline.getWindow(it, window).mediaItem.toTrack() }
+                val items = (0 until timeline.windowCount).map { timeline.getWindow(it, window).mediaItem }
+                val tracks = items.map { it.toTrack() }
+                saving.value = tracks to items.map { it.source }
                 if (tracks != queue.value) waitingForRadio = false
                 queue.value = tracks
                 app.resolver.remember(tracks)
@@ -467,19 +485,26 @@ class PlaybackService : MediaLibraryService() {
                 recovery.reset()
                 status.failure.value = null
                 val skipped = skips.transition(reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, SystemClock.elapsedRealtime())
-                if (skipped != null && recommendations.getBoolean(LEARN_FROM_SKIPS, true)) scope.launch { app.dao.markSkipped(skipped) }
+                if (skipped != null && recommendations.getBoolean(LEARN_FROM_SKIPS, true)) scope.launch {
+                    app.dao.markSkipped(skipped)
+                    val tracks = preparedQueue
+                    if (tracks == null || status.suggestions.value == null) return@launch
+                    val more = ranked(tracks)
+                    if (preparedQueue === tracks && status.suggestions.value != null) status.suggestions.value = more
+                }
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
                 app.controls.update(player)
                 if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
                     skips.update(player.currentMediaItem?.mediaId, player.isPlaying, SystemClock.elapsedRealtime())
+                    val source = player.currentMediaItem?.source
                     val track = history.played(
                         player.currentMediaItem?.toTrack(),
                         player.isPlaying,
                         events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION),
                     )
-                    if (track != null) scope.launch { app.dao.recordPlay(track) }
+                    if (track != null) scope.launch { app.dao.recordPlay(track, source = source) }
                 }
                 if (player.isPlaying && events.containsAny(
                         Player.EVENT_IS_PLAYING_CHANGED,
@@ -512,7 +537,7 @@ class PlaybackService : MediaLibraryService() {
         })
         scope.launch {
             restoreQueue(player, app)
-            queue.filterNotNull().collect { app.dao.saveQueue(it) }
+            saving.filterNotNull().collect { (tracks, sources) -> app.dao.saveQueue(tracks, sources) }
         }
         scope.launch {
             runSleepTimer(app.sleep, SystemClock::elapsedRealtime, { player.pauseAtEndOfMediaItems = it }, player::pause)
@@ -534,10 +559,10 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun savedItems(app: MuzikApp): MediaSession.MediaItemsWithStartPosition {
-        val tracks = app.dao.queue().filter { VIDEO_ID.matches(it.id) }
-        val index = if (tracks.isEmpty()) C.INDEX_UNSET else saved.getInt("index", 0).coerceIn(tracks.indices)
+        val queued = app.dao.queue().filter { VIDEO_ID.matches(it.track.id) }
+        val index = if (queued.isEmpty()) C.INDEX_UNSET else saved.getInt("index", 0).coerceIn(queued.indices)
         return MediaSession.MediaItemsWithStartPosition(
-            tracks.map { it.toMediaItem() },
+            queued.map { it.track.toMediaItem(it.source) },
             index,
             saved.getLong("position", 0).coerceAtLeast(0),
         )

@@ -1,7 +1,9 @@
 package app.muzik.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class RecommendationsTest {
     private val now = 100L * 86_400_000
@@ -10,6 +12,7 @@ class RecommendationsTest {
         TrackStats(track, plays, skips, now - daysAgo * 86_400_000L, liked, (plays - 2.0 * skips) / (1 + daysAgo / 14.0), if (liked) 3.0 else 0.0)
     private fun seed(track: Track) = Seed(track, MixReason.PLAYED)
     private fun Recommendations.tracks() = picks.map { it.track }
+    private fun skip(artist: String, minutesAgo: Int, skipped: Boolean = true) = SessionPlay(artist, now - minutesAgo * 60_000L, skipped)
 
     @Test
     fun seedsStartWithTheLatestSongAndUseOneSongPerArtist() {
@@ -173,5 +176,149 @@ class RecommendationsTest {
         val result = recommend(listOf(seed(track(99)) to radio), emptyList(), emptyList(), emptySet(), newArtists = false)
         assertEquals(radio.take(3), result.tracks())
         assertEquals(radio.subList(3, SUGGESTED_QUEUE), result.continuation)
+    }
+
+    @Test
+    fun samplesOnlyTheLastFavoriteSeedFromTheTopFour() {
+        val latest = track(1, "Mira")
+        val others = (2..8).map { track(it) }
+        val list = others.mapIndexed { i, t -> stats(t, 20 - i) }
+        val runs = (0 until 200).map { n -> recommendationSeeds(latest, list, now, random = Random(n)).map { it.track } }
+        assertEquals(runs, (0 until 200).map { n -> recommendationSeeds(latest, list, now, random = Random(n)).map { it.track } })
+        assertEquals(setOf(listOf(latest) + others.take(2)), runs.map { it.take(3) }.toSet())
+        assertEquals(others.subList(2, 6).toSet(), runs.map { it[3] }.toSet())
+        for (run in runs) assertEquals(others.drop(2) - run[3], run.drop(4))
+    }
+
+    @Test
+    fun samplesOnlyTheLastPickFromTheTopFour() {
+        val radio = (1..9).map { track(it) }
+        fun run(n: Int, newArtists: Boolean) =
+            recommend(listOf(seed(track(20)) to radio), radio.take(3).map { stats(it, 1) }, emptyList(), emptySet(), newArtists, random = Random(n))
+        val runs = (0 until 200).map { run(it, newArtists = false) }
+        assertEquals(runs, (0 until 200).map { run(it, newArtists = false) })
+        assertEquals(setOf(radio.take(2)), runs.map { it.tracks().take(2) }.toSet())
+        assertEquals(radio.subList(2, 6).toSet(), runs.map { it.tracks()[2] }.toSet())
+        for (result in runs) assertEquals(radio.drop(2) - result.tracks()[2], result.continuation)
+        assertEquals(radio.subList(3, 7).toSet(), (0 until 200).map { run(it, newArtists = true).tracks()[2] }.toSet())
+    }
+
+    @Test
+    fun keepsTheSampledSeedAndPickWhenASongAboveThemLeaves() {
+        val latest = track(1)
+        val list = (2..9).mapIndexed { i, n -> stats(track(n), 20 - i) }
+        val radio = (11..18).map { track(it) }
+        fun picks(n: Int, hidden: List<Hidden>, keep: Set<String>) =
+            recommend(listOf(seed(track(20)) to radio), emptyList(), hidden, emptySet(), newArtists = false, random = Random(n), keep = keep).tracks()
+        for (n in 0 until 50) {
+            val seeds = recommendationSeeds(latest, list, now, random = Random(n)).take(MIX_TARGET).map { it.track }
+            val later = recommendationSeeds(latest, list.drop(1), now, random = Random(n), keep = seeds.map { it.id }.toSet())
+            assertTrue(seeds[3] in later.take(MIX_TARGET).map { it.track })
+            val first = picks(n, emptyList(), emptySet())
+            assertTrue(first[2] in picks(n, listOf(first[0].toHidden(HiddenKind.TRACK, now)), first.map { it.id }.toSet()))
+        }
+    }
+
+    @Test
+    fun lowersSongsShownOftenAndForgetsOldShows() {
+        val (a, b, c) = (1..3).map { track(it) }
+        fun ranked(shows: Int, daysAgo: Int) = recommend(
+            radios = listOf(seed(track(8)) to listOf(a, b, c)),
+            stats = emptyList(),
+            hidden = emptyList(),
+            exclude = emptySet(),
+            newArtists = false,
+            shown = listOf(ShownPick(a.id, shows, now - daysAgo * 86_400_000L)),
+            now = now,
+        ).tracks()
+        assertEquals(listOf(a, b, c), ranked(shows = 1, daysAgo = 0))
+        assertEquals(listOf(b, a, c), ranked(shows = 2, daysAgo = 0))
+        assertEquals(listOf(b, c, a), ranked(shows = 4, daysAgo = 0))
+        assertEquals(listOf(a, b, c), ranked(shows = 2, daysAgo = 7))
+    }
+
+    @Test
+    fun addsASeedForTheTimeOfDayBeforeTheRediscoveredSong() {
+        val latest = track(1, "Mira")
+        val (a, b, c) = (2..4).map { track(it) }
+        val old = track(5, "Old")
+        val evening = track(6, "Evening")
+        val list = listOf(stats(a, 9), stats(b, 8), stats(c, 7), stats(old, 4, daysAgo = 40))
+        val block = listOf(BlockPlays(a, 5), BlockPlays(evening, 4), BlockPlays(b, 3))
+        assertEquals(
+            listOf(
+                Seed(latest, MixReason.LATEST),
+                Seed(a, MixReason.PLAYED),
+                Seed(evening, MixReason.TIME_OF_DAY),
+                Seed(old, MixReason.REDISCOVER),
+                Seed(b, MixReason.PLAYED),
+                Seed(c, MixReason.PLAYED),
+            ),
+            recommendationSeeds(latest, list, now, block),
+        )
+        assertEquals(listOf(latest, a, b, evening, c), recommendationSeeds(latest, list.take(3), now, block).map { it.track })
+        val sameArtist = track(7, "Artist 3")
+        assertEquals(listOf(latest, a, sameArtist, old, c), recommendationSeeds(latest, list, now, listOf(BlockPlays(sameArtist, 12))).map { it.track })
+    }
+
+    @Test
+    fun needsEnoughPlaysOfAnotherLikedArtistForATimeOfDaySeed() {
+        val latest = track(1, "Mira")
+        val (a, b, c) = (2..4).map { track(it) }
+        val evening = track(6, "Evening")
+        val list = listOf(stats(a, 9), stats(b, 8), stats(c, 7))
+        fun seeds(block: List<BlockPlays>, stats: List<TrackStats> = list) = recommendationSeeds(latest, stats, now, block).map { it.track }
+        val without = listOf(latest, a, b, c)
+        assertEquals(without, seeds(listOf(BlockPlays(a, 4), BlockPlays(evening, 4), BlockPlays(b, 3))))
+        assertEquals(without, seeds(listOf(BlockPlays(a, 10), BlockPlays(evening, 2))))
+        assertEquals(without, seeds(listOf(BlockPlays(track(7, " mira "), 12))))
+        assertEquals(without, seeds(listOf(BlockPlays(evening, 12)), list + stats(evening, 3, skips = 3)))
+    }
+
+    @Test
+    fun findsArtistsSkippedTwiceInTheSession() {
+        assertEquals(setOf("ada"), sessionSkippedArtists(listOf(skip("Ada", 5), skip("Bea", 15), skip(" ada ", 25)), now))
+        assertEquals(setOf("ada"), sessionSkippedArtists(listOf(skip("Ada", 5), skip("Bea", 30, skipped = false), skip("Ada", 60)), now))
+        assertEquals(emptySet<String>(), sessionSkippedArtists(listOf(skip("Ada", 5), skip("Ada", 36)), now))
+        assertEquals(emptySet<String>(), sessionSkippedArtists(listOf(skip("Ada", 31), skip("Ada", 32)), now))
+        assertEquals(emptySet<String>(), sessionSkippedArtists(listOf(skip(" ", 5), skip(" ", 6)), now))
+    }
+
+    @Test
+    fun lowersArtistsSkippedInTheSession() {
+        val (a, b, c) = (1..3).map { track(it) }
+        val radios = listOf(seed(track(8)) to listOf(a, b, c))
+        assertEquals(listOf(b, c, a), recommend(radios, emptyList(), emptyList(), emptySet(), sessionSkipped = setOf(a.artistKey)).tracks())
+    }
+
+    @Test
+    fun reciprocalFusionFavorsTheTopOfOneRadioAndScalesTheBonus() {
+        val (top, deep) = (1..2).map { track(it) }
+        val filler = (10..38).map { track(it) }
+        val shared = filler.take(12) + deep + filler.drop(12)
+        val radios = listOf(seed(track(7)) to listOf(top) + filler, seed(track(8)) to shared, seed(track(9)) to shared)
+        fun ranked(fusion: Fusion, stats: List<TrackStats> = emptyList()) =
+            recommend(radios, stats, emptyList(), filler.map { it.id }.toSet(), newArtists = false, fusion = fusion).tracks()
+        assertEquals(listOf(deep, top), ranked(Fusion.RANK_SUM))
+        assertEquals(listOf(top, deep), ranked(Fusion.RECIPROCAL))
+        assertEquals(listOf(top, deep), ranked(Fusion.RECIPROCAL, listOf(stats(deep, 1, daysAgo = 126))))
+        assertEquals(listOf(deep, top), ranked(Fusion.RECIPROCAL, listOf(stats(deep, 1))))
+    }
+
+    @Test
+    fun keepsTheDistinctReasonsOfEachPick() {
+        val (a, b) = (1..2).map { track(it) }
+        val radios = listOf(
+            Seed(track(7), MixReason.LIKED) to listOf(a),
+            Seed(track(8), MixReason.LATEST) to listOf(a, b),
+            Seed(track(9), MixReason.LIKED) to listOf(a),
+        )
+        val result = recommend(radios, emptyList(), emptyList(), emptySet())
+        assertEquals(listOf(listOf(MixReason.LIKED, MixReason.LATEST), listOf(MixReason.LATEST)), result.picks.map { it.reasons })
+    }
+
+    @Test
+    fun dayBlocksCoverEachHourOnce() {
+        assertEquals((0..23).toList(), (0..23).map { dayBlock(it) }.distinct().flatten().sorted())
     }
 }

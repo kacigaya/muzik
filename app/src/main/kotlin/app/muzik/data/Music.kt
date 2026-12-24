@@ -108,7 +108,20 @@ data class Download(@PrimaryKey val trackId: String, val state: DownloadState, v
     foreignKeys = [ForeignKey(Track::class, ["id"], ["trackId"], onDelete = ForeignKey.CASCADE)],
     indices = [Index("trackId")],
 )
-data class QueueItem(@PrimaryKey val position: Int, val trackId: String)
+data class QueueItem(@PrimaryKey val position: Int, val trackId: String, val source: PlaySource? = null)
+
+data class QueuedTrack(@Embedded val track: Track, val source: PlaySource?)
+
+@Serializable
+enum class PlaySource(val label: String) {
+    SEARCH("Search"),
+    LIBRARY("Library"),
+    COLLECTION("Albums, playlists, and artists"),
+    SUGGESTION("Suggested for you"),
+    MIX("Mixes"),
+    RADIO("Radio and Autoplay"),
+    QUEUE("Play next and Add to queue"),
+}
 
 @Entity(
     tableName = "plays",
@@ -120,7 +133,26 @@ data class Play(
     val trackId: String,
     val playedAt: Long,
     @ColumnInfo(defaultValue = "0") val skipped: Boolean = false,
+    val source: PlaySource? = null,
 )
+
+@Entity(tableName = "shows", primaryKeys = ["trackId", "shownAt", "reason"], indices = [Index("shownAt")])
+data class Show(val trackId: String, val shownAt: Long, val reason: String, val fusion: Fusion)
+
+data class ShownPick(val trackId: String, val shows: Int, val lastShown: Long)
+
+data class HitRate(val label: String, val shown: Int, val played: Int, val shows: Int)
+
+data class SourceStat(val source: PlaySource?, val plays: Int, val skips: Int)
+
+data class BlockPlays(@Embedded val track: Track, val plays: Int)
+
+data class SessionPlay(val artist: String, val playedAt: Long, val skipped: Boolean)
+
+private const val HIT = "EXISTS (SELECT 1 FROM plays WHERE plays.trackId = shows.trackId AND plays.source = 'SUGGESTION' " +
+    "AND plays.skipped = 0 AND plays.playedAt >= shows.shownAt)"
+private const val HIT_COUNTS = "COUNT(DISTINCT trackId) AS shown, COUNT(DISTINCT CASE WHEN $HIT THEN trackId END) AS played, " +
+    "COUNT(DISTINCT trackId || ' ' || shownAt) AS shows"
 
 @Dao
 interface MusicDao {
@@ -291,8 +323,8 @@ interface MusicDao {
     )
     fun offlineCollections(): Flow<List<OfflineCollection>>
 
-    @Query("SELECT tracks.* FROM tracks JOIN queue ON queue.trackId = tracks.id ORDER BY queue.position")
-    suspend fun queue(): List<Track>
+    @Query("SELECT tracks.*, queue.source AS source FROM tracks JOIN queue ON queue.trackId = tracks.id ORDER BY queue.position")
+    suspend fun queue(): List<QueuedTrack>
 
     @Query("DELETE FROM queue")
     suspend fun clearQueue()
@@ -304,10 +336,54 @@ interface MusicDao {
     suspend fun insertPlay(play: Play)
 
     @Transaction
-    suspend fun recordPlay(track: Track, playedAt: Long = System.currentTimeMillis()) {
+    suspend fun recordPlay(track: Track, playedAt: Long = System.currentTimeMillis(), source: PlaySource? = null) {
         upsertTracks(listOf(track))
-        insertPlay(Play(trackId = track.id, playedAt = playedAt))
+        insertPlay(Play(trackId = track.id, playedAt = playedAt, source = source))
     }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertShows(rows: List<Show>)
+
+    @Query("DELETE FROM shows WHERE shownAt < :before")
+    suspend fun pruneShows(before: Long)
+
+    @Transaction
+    suspend fun recordShows(rows: List<Show>, keepSince: Long) {
+        pruneShows(keepSince)
+        insertShows(rows)
+    }
+
+    @Query(
+        "SELECT trackId, COUNT(DISTINCT shownAt) AS shows, MAX(shownAt) AS lastShown FROM shows WHERE shownAt >= :since " +
+            "AND shownAt > COALESCE((SELECT MAX(playedAt) FROM plays WHERE plays.trackId = shows.trackId AND plays.skipped = 0), 0) GROUP BY trackId",
+    )
+    suspend fun unplayedShows(since: Long): List<ShownPick>
+
+    @Query(
+        "SELECT reason AS label, $HIT_COUNTS FROM shows GROUP BY reason ORDER BY reason",
+    )
+    suspend fun hitRateByReason(): List<HitRate>
+
+    @Query(
+        "SELECT fusion AS label, $HIT_COUNTS FROM shows GROUP BY fusion ORDER BY fusion",
+    )
+    suspend fun hitRateByFusion(): List<HitRate>
+
+    @Query("SELECT source, COUNT(*) AS plays, COALESCE(SUM(skipped), 0) AS skips FROM plays WHERE playedAt >= :since GROUP BY source ORDER BY plays DESC, source")
+    suspend fun sourceStats(since: Long): List<SourceStat>
+
+    @Query(
+        "SELECT tracks.*, COUNT(*) AS plays FROM plays JOIN tracks ON tracks.id = plays.trackId WHERE plays.skipped = 0 " +
+            "AND plays.playedAt >= :since AND ((plays.playedAt + :offsetMs) / 3600000) % 24 IN (:hours) " +
+            "GROUP BY tracks.id ORDER BY plays DESC, MAX(plays.playedAt) DESC, tracks.id",
+    )
+    suspend fun blockPlays(since: Long, offsetMs: Long, hours: List<Int>): List<BlockPlays>
+
+    @Query(
+        "SELECT tracks.artist AS artist, plays.playedAt AS playedAt, plays.skipped AS skipped FROM plays " +
+            "JOIN tracks ON tracks.id = plays.trackId WHERE plays.playedAt >= :since ORDER BY plays.playedAt DESC, plays.id DESC",
+    )
+    suspend fun playsSince(since: Long): List<SessionPlay>
 
     @Query("UPDATE plays SET skipped = 1 WHERE id = (SELECT MAX(id) FROM plays WHERE trackId = :trackId)")
     suspend fun markSkipped(trackId: String)
@@ -361,10 +437,10 @@ interface MusicDao {
     fun playedArtists(): Flow<List<PlayedArtist>>
 
     @Transaction
-    suspend fun saveQueue(tracks: List<Track>) {
+    suspend fun saveQueue(tracks: List<Track>, sources: List<PlaySource?> = emptyList()) {
         upsertTracks(tracks.distinctBy { it.id })
         clearQueue()
-        insertQueue(tracks.mapIndexed { index, track -> QueueItem(index, track.id) })
+        insertQueue(tracks.mapIndexed { index, track -> QueueItem(index, track.id, sources.getOrNull(index)) })
     }
 
     @Query("SELECT * FROM tracks WHERE id IN (SELECT trackId FROM likes UNION SELECT trackId FROM playlist_tracks UNION SELECT trackId FROM plays) ORDER BY id")
@@ -379,7 +455,7 @@ interface MusicDao {
     @Query("SELECT * FROM playlist_tracks ORDER BY playlistId, position, trackId")
     suspend fun backupPlaylistTracks(): List<PlaylistTrack>
 
-    @Query("SELECT trackId, playedAt, skipped FROM plays ORDER BY id")
+    @Query("SELECT trackId, playedAt, skipped, source FROM plays ORDER BY id")
     suspend fun backupPlays(): List<BackupPlay>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -431,7 +507,7 @@ interface MusicDao {
         }
         restorePlays(
             backup.plays.missingFrom(backupPlays()) { it.trackId to it.playedAt }
-                .map { Play(trackId = it.trackId, playedAt = it.playedAt, skipped = it.skipped) },
+                .map { Play(trackId = it.trackId, playedAt = it.playedAt, skipped = it.skipped, source = it.source) },
         )
         restoreHidden(backup.hidden)
     }
@@ -441,9 +517,9 @@ interface MusicDao {
 class DropPendingListens : AutoMigrationSpec
 
 @Database(
-    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class, Hidden::class, FollowTrack::class],
-    version = 6,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5, spec = DropPendingListens::class), AutoMigration(from = 5, to = 6)],
+    entities = [Track::class, MusicCollection::class, Like::class, Playlist::class, PlaylistTrack::class, Download::class, QueueItem::class, Play::class, Hidden::class, FollowTrack::class, Show::class],
+    version = 7,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5, spec = DropPendingListens::class), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
 )
 abstract class MuzikDatabase : RoomDatabase() {
     abstract fun music(): MusicDao
