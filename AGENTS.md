@@ -132,7 +132,6 @@ With the four signing variables set, run `./gradlew -Pmuzik.testBuildType=releas
   2. Inspect each changed PNG file in both themes. Recording rewrites every reference, and references from another host differ by a few pixels. Restore the files that your change does not affect.
   3. Run the normal checks again. They compare without recording.
   4. Commit the references with the change.
-- Not recorded yet: `suggestion_settings_light.png` and `suggestion_settings_dark.png` (the page has a new Suggestion stats button), and the new `suggestion_stats_light.png` and `suggestion_stats_dark.png`. Record them in CI, then remove this line.
 - Do not record new references to hide an unexplained failure. Rendering can differ between host architectures. CI runs on x86, and the references come from an arm64 host. Each comparison allows 0.01% of the pixels to differ, because offscreen layers such as the faded list edges anti-alias a few pixels differently on each architecture.
 
 ### Design mockups
