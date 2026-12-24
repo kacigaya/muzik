@@ -42,9 +42,14 @@ internal fun autoplayStep(ended: Boolean, last: Boolean, durationMs: Long, posit
     return if (wait <= 0) AutoplayStep.Early else AutoplayStep.Wait(wait.coerceAtLeast(1_000))
 }
 
-internal fun radioTracks(queue: List<Track>, candidates: List<Track>, hidden: List<Hidden>): List<Track> {
+internal fun radioTracks(
+    queue: List<Track>,
+    candidates: List<Track>,
+    hidden: List<Hidden>,
+    skippedArtists: Set<String> = emptySet(),
+): List<Track> {
     val used = queue.mapTo(hashSetOf()) { it.id }
-    val less = mutableSetOf<String>()
+    val less = skippedArtists.toMutableSet()
     for (item in hidden) {
         if (item.kind == HiddenKind.TRACK) used.add(item.key) else less.add(item.key)
     }

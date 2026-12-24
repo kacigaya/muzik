@@ -199,12 +199,12 @@ class DatabaseTest {
     fun savesTheQueueInOrderWithRepeats() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
         val dao = db.music()
-        dao.saveQueue(listOf(b, a, b))
-        assertEquals(listOf(b, a, b), dao.queue())
+        dao.saveQueue(listOf(b, a, b), listOf(PlaySource.MIX, null, PlaySource.QUEUE))
+        assertEquals(listOf(QueuedTrack(b, PlaySource.MIX), QueuedTrack(a, null), QueuedTrack(b, PlaySource.QUEUE)), dao.queue())
         dao.saveQueue(listOf(a))
-        assertEquals(listOf(a), dao.queue())
+        assertEquals(listOf(QueuedTrack(a, null)), dao.queue())
         dao.saveQueue(emptyList())
-        assertEquals(emptyList<Track>(), dao.queue())
+        assertEquals(emptyList<QueuedTrack>(), dao.queue())
         db.close()
     }
 
@@ -220,7 +220,7 @@ class DatabaseTest {
             dao.addToPlaylist(playlist, listOf(b, a))
             dao.follow(follow)
             dao.recordPlay(b, 1)
-            dao.recordPlay(b, 1)
+            dao.recordPlay(b, 1, PlaySource.MIX)
             dao.markSkipped(b.id)
             dao.hide(c.toHidden(HiddenKind.ARTIST, 1))
             dao.setDownload(Download(a.id, DownloadState.DONE, 1))
@@ -244,10 +244,10 @@ class DatabaseTest {
             assertEquals(likeTime, dao.backupLikes().single().likedAt)
             assertEquals(listOf(BackupPlaylist("Mix", listOf(c.id)), BackupPlaylist("Mix", listOf(b.id, a.id))), dao.backupPlaylistContents())
             assertEquals(listOf(follow.copy(title = "Existing follow")), dao.followList())
-            assertEquals(listOf(BackupPlay(b.id, 1), BackupPlay(b.id, 1, skipped = true)), dao.backupPlays())
+            assertEquals(listOf(BackupPlay(b.id, 1), BackupPlay(b.id, 1, skipped = true, source = PlaySource.MIX)), dao.backupPlays())
             assertEquals(listOf(c.toHidden(HiddenKind.ARTIST, 1)), dao.backupHidden())
             assertEquals(emptyList<Download>(), dao.downloads().first())
-            assertEquals(emptyList<Track>(), dao.queue())
+            assertEquals(emptyList<QueuedTrack>(), dao.queue())
         } finally {
             dest.close()
         }
@@ -281,6 +281,143 @@ class DatabaseTest {
                 assertEquals(1, cursor.getInt(0))
             }
         }
+    }
+
+    @Test
+    fun migratesFromVersionSixAndKeepsTheLibrary() {
+        migrations.createDatabase("migration6.db", 6).use { db ->
+            db.execSQL("INSERT INTO tracks (id, title, artist, durationSeconds) VALUES ('aaaaaaaaaa1', 'A', 'Artist', 120)")
+            db.execSQL("INSERT INTO plays (trackId, playedAt, skipped) VALUES ('aaaaaaaaaa1', 42, 1)")
+            db.execSQL("INSERT INTO likes (trackId, likedAt) VALUES ('aaaaaaaaaa1', 43)")
+            db.execSQL("INSERT INTO hidden (kind, `key`, title, subtitle, hiddenAt) VALUES ('ARTIST', 'artist', 'Artist', '', 44)")
+            db.execSQL("INSERT INTO queue (position, trackId) VALUES (0, 'aaaaaaaaaa1')")
+        }
+        migrations.runMigrationsAndValidate("migration6.db", 7, true).use { db ->
+            db.query(
+                "SELECT playedAt, skipped, likedAt, hiddenAt, position, plays.source, queue.source FROM tracks " +
+                    "JOIN plays ON plays.trackId = tracks.id JOIN likes ON likes.trackId = tracks.id " +
+                    "JOIN queue ON queue.trackId = tracks.id JOIN hidden",
+            ).use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals(listOf(42L, 1L, 43L, 44L, 0L), (0..4).map(cursor::getLong))
+                assertEquals(listOf(true, true), (5..6).map(cursor::isNull))
+            }
+            db.execSQL("INSERT INTO shows (trackId, shownAt, reason, fusion) VALUES ('aaaaaaaaaa2', 1, 'LATEST', 'RANK_SUM')")
+        }
+    }
+
+    @Test
+    fun keepsThePlaySource() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        dao.recordPlay(a, 1, PlaySource.MIX)
+        dao.recordPlay(b, 2)
+        assertEquals(listOf(BackupPlay(a.id, 1, source = PlaySource.MIX), BackupPlay(b.id, 2)), dao.backupPlays())
+        db.close()
+    }
+
+    @Test
+    fun countsShowsSinceTheLatestPlay() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        dao.recordPlay(a, 20)
+        dao.recordPlay(b, 10)
+        dao.markSkipped(b.id)
+        dao.insertShows(
+            listOf(
+                Show(a.id, 15, "LATEST", Fusion.RANK_SUM),
+                Show(a.id, 20, "LATEST", Fusion.RANK_SUM),
+                Show(a.id, 30, "LATEST", Fusion.RANK_SUM),
+                Show(a.id, 30, "LIKED", Fusion.RANK_SUM),
+                Show(a.id, 40, "LATEST", Fusion.RANK_SUM),
+                Show(b.id, 9, "LATEST", Fusion.RANK_SUM),
+                Show(b.id, 10, "LATEST", Fusion.RANK_SUM),
+                Show(c.id, 9, "LATEST", Fusion.RANK_SUM),
+            ),
+        )
+        assertEquals(listOf(ShownPick(a.id, 2, 40), ShownPick(b.id, 1, 10)), dao.unplayedShows(10).sortedBy { it.trackId })
+        db.close()
+    }
+
+    @Test
+    fun countsOnlyUnskippedSuggestionPlaysAsHits() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        val d = Track("aaaaaaaaaa4", "D", "Artist", null, null, 100)
+        dao.insertShows(
+            listOf(
+                Show(a.id, 10, "LATEST", Fusion.RANK_SUM),
+                Show(a.id, 11, "LATEST", Fusion.RECIPROCAL),
+                Show(a.id, 10, "LIKED", Fusion.RANK_SUM),
+                Show(b.id, 10, "LATEST", Fusion.RANK_SUM),
+                Show(c.id, 10, "LATEST", Fusion.RANK_SUM),
+                Show(d.id, 10, "LIKED", Fusion.RECIPROCAL),
+            ),
+        )
+        dao.recordPlay(a, 10, PlaySource.SUGGESTION)
+        dao.recordPlay(b, 12, PlaySource.SUGGESTION)
+        dao.markSkipped(b.id)
+        dao.recordPlay(c, 9, PlaySource.SUGGESTION)
+        dao.recordPlay(d, 12, PlaySource.RADIO)
+        assertEquals(listOf(HitRate("LATEST", 3, 1, 4), HitRate("LIKED", 2, 1, 2)), dao.hitRateByReason())
+        assertEquals(listOf(HitRate("RANK_SUM", 3, 1, 3), HitRate("RECIPROCAL", 2, 0, 2)), dao.hitRateByFusion())
+        db.close()
+    }
+
+    @Test
+    fun countsPlaysAndSkipsPerSource() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        dao.recordPlay(a, 9, PlaySource.RADIO)
+        dao.recordPlay(a, 10, PlaySource.MIX)
+        dao.recordPlay(b, 11, PlaySource.MIX)
+        dao.markSkipped(b.id)
+        dao.recordPlay(c, 12)
+        assertEquals(listOf(SourceStat(PlaySource.MIX, 2, 1), SourceStat(null, 1, 0)), dao.sourceStats(10))
+        db.close()
+    }
+
+    @Test
+    fun ranksPlaysInTheLocalHours() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        val hour = 3_600_000L
+        dao.recordPlay(a, hour)
+        dao.recordPlay(a, 24 * hour)
+        dao.recordPlay(a, 47 * hour)
+        dao.recordPlay(b, 47 * hour + 1)
+        dao.recordPlay(c, 34 * hour)
+        dao.recordPlay(b, 47 * hour + 2)
+        dao.markSkipped(b.id)
+        val hours = listOf(23, 0, 1)
+        assertEquals(listOf(BlockPlays(a, 2), BlockPlays(b, 1)), dao.blockPlays(10 * hour, 0, hours))
+        assertEquals(listOf(BlockPlays(b, 1), BlockPlays(a, 1)), dao.blockPlays(10 * hour, 2 * hour, hours))
+        assertEquals(listOf(BlockPlays(c, 1)), dao.blockPlays(10 * hour, -10 * hour, hours))
+        db.close()
+    }
+
+    @Test
+    fun listsRecentPlaysNewestFirst() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        dao.recordPlay(a, 9)
+        dao.recordPlay(a.copy(artist = "Ada"), 10)
+        dao.recordPlay(b.copy(artist = "Mira"), 11)
+        dao.recordPlay(c, 11)
+        dao.markSkipped(c.id)
+        assertEquals(listOf(SessionPlay("Artist", 11, true), SessionPlay("Mira", 11, false), SessionPlay("Ada", 10, false)), dao.playsSince(10))
+        db.close()
+    }
+
+    @Test
+    fun dropsOldShowsWhenRecordingNewOnes() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MuzikDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.music()
+        dao.recordShows(listOf(Show(a.id, 1, "LATEST", Fusion.RANK_SUM), Show(b.id, 2, "LATEST", Fusion.RANK_SUM)), 0)
+        dao.recordShows(listOf(Show(c.id, 3, "LATEST", Fusion.RANK_SUM)), 2)
+        assertEquals(listOf(ShownPick(b.id, 1, 2), ShownPick(c.id, 1, 3)), dao.unplayedShows(0).sortedBy { it.trackId })
+        db.close()
     }
 
     @Test

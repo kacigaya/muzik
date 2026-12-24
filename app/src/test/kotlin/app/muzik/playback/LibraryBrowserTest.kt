@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.muzik.data.Download
 import app.muzik.data.DownloadState
 import app.muzik.data.MuzikDatabase
+import app.muzik.data.PlaySource
 import app.muzik.data.Playlist
 import app.muzik.data.Track
 import kotlinx.coroutines.runBlocking
@@ -49,6 +50,7 @@ class LibraryBrowserTest {
             assertEquals(listOf(first.id), browser.children(folder.mediaId, 1, 1)?.map { it.mediaId })
             assertEquals(emptyList<String>(), browser.children(folder.mediaId, Int.MAX_VALUE, Int.MAX_VALUE)?.map { it.mediaId })
             assertEquals("muzik://track/${first.id}", browser.item(first.id)?.localConfiguration?.uri.toString())
+            assertEquals(PlaySource.LIBRARY, browser.item(first.id)?.source)
             assertNull(browser.children(ROOT_ID, -1, 1))
             assertNull(browser.children("muzik-playlist-../1", 0, 1))
             assertNull(browser.item(invalid.id))

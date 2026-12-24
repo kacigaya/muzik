@@ -47,6 +47,7 @@ import app.muzik.R
 import app.muzik.data.Artist
 import app.muzik.data.DownloadState
 import app.muzik.data.MusicCollection
+import app.muzik.data.PlaySource
 import app.muzik.data.Track
 import app.muzik.data.mergeSearchSuggestions
 
@@ -110,7 +111,7 @@ internal fun SearchPreview(
     }
     val play: (List<Track>, Int) -> Unit = { tracks, index ->
         hideKeyboard()
-        model.play(tracks, index)
+        model.play(tracks, index, PlaySource.SEARCH)
     }
     val lines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1
     val typography = MaterialTheme.typography

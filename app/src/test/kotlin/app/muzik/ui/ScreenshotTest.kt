@@ -100,7 +100,12 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import app.muzik.data.Fusion
 import app.muzik.data.HiddenKind
+import app.muzik.data.MixReason
+import app.muzik.data.NEW_ARTIST_REASON
+import app.muzik.data.PlaySource
+import app.muzik.data.Show
 import app.muzik.data.toCollection
 import app.muzik.data.toHidden
 import androidx.compose.ui.test.onAllNodesWithText
@@ -171,6 +176,7 @@ abstract class ScreenshotCase {
             findLyrics = { sampleLyrics }
             artistPage = { ArtistPage(tracks.take(2), listOf(album)) }
             relatedTracks = { tracks.drop(2) }
+            nextDraw = { null }
         }.keepFlowsActive()
 
     protected fun show(overlay: @Composable () -> Unit = {}) {
@@ -771,6 +777,23 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Mix in new artists").performClick()
         awaitRoom { !model.newArtists.value && model.hidden.value.size == 2 }
         capture("suggestion_settings")
+        runBlocking {
+            app.dao.recordShows(
+                listOf(
+                    Show(mixSongs[2].id, 1, MixReason.LIKED.name, Fusion.RANK_SUM),
+                    Show(mixSongs[2].id, 1, NEW_ARTIST_REASON, Fusion.RANK_SUM),
+                    Show(mixSongs[3].id, 1, MixReason.LIKED.name, Fusion.RANK_SUM),
+                ),
+                0,
+            )
+            app.dao.recordPlay(mixSongs[2], source = PlaySource.SUGGESTION)
+        }
+        compose.onNodeWithText("Suggestion stats").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Ranking method (experimental)").fetchSemanticsNodes().isNotEmpty() }
+        awaitRoom { model.stats.value?.reasons?.size == 2 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("You liked it: 1 of 2 songs played (50%), shown 2 times").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Suggested for you: 1 play, 0 skipped").assertExists()
+        capture("suggestion_stats", wholeScreen = true)
     }
 
     @Test

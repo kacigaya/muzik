@@ -15,7 +15,7 @@ All these requests use HTTPS. Muzik has no account, and its code adds no device 
 
 ## Data stored on the phone
 
-- A database with songs, likes, playlists, follows, downloads, the saved queue, the play history with skips, and hidden suggestions.
+- A database with songs, likes, playlists, follows, downloads, the saved queue, the play history with skips, and hidden suggestions. For each play, it keeps where you started the song, such as Search or a mix. It keeps which songs Home suggested, and deletes entries older than 90 days when Home shows new ones.
 - Settings for the theme, playback, suggestions, lyric timing, the update check, the follow check status, and up to 10 recent searches.
 - Downloaded songs and their lyrics in the app's private storage. Other apps cannot read them, and uninstalling Muzik deletes them.
 - Streamed audio in a cache of up to 256 MB, and a downloaded update file until you install it, tap Later, or restart the app.
@@ -24,6 +24,6 @@ All these requests use HTTPS. Muzik has no account, and its code adds no device 
 ## Data that leaves the phone in other ways
 
 - **Android backup**: cloud backup is off for all app data. On Android 12 and later, a device-to-device transfer copies the database, but not downloads or settings.
-- **Library backup**: when you save a backup in Settings, Muzik writes a JSON file to the place you pick. It holds liked songs, playlists, follows, the play history with skips, and hidden suggestions. It does not hold downloads, the queue, or recent searches.
+- **Library backup**: when you save a backup in Settings, Muzik writes a JSON file to the place you pick. It holds liked songs, playlists, follows, the play history with skips and where each play started, and hidden suggestions. It does not hold downloads, the queue, recent searches, or the list of songs Home suggested.
 - **Song export**: when you export a downloaded song, Muzik writes a tagged copy to `Music/Muzik` on Android 10 and later, or to the place you pick on older versions. Other apps can read that copy.
-- **Media controls**: the notification, the system media controls, the home-screen widget, the Quick Settings tile, and Android Auto show the current song. Any app on the phone can connect to the media session, read the current song and queue, and control playback. Only Muzik and Android Auto can browse your library.
+- **Media controls**: the notification, the system media controls, the home-screen widget, the Quick Settings tile, and Android Auto show the current song. Any app on the phone can connect to the media session, read the current song and queue, with where you started each song, and control playback. Only Muzik and Android Auto can browse your library.

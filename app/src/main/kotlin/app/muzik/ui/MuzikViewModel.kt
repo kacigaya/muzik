@@ -24,6 +24,22 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.muzik.MuzikApp
 import app.muzik.data.ARTIST_AFFIX
+import app.muzik.data.BLOCK_WINDOW_MS
+import app.muzik.data.BlockPlays
+import app.muzik.data.FUSION
+import app.muzik.data.Fusion
+import app.muzik.data.HitRate
+import app.muzik.data.NEW_ARTIST_REASON
+import app.muzik.data.PlaySource
+import app.muzik.data.SHOWN_WINDOW_MS
+import app.muzik.data.SHOW_KEEP_MS
+import app.muzik.data.Show
+import app.muzik.data.ShownPick
+import app.muzik.data.SourceStat
+import app.muzik.data.dayBlock
+import app.muzik.data.sessionSkips
+import java.util.TimeZone
+import kotlin.random.Random
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
 import app.muzik.data.CHANNEL_ID
@@ -164,6 +180,8 @@ fun restoreOrder(current: List<String>, original: List<String>): List<Int> {
 
 internal val UI_ONLY = SharingStarted.WhileSubscribed(5_000)
 
+data class SuggestionStats(val reasons: List<HitRate>, val fusions: List<HitRate>, val sources: List<SourceStat>)
+
 data class PlaySelection(val tracks: List<Track>, val index: Int, val message: String?)
 
 const val NOT_DOWNLOADED = "Not downloaded. Connect to the internet to play it."
@@ -208,6 +226,10 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private var suggestionsJob: Job? = null
     private var lastRecent: List<Track> = emptyList()
     private var lastSeeds: List<Seed> = emptyList()
+    private var draw: Draw? = null
+    private var redraw = false
+    private var draws = 0
+    private var shownIds = emptySet<String>()
     private val _mix = MutableStateFlow<Loadable<Mix>>(Loadable.Idle)
     val mix: StateFlow<Loadable<Mix>> = _mix.asStateFlow()
     private var mixJob: Job? = null
@@ -216,6 +238,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val learnFromSkips: StateFlow<Boolean> = _learnFromSkips.asStateFlow()
     private val _newArtists = MutableStateFlow(recommendationPreferences.getBoolean(NEW_ARTISTS, true))
     val newArtists: StateFlow<Boolean> = _newArtists.asStateFlow()
+    private val _fusion = MutableStateFlow(Fusion.entries.firstOrNull { it.name == recommendationPreferences.getString(FUSION, null) } ?: Fusion.RANK_SUM)
+    val fusion: StateFlow<Fusion> = _fusion.asStateFlow()
     private val appearance = app.getSharedPreferences(APPEARANCE_PREFS, Context.MODE_PRIVATE)
     private val _themeMode = MutableStateFlow(ThemeMode.entries.firstOrNull { it.name == appearance.getString(THEME_MODE, null) } ?: ThemeMode.System)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
@@ -239,6 +263,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     @VisibleForTesting internal var artistPage: suspend (Artist) -> ArtistPage = YouTube::artist
     @VisibleForTesting internal var findArtists: suspend (String) -> List<Artist> = YouTube::searchArtists
     @VisibleForTesting internal var now: () -> Long = SystemClock::elapsedRealtime
+    @VisibleForTesting internal var nextDraw: () -> Long? = { Random.nextLong() }
     @VisibleForTesting internal var relatedTracks: suspend (Track) -> List<Track> = YouTube::radio
     @VisibleForTesting internal var findLyrics: suspend (Track) -> Lyrics? = app.lyrics::lyrics
     @VisibleForTesting internal var importYouTube: suspend (String) -> ImportReview = YouTube::importPlaylist
@@ -483,23 +508,28 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         return result.value
     }
 
-    fun loadSuggestions(recent: List<Track>, force: Boolean = false) {
+    fun loadSuggestions(recent: List<Track>, force: Boolean = false, fresh: Boolean = !force) {
         lastRecent = recent
         if (!online.value) return
         val latest = recent.firstOrNull() ?: return
         if (!force && suggestionsJob?.isActive == true) return
         val loadedAt = suggestionsLoadedAt
         if (!force && loadedAt != null && now() - loadedAt <= SUGGESTIONS_MAX_AGE_MS) return
+        if (fresh || draw?.let { now() - it.createdAt > SUGGESTIONS_MAX_AGE_MS } == true) redraw = true
         val played = recent.map { it.id }.toSet()
         val previous = suggestionsJob
         val next = viewModelScope.launch(start = CoroutineStart.LAZY) {
             if (_suggestions.value !is Loadable.Ready) _suggestions.value = Loadable.Loading
             val result = load {
+                val current = currentDraw()
                 val input = recommendationInput()
-                val seeds = withContext(Dispatchers.Default) { recommendationSeeds(latest, input.stats, input.now) }
-                recommendFrom(seeds, input, played).also {
+                val random = current.seed?.let { Random(it) }
+                val seeds = withContext(Dispatchers.Default) { recommendationSeeds(latest, input.stats, input.now, input.block, random, current.seeds) }
+                recommendFrom(seeds, input, played, current).copy(draw = current.id).also {
                     ensureActive()
                     lastSeeds = it.mixes.map { mix -> mix.seed }
+                    current.seeds = (current.seeds + lastSeeds.map { seed -> seed.track.id }).distinct()
+                    current.picks = (current.picks + it.picks.map { pick -> pick.track.id }).distinct()
                 }
             }
             ensureActive()
@@ -513,7 +543,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshSuggestions() {
         radioCache.clear()
-        loadSuggestions(lastRecent, force = true)
+        loadSuggestions(lastRecent, force = true, fresh = true)
         viewModelScope.launch {
             _refreshing.value = true
             while (true) {
@@ -531,7 +561,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             if ((_mix.value as? Loadable.Ready)?.value?.seed?.track?.id != seed.track.id) _mix.value = Loadable.Loading
             _mix.value = load {
                 val seeds = (listOf(seed) + lastSeeds).distinctBy { it.track.id }
-                recommendFrom(seeds, recommendationInput(), emptySet(), requireFirst = true).mixes.firstOrNull { it.seed.track.id == seed.track.id } ?: Mix(seed, emptyList())
+                recommendFrom(seeds, recommendationInput(), emptySet(), draw, requireFirst = true).mixes.firstOrNull { it.seed.track.id == seed.track.id } ?: Mix(seed, emptyList())
             }
         }
     }
@@ -567,6 +597,21 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         refreshRecommendations()
     }
 
+    fun setFusion(fusion: Fusion) {
+        recommendationPreferences.edit { putString(FUSION, fusion.name) }
+        _fusion.value = fusion
+        redraw = true
+        refreshRecommendations()
+    }
+
+    private val _stats = MutableStateFlow<SuggestionStats?>(null)
+    val stats: StateFlow<SuggestionStats?> = _stats.asStateFlow()
+
+    suspend fun suggestionStats() =
+        SuggestionStats(dao.hitRateByReason(), dao.hitRateByFusion(), dao.sourceStats(System.currentTimeMillis() - SHOW_KEEP_MS))
+
+    fun loadStats() = viewModelScope.launch { _stats.value = suggestionStats() }
+
     fun setThemeMode(mode: ThemeMode) {
         appearance.edit { putString(THEME_MODE, mode.name) }
         _themeMode.value = mode
@@ -586,19 +631,58 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         (_mix.value as? Loadable.Ready)?.value?.let { openMix(it.seed) }
     }
 
-    private class RecommendationInput(val stats: List<TrackStats>, val hidden: List<Hidden>, val now: Long)
+    private class Draw(val id: Int, val seed: Long?, val shown: List<ShownPick>, val createdAt: Long) {
+        var seeds = emptyList<String>()
+        var picks = emptyList<String>()
+    }
+
+    private suspend fun currentDraw(): Draw {
+        draw?.takeUnless { redraw }?.let { return it }
+        val next = Draw(++draws, nextDraw(), dao.unplayedShows(System.currentTimeMillis() - SHOWN_WINDOW_MS), now())
+        draw = next
+        redraw = false
+        shownIds = emptySet()
+        return next
+    }
+
+    fun recordShown(shown: Recommendations) {
+        val fresh = shown.picks.filter { it.track.id !in shownIds }
+        if (shown.draw != draw?.id || fresh.isEmpty()) return
+        shownIds = shownIds + fresh.map { it.track.id }
+        val at = System.currentTimeMillis()
+        val rows = fresh.flatMap { pick ->
+            (pick.reasons.map { it.name } + listOfNotNull(NEW_ARTIST_REASON.takeIf { pick.newArtist })).map { Show(pick.track.id, at, it, shown.fusion) }
+        }
+        viewModelScope.launch { dao.recordShows(rows, at - SHOW_KEEP_MS) }
+    }
+
+    private suspend fun sessionSkips(now: Long) = if (_learnFromSkips.value) dao.sessionSkips(now) else emptySet()
+
+    private class RecommendationInput(
+        val stats: List<TrackStats>,
+        val hidden: List<Hidden>,
+        val now: Long,
+        val block: List<BlockPlays>,
+        val sessionSkipped: Set<String>,
+        val fusion: Fusion,
+    )
 
     private suspend fun recommendationInput(): RecommendationInput {
         val learn = _learnFromSkips.value
         val now = System.currentTimeMillis()
         val stats = dao.trackStats(now, learn)
-        return RecommendationInput(if (learn) stats else stats.map { it.copy(skipCount = 0) }, dao.hiddenList(), now)
+        val offset = TimeZone.getDefault().getOffset(now).toLong()
+        val block = dao.blockPlays(now - BLOCK_WINDOW_MS, offset, dayBlock(((now + offset) / 3_600_000 % 24).toInt()))
+        return RecommendationInput(if (learn) stats else stats.map { it.copy(skipCount = 0) }, dao.hiddenList(), now, block, sessionSkips(now), _fusion.value)
     }
 
-    private suspend fun recommendFrom(seeds: List<Seed>, input: RecommendationInput, exclude: Set<String>, requireFirst: Boolean = false): Recommendations {
+    private suspend fun recommendFrom(seeds: List<Seed>, input: RecommendationInput, exclude: Set<String>, draw: Draw?, requireFirst: Boolean = false): Recommendations {
         val radios = radios(seeds, requireFirst)
         val newArtists = _newArtists.value
-        return withContext(Dispatchers.Default) { recommend(radios, input.stats, input.hidden, exclude, newArtists) }
+        val random = draw?.seed?.let { Random(it + 1) }
+        return withContext(Dispatchers.Default) {
+            recommend(radios, input.stats, input.hidden, exclude, newArtists, shown = draw?.shown.orEmpty(), now = input.now, sessionSkipped = input.sessionSkipped, fusion = input.fusion, random = random, keep = draw?.picks.orEmpty())
+        }
     }
 
     private suspend fun radios(seeds: List<Seed>, requireFirst: Boolean): List<Pair<Seed, List<Track>>> {
@@ -659,18 +743,18 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         radioJob = viewModelScope.launch {
-            val result = load { radioTracks(listOf(track), relatedTracks(track), dao.hiddenList()) }
+            val result = load { radioTracks(listOf(track), relatedTracks(track), dao.hiddenList(), sessionSkips(System.currentTimeMillis())) }
             if (result !is Loadable.Ready || result.value.isEmpty() || !online.value) {
                 playback.notices.tryEmit("Couldn’t load radio for ${track.title}")
                 return@launch
             }
             radioJob = null
-            play(listOf(track) + result.value)
+            play(listOf(track) + result.value, source = PlaySource.RADIO)
             playback.notices.tryEmit("Radio from ${track.title}")
         }
     }
 
-    fun play(tracks: List<Track>, index: Int? = null) {
+    fun play(tracks: List<Track>, index: Int? = null, source: PlaySource) {
         radioJob?.cancel()
         if (tracks.isEmpty()) return
         val selection = if (online.value) {
@@ -683,21 +767,21 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         if (selection.tracks.isEmpty()) return
         val player = controller ?: return
         unshuffled = null
-        player.setMediaItems(selection.tracks.map { it.toMediaItem() }, selection.index.coerceIn(selection.tracks.indices), 0)
+        player.setMediaItems(selection.tracks.map { it.toMediaItem(source) }, selection.index.coerceIn(selection.tracks.indices), 0)
         player.prepare()
         player.play()
     }
 
-    fun playNext(track: Track) {
+    fun playNext(track: Track, source: PlaySource = PlaySource.QUEUE) {
         val player = controller ?: return
-        if (player.mediaItemCount == 0) return play(listOf(track))
-        player.addMediaItem(player.currentMediaItemIndex + 1, track.toMediaItem())
+        if (player.mediaItemCount == 0) return play(listOf(track), source = source)
+        player.addMediaItem(player.currentMediaItemIndex + 1, track.toMediaItem(source))
     }
 
     fun enqueue(tracks: List<Track>) {
         val player = controller ?: return
-        if (player.mediaItemCount == 0) return play(tracks)
-        player.addMediaItems(tracks.map { it.toMediaItem() })
+        if (player.mediaItemCount == 0) return play(tracks, source = PlaySource.QUEUE)
+        player.addMediaItems(tracks.map { it.toMediaItem(PlaySource.QUEUE) })
     }
 
     fun toggle() {
@@ -728,7 +812,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
             playback.autoplay.value && online.value && _player.value.nextSuggestion != null
         ) {
             val more = playback.suggestions.value.orEmpty()
-            if (more.isNotEmpty()) player.addMediaItems(more.map { it.toMediaItem() })
+            if (more.isNotEmpty()) player.addMediaItems(more.map { it.toMediaItem(PlaySource.RADIO) })
         }
         player.seekToNextMediaItem()
     }

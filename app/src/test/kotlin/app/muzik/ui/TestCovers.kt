@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ internal fun prepareTestImages(context: Context) {
             .interceptorCoroutineContext(EmptyCoroutineContext)
             .fetcherCoroutineContext(EmptyCoroutineContext)
             .decoderCoroutineContext(EmptyCoroutineContext)
+            .memoryCache { MemoryCache.Builder().maxSizeBytes(64L * 1024 * 1024).build() }
             .build(),
     )
     artworkColorContext = EmptyCoroutineContext

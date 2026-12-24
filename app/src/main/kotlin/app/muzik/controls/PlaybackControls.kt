@@ -56,7 +56,7 @@ internal class PlaybackControls(private val context: MuzikApp) {
             state.collectLatest { showWidgets() }
         }
         if (_state.value.track == null) scope.launch {
-            val queue = context.dao.queue().filter { VIDEO_ID.matches(it.id) }
+            val queue = context.dao.queue().map { it.track }.filter { VIDEO_ID.matches(it.id) }
             if (!reportedByPlayer && queue.isNotEmpty()) {
                 val playback = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
                 val index = playback.getInt("index", 0).coerceIn(queue.indices)

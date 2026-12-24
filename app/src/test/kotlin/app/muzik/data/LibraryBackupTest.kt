@@ -39,7 +39,7 @@ class LibraryBackupTest {
         assertThrows(IllegalArgumentException::class.java) {
             decodeBackup("""{"version":2,"tracks":[],"likes":[],"playlists":[],"follows":[],"plays":[],"hidden":{}}""")
         }
-        val backup = LibraryBackup(3, emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        val backup = LibraryBackup(4, emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
         assertThrows(IllegalArgumentException::class.java) { backup.encode().inputStream().decodeBackup() }
     }
 
@@ -77,6 +77,35 @@ class LibraryBackupTest {
         assertEquals(plays, decoded.library.plays)
         assertEquals(hidden.take(2), decoded.library.hidden)
         assertEquals(3, decoded.skipped)
+    }
+
+    @Test
+    fun readsAVersionTwoFileWithoutPlaySources() {
+        val decoded = decodeBackup(
+            """
+            {
+              "version": 2,
+              "tracks": [{"id":"aaaaaaaaaa1","title":"A","artist":"Artist","album":null,"thumbnail":null,"durationSeconds":42}],
+              "likes": [], "playlists": [], "follows": [], "hidden": [],
+              "plays": [{"trackId":"aaaaaaaaaa1","playedAt":1,"skipped":true}]
+            }
+            """.trimIndent(),
+        )
+        assertEquals(listOf(BackupPlay("aaaaaaaaaa1", 1, skipped = true)), decoded.library.plays)
+        assertEquals(0, decoded.skipped)
+    }
+
+    @Test
+    fun keepsKnownPlaySourcesAndSkipsUnknownOnes() {
+        val track = Track("aaaaaaaaaa1", "A", "Artist", null, null, 42)
+        val plays = listOf(BackupPlay(track.id, 1, source = PlaySource.SUGGESTION), BackupPlay(track.id, 2, source = PlaySource.MIX))
+        val text = LibraryBackup(BACKUP_VERSION, listOf(track), emptyList(), emptyList(), emptyList(), plays).encode().decodeToString()
+        val decoded = decodeBackup(text)
+        assertEquals(plays, decoded.library.plays)
+        assertEquals(0, decoded.skipped)
+        val unknown = decodeBackup(text.replace("\"MIX\"", "\"RADAR\""))
+        assertEquals(plays.take(1), unknown.library.plays)
+        assertEquals(1, unknown.skipped)
     }
 
     @Test

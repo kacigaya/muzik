@@ -50,6 +50,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.animation.AnimatedVisibility
 import app.muzik.data.DownloadState
+import app.muzik.data.PlaySource
 import app.muzik.data.Track
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.StrokeCap
@@ -970,7 +971,7 @@ private fun playbackFix(state: PlayerState, model: MuzikViewModel): PlaybackFix?
             model.next()
             model.retry()
         }
-        failure == PlaybackFailure.BLOCKED && saved.isNotEmpty() -> PlaybackFix(R.drawable.ic_download_done, "Play downloads", HapticFeedbackType.Confirm) { model.play(saved) }
+        failure == PlaybackFailure.BLOCKED && saved.isNotEmpty() -> PlaybackFix(R.drawable.ic_download_done, "Play downloads", HapticFeedbackType.Confirm) { model.play(saved, source = PlaySource.LIBRARY) }
         else -> PlaybackFix(R.drawable.ic_refresh, "Try again", HapticFeedbackType.Confirm, model::retry)
     }
 }
@@ -1983,7 +1984,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
                     leadingContent = { Artwork(song.thumbnail, 48.dp) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.padding(horizontal = 8.dp).clickable(role = Role.Button, onClickLabel = "Play next") {
-                        model.playNext(song)
+                        model.playNext(song, PlaySource.RADIO)
                         model.next()
                     },
                 )
