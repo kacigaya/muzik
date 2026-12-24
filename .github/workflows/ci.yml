@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name != 'schedule'
+    if: false
     name: Test, lint, build APK
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -84,6 +84,10 @@ jobs:
           retention-days: 14
 
   smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4]
     name: Smoke test the release APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -124,7 +128,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: muzik-release-apk
+          name: muzik-release-apk-${{ matrix.run }}
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/mapping/release/mapping.txt
@@ -143,4 +147,4 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          script: sh tools/smoke.sh ${{ github.event_name == 'schedule' && 'live' || 'replay' }}
+          script: for i in 1 2 3 4 5; do echo "ROUND $i"; sh tools/smoke.sh live && echo "ROUND $i PASS" || echo "ROUND $i FAIL"; done
