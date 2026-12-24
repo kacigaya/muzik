@@ -208,14 +208,15 @@ class RecommendationsTest {
         val latest = track(1)
         val list = (2..9).mapIndexed { i, n -> stats(track(n), 20 - i) }
         val radio = (11..18).map { track(it) }
-        fun picks(n: Int, hidden: List<Hidden>, keep: Set<String>) =
+        fun picks(n: Int, hidden: List<Hidden>, keep: List<String>) =
             recommend(listOf(seed(track(20)) to radio), emptyList(), hidden, emptySet(), newArtists = false, random = Random(n), keep = keep).tracks()
         for (n in 0 until 50) {
             val seeds = recommendationSeeds(latest, list, now, random = Random(n)).take(MIX_TARGET).map { it.track }
-            val later = recommendationSeeds(latest, list.drop(1), now, random = Random(n), keep = seeds.map { it.id }.toSet())
+            val later = recommendationSeeds(latest, list.drop(1), now, random = Random(n), keep = seeds.map { it.id })
             assertTrue(seeds[3] in later.take(MIX_TARGET).map { it.track })
-            val first = picks(n, emptyList(), emptySet())
-            assertTrue(first[2] in picks(n, listOf(first[0].toHidden(HiddenKind.TRACK, now)), first.map { it.id }.toSet()))
+            val first = picks(n, emptyList(), emptyList())
+            assertTrue(first[2] in picks(n, listOf(first[0].toHidden(HiddenKind.TRACK, now)), first.map { it.id }))
+            assertEquals(radio[3], picks(n, emptyList(), listOf(radio[3].id, radio[2].id))[2])
         }
     }
 

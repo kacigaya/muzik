@@ -528,8 +528,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
                 recommendFrom(seeds, input, played, current).copy(draw = current.id).also {
                     ensureActive()
                     lastSeeds = it.mixes.map { mix -> mix.seed }
-                    current.seeds = lastSeeds.mapTo(HashSet()) { seed -> seed.track.id }
-                    current.picks = it.picks.mapTo(HashSet()) { pick -> pick.track.id }
+                    current.seeds = (current.seeds + lastSeeds.map { seed -> seed.track.id }).distinct()
+                    current.picks = (current.picks + it.picks.map { pick -> pick.track.id }).distinct()
                 }
             }
             ensureActive()
@@ -632,8 +632,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private class Draw(val id: Int, val seed: Long?, val shown: List<ShownPick>, val createdAt: Long) {
-        var seeds = emptySet<String>()
-        var picks = emptySet<String>()
+        var seeds = emptyList<String>()
+        var picks = emptyList<String>()
     }
 
     private suspend fun currentDraw(): Draw {

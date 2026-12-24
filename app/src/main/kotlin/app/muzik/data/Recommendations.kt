@@ -106,11 +106,11 @@ fun sessionSkippedArtists(plays: List<SessionPlay>, now: Long): Set<String> {
 
 suspend fun MusicDao.sessionSkips(now: Long): Set<String> = sessionSkippedArtists(playsSince(now - SESSION_WINDOW_MS), now)
 
-private fun <T> sampleIndex(candidates: List<T>, random: Random?, keep: Set<String>, id: (T) -> String): Int {
+private fun <T> sampleIndex(candidates: List<T>, random: Random?, keep: List<String>, id: (T) -> String): Int {
     val pool = minOf(candidates.size, SAMPLE_POOL)
     if (random == null || pool < 2) return 0
-    val kept = candidates.take(pool).indexOfFirst { id(it) in keep }
-    if (kept >= 0) return kept
+    val ids = candidates.take(pool).map(id)
+    keep.firstOrNull { it in ids }?.let { return ids.indexOf(it) }
     var roll = random.nextDouble() * (1..pool).sumOf { 1.0 / it }
     for (index in 0 until pool) {
         roll -= 1.0 / (index + 1)
@@ -125,7 +125,7 @@ fun recommendationSeeds(
     now: Long,
     timeOfDay: List<BlockPlays> = emptyList(),
     random: Random? = null,
-    keep: Set<String> = emptySet(),
+    keep: List<String> = emptyList(),
 ): List<Seed> {
     val disliked = stats.filter { it.disliked }.mapTo(HashSet()) { it.track.id }
     val ranked = stats.filter { it.weight > 0 }.sortedByDescending { it.weight }
@@ -163,7 +163,7 @@ fun recommend(
     sessionSkipped: Set<String> = emptySet(),
     fusion: Fusion = Fusion.RANK_SUM,
     random: Random? = null,
-    keep: Set<String> = emptySet(),
+    keep: List<String> = emptyList(),
 ): Recommendations {
     val disliked = stats.filter { it.disliked }.mapTo(HashSet()) { it.track.id }
     val hiddenTracks = hidden.filter { it.kind == HiddenKind.TRACK }.mapTo(HashSet()) { it.key }

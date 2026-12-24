@@ -240,6 +240,21 @@ class ViewModelRefreshTest {
     }
 
     @Test
+    fun undoBringsBackAHiddenSampledPick() {
+        val model = MuzikViewModel(app).apply {
+            nextDraw = { SAMPLING_SEED }
+            relatedTracks = { radio }
+        }.keepFlowsActive()
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value is Loadable.Ready }
+        val picks = model.suggestions.value.picked()!!
+        val hidden = model.hide(picks.last(), HiddenKind.TRACK)
+        await { model.suggestions.value.picked()?.contains(picks.last()) == false }
+        model.unhide(hidden)
+        await { model.suggestions.value.picked() == picks }
+    }
+
+    @Test
     fun startsANewDrawAfterAnHourEvenOnAForcedReload() {
         var time = 0L
         var draws = 0
