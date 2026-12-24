@@ -75,6 +75,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -383,7 +384,8 @@ fun TrackRow(
                     dim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = if (playing) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (playing) FontWeight.Bold else null,
                 )
             },
             supportingContent = {
