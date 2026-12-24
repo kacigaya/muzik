@@ -9,6 +9,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionError
 import app.muzik.MuzikApp
+import app.muzik.data.PlaySource
 import app.muzik.data.VIDEO_ID
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -69,7 +70,7 @@ internal class LibraryCallback(
     ): ListenableFuture<MutableList<MediaItem>> {
         val isLocal = controller.uid == app.applicationInfo.uid
         if (isLocal && mediaItems.none { it.requestMetadata.searchQuery != null }) return Futures.immediateFuture(
-            mediaItems.filter { VIDEO_ID.matches(it.mediaId) }.map { it.toTrack().toMediaItem() }.toMutableList(),
+            mediaItems.filter { VIDEO_ID.matches(it.mediaId) }.map { it.toTrack().toMediaItem(it.source) }.toMutableList(),
         )
         if (!canBrowse(controller)) return Futures.immediateFailedFuture(SecurityException())
         return scope.future {
@@ -77,7 +78,7 @@ internal class LibraryCallback(
                 val query = item.requestMetadata.searchQuery
                 if (query == null) {
                     require(VIDEO_ID.matches(item.mediaId))
-                    listOf(requireNotNull(app.dao.track(item.mediaId)).toMediaItem())
+                    listOf(requireNotNull(app.dao.track(item.mediaId)).toMediaItem(PlaySource.LIBRARY))
                 } else {
                     val matches = if (query.isBlank()) resume().mediaItems else library.search(query)
                     require(matches.isNotEmpty())

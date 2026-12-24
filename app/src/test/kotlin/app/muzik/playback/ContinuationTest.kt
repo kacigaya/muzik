@@ -29,6 +29,24 @@ class ContinuationTest {
     }
 
     @Test
+    fun radioRanksArtistsSkippedThisSessionLast() {
+        val seed = Track("aaaaaaaaaa1", "Seed", "First", null, null, 120)
+        val skipped = seed.copy(id = "aaaaaaaaaa2", artist = "Second")
+        val less = seed.copy(id = "aaaaaaaaaa3", artist = "Third")
+        val hidden = seed.copy(id = "aaaaaaaaaa4", artist = "Second")
+        val song = seed.copy(id = "aaaaaaaaaa5")
+        assertEquals(
+            listOf(song, skipped, less),
+            radioTracks(
+                listOf(seed),
+                listOf(skipped, less, hidden, song),
+                listOf(hidden.toHidden(HiddenKind.TRACK, 0), less.toHidden(HiddenKind.ARTIST, 0)),
+                setOf("second"),
+            ),
+        )
+    }
+
+    @Test
     fun retriesOnceThenStopsUntilReset() {
         val recovery = Recovery()
         val failure = PlaybackFailure.UNAVAILABLE

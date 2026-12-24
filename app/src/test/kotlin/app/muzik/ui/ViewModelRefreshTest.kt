@@ -4,11 +4,16 @@ import androidx.test.core.app.ApplicationProvider
 import app.kit.theme.ThemeMode
 import app.muzik.MuzikApp
 import app.muzik.data.Artist
+import app.muzik.data.Fusion
 import app.muzik.data.HiddenKind
+import app.muzik.data.HitRate
 import app.muzik.data.MixReason
+import app.muzik.data.NEW_ARTIST_REASON
+import app.muzik.data.PlaySource
 import app.muzik.data.Recommendations
 import app.muzik.data.SearchResults
 import app.muzik.data.Seed
+import app.muzik.data.SourceStat
 import app.muzik.data.Track
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -28,11 +33,25 @@ import org.robolectric.shadows.ShadowLooper
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+private const val SAMPLING_SEED = 1L
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ViewModelRefreshTest {
     private val app get() = ApplicationProvider.getApplicationContext<MuzikApp>()
     private val songs = (1..4).map { Track("aaaaaaaaaa$it", "Song $it", "Artist", null, null, 100) }
+    private val radio = (0 until 40).map { Track("e%010d".format(it), "Radio $it", "Radio artist $it", null, null, 100) }
+
+    private fun newModel() = MuzikViewModel(app).apply { nextDraw = { null } }
+
+    private fun shows() = runBlocking { app.dao.unplayedShows(0) }
+
+    private fun MuzikViewModel.showPicks() = recordShown((suggestions.value as Loadable.Ready).value)
+
+    private fun reloadWithoutLastRadioSong(model: MuzikViewModel) {
+        model.hide(radio.last(), HiddenKind.TRACK)
+        await { (model.suggestions.value as? Loadable.Ready)?.value?.continuation?.contains(radio.last()) == false }
+    }
 
     private fun await(condition: () -> Boolean) {
         repeat(100) {
@@ -47,7 +66,7 @@ class ViewModelRefreshTest {
     fun mixesRadiosFromSeveralSeedsAndSkipsASeedThatFails() {
         val other = Track("bbbbbbbbbb1", "Other", "Other artist", null, null, 100)
         runBlocking { repeat(3) { app.dao.recordPlay(other) } }
-        val model = MuzikViewModel(app).apply {
+        val model = newModel().apply {
             relatedTracks = { if (it == songs[0]) throw IOException("offline") else listOf(songs[3], songs[2]) }
         }
         model.loadSuggestions(listOf(songs[0]))
@@ -58,7 +77,7 @@ class ViewModelRefreshTest {
     fun replacesAMixWhoseRadioFailsOrIsEmptyWithTheNextArtist() {
         val others = (1..6).map { Track("cccccccccc$it", "Other $it", "Artist $it", null, null, 100) }
         runBlocking { others.forEachIndexed { i, track -> repeat(10 - i) { app.dao.recordPlay(track) } } }
-        val model = MuzikViewModel(app).apply {
+        val model = newModel().apply {
             relatedTracks = {
                 when (it) {
                     others[0] -> throw IOException("offline")
@@ -79,7 +98,7 @@ class ViewModelRefreshTest {
     fun mixFailsWithItsOwnSeedErrorWhenOnlyThatRadioFails() {
         val other = Track("bbbbbbbbbb3", "Other", "Other artist", null, null, 100)
         runBlocking { repeat(3) { app.dao.recordPlay(other) } }
-        val model = MuzikViewModel(app).apply {
+        val model = newModel().apply {
             relatedTracks = { if (it == songs[0]) throw IOException("offline") else listOf(songs[3], songs[2]) }
         }
         model.loadSuggestions(listOf(songs[0]))
@@ -93,7 +112,7 @@ class ViewModelRefreshTest {
     @Test
     fun likingASongAddsAMix() {
         val other = Track("bbbbbbbbbb2", "Other", "Other artist", null, null, 100)
-        val model = MuzikViewModel(app).apply { relatedTracks = { listOf(songs[2]) } }
+        val model = newModel().apply { relatedTracks = { listOf(songs[2]) } }
         model.loadSuggestions(listOf(songs[0]))
         await { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 1 }
         model.toggleLike(other)
@@ -102,7 +121,7 @@ class ViewModelRefreshTest {
 
     @Test
     fun hidesASuggestionAndBringsItBackOnUndo() {
-        val model = MuzikViewModel(app).apply { relatedTracks = { listOf(songs[2], songs[3]) } }.keepFlowsActive()
+        val model = newModel().apply { relatedTracks = { listOf(songs[2], songs[3]) } }.keepFlowsActive()
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value.picked() == listOf(songs[2], songs[3]) }
         val hidden = model.hide(songs[2], HiddenKind.TRACK)
@@ -115,7 +134,7 @@ class ViewModelRefreshTest {
     fun keepsSuggestionsForAnHourAfterLoading() {
         var time = 0L
         val seeds = mutableListOf<Track>()
-        val model = MuzikViewModel(app).apply {
+        val model = newModel().apply {
             now = { time }
             relatedTracks = {
                 seeds += it
@@ -137,7 +156,7 @@ class ViewModelRefreshTest {
     fun forcedRefreshUsesNewestHistoryAndKeepsReadyWhileLoading() {
         val started = CompletableDeferred<Unit>()
         val next = CompletableDeferred<List<Track>>()
-        val model = MuzikViewModel(app).apply {
+        val model = newModel().apply {
             now = { 0L }
             relatedTracks = {
                 if (it == songs[0]) listOf(songs[2]) else {
@@ -162,7 +181,7 @@ class ViewModelRefreshTest {
         var waiting = false
         var gated = 0
         var radio = listOf(songs[2])
-        val model = MuzikViewModel(app).apply {
+        val model = newModel().apply {
             now = { 0L }
             relatedTracks = {
                 if (waiting) {
@@ -189,12 +208,112 @@ class ViewModelRefreshTest {
 
     @Test
     fun retriesFailedSuggestionsForTheSameSong() {
-        val model = MuzikViewModel(app).apply { relatedTracks = { throw IOException("offline") } }
+        val model = newModel().apply { relatedTracks = { throw IOException("offline") } }
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value is Loadable.Failed }
         model.relatedTracks = { listOf(songs[2]) }
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value.picked() == listOf(songs[2]) }
+    }
+
+    @Test
+    fun forcedReloadsKeepTheSampledPicksOfTheSameSeed() {
+        var draws = 0
+        val model = MuzikViewModel(app).apply {
+            nextDraw = { draws++; SAMPLING_SEED }
+            relatedTracks = { radio }
+        }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value is Loadable.Ready }
+        val picks = model.suggestions.value.picked()
+        reloadWithoutLastRadioSong(model)
+        assertEquals(picks, model.suggestions.value.picked())
+        assertEquals(1, draws)
+
+        val other = MuzikViewModel(app).apply {
+            nextDraw = { SAMPLING_SEED }
+            relatedTracks = { radio }
+        }
+        other.loadSuggestions(listOf(songs[0]))
+        await { other.suggestions.value is Loadable.Ready }
+        assertEquals(picks, other.suggestions.value.picked())
+    }
+
+    @Test
+    fun undoBringsBackAHiddenSampledPick() {
+        val model = MuzikViewModel(app).apply {
+            nextDraw = { SAMPLING_SEED }
+            relatedTracks = { radio }
+        }.keepFlowsActive()
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value is Loadable.Ready }
+        val picks = model.suggestions.value.picked()!!
+        val hidden = model.hide(picks.last(), HiddenKind.TRACK)
+        await { model.suggestions.value.picked()?.contains(picks.last()) == false }
+        model.unhide(hidden)
+        await { model.suggestions.value.picked() == picks }
+    }
+
+    @Test
+    fun startsANewDrawAfterAnHourEvenOnAForcedReload() {
+        var time = 0L
+        var draws = 0
+        val model = MuzikViewModel(app).apply {
+            now = { time }
+            nextDraw = { draws++; null }
+            relatedTracks = { radio }
+        }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value is Loadable.Ready }
+        time = TimeUnit.MINUTES.toMillis(50)
+        reloadWithoutLastRadioSong(model)
+        assertEquals(1, draws)
+        time = TimeUnit.MINUTES.toMillis(61)
+        model.setNewArtists(false)
+        await { draws == 2 }
+    }
+
+    @Test
+    fun recordsShownPicksOncePerDrawAndRanksThemLowerAfterARefresh() {
+        val model = newModel().apply { relatedTracks = { radio } }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value.picked() == radio.take(3) }
+        assertEquals(emptyList<Any>(), shows())
+        model.showPicks()
+        await { shows().size == 3 }
+        reloadWithoutLastRadioSong(model)
+        model.showPicks()
+        model.refreshSuggestions()
+        await { model.suggestions.value.picked() == radio.subList(3, 6) }
+        assertEquals(radio.take(3).map { it.id to 1 }, shows().sortedBy { it.trackId }.map { it.trackId to it.shows })
+        model.showPicks()
+        await { shows().size == 6 }
+    }
+
+    @Test
+    fun suggestionStatsCountOnlyUnskippedPlaysFromSuggestions() {
+        val model = newModel().apply { relatedTracks = { radio } }
+        model.loadSuggestions(listOf(songs[0]))
+        await { model.suggestions.value is Loadable.Ready }
+        model.showPicks()
+        await { shows().size == 3 }
+        val stats = runBlocking {
+            app.dao.recordPlay(radio[0], source = PlaySource.SUGGESTION)
+            app.dao.recordPlay(radio[1], source = PlaySource.SUGGESTION)
+            app.dao.markSkipped(radio[1].id)
+            app.dao.recordPlay(radio[2], source = PlaySource.SEARCH)
+            model.suggestionStats()
+        }
+        assertEquals(listOf(HitRate("LATEST", 3, 1, 3), HitRate(NEW_ARTIST_REASON, 3, 1, 3)), stats.reasons)
+        assertEquals(listOf(HitRate("RANK_SUM", 3, 1, 3)), stats.fusions)
+        assertEquals(listOf(SourceStat(PlaySource.SUGGESTION, 2, 1), SourceStat(PlaySource.SEARCH, 1, 0)), stats.sources)
+    }
+
+    @Test
+    fun keepsTheSavedRankingMethod() {
+        assertEquals(Fusion.RANK_SUM, newModel().fusion.value)
+        newModel().setFusion(Fusion.RECIPROCAL)
+        assertEquals(Fusion.RECIPROCAL, newModel().fusion.value)
     }
 
     @Test

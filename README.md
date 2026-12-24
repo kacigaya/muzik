@@ -22,7 +22,7 @@
 
 - Search YouTube Music for songs, artists, albums, and playlists.
 - Open an artist page with their songs and albums.
-- Home shows what you played recently, what you play most, and suggestions based on your last song. The play history stays on your phone.
+- Home shows what you played recently, what you play most, and mixes and suggestions based on your last song, your favourites, the time of day, and songs you used to play. Suggestions you do not play make room for new ones. The play history stays on your phone.
 - Stream with background playback, lock-screen controls, and Bluetooth controls.
 - Play or shuffle an album or playlist. Add songs to the queue, play one next, drag to reorder, remove them, or clear the queue. Repeat the queue or one song.
 - The queue, the current song, and the position stay when Android stops Muzik.
@@ -93,7 +93,7 @@ The debug APK is in `app/build/outputs/apk/debug/`.
 - Muzik has no server. Your phone talks to YouTube directly, so YouTube sees your own IP address, as it does in its own app.
 - Likes, playlists, follows, and downloads stay on your phone. Uninstalling Muzik deletes its private downloads. Exported copies stay in shared storage.
 - Android cloud backup is off for the app data. On Android 12 and later, a device-to-device transfer copies your likes, playlists, and follows, but not your downloads.
-- In Library, tap **Backup** to save liked songs, playlists, follows, play history with skips, and hidden suggestions as a JSON file. Restore adds missing entries and keeps existing data. Two playlists with the same name and different songs stay separate. Backup files can be up to 4 MiB and exclude downloaded audio.
+- In Library, tap **Backup** to save liked songs, playlists, follows, play history with skips and where each play started, and hidden suggestions as a JSON file. Restore adds missing entries and keeps existing data. Two playlists with the same name and different songs stay separate. Backup files can be up to 4 MiB and exclude downloaded audio.
 - In Library, tap **Import playlist** to load a YouTube link, a public Spotify link, or a CSV file with `title` and `artist` columns. Review matches before you save. A CSV can contain up to 1,000 songs and must fit in 1 MiB. Spotify's public preview exposes up to 100 songs.
 - When you follow an album, playlist, or artist, Muzik checks it in the background every 12 hours.
 

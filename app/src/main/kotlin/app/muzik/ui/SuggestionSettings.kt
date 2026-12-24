@@ -13,18 +13,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,11 +43,20 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.kit.ui.Choice
+import app.kit.ui.ChoiceButtons
 import app.kit.ui.SettingsGroup
 import app.kit.ui.SettingsRow
 import androidx.compose.ui.res.stringResource
 import app.muzik.R
+import app.muzik.data.Fusion
 import app.muzik.data.HiddenKind
+import app.muzik.data.HitRate
+import app.muzik.data.MixReason
+import app.muzik.data.NEW_ARTIST_REASON
+import kotlin.math.roundToInt
+
+private val STAT_LABELS = MixReason.entries.associate { it.name to it.label } + Fusion.entries.associate { it.name to it.label } + (NEW_ARTIST_REASON to "New artist")
 
 @Composable
 internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
@@ -51,6 +64,7 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
     val newArtists by model.newArtists.collectAsStateWithLifecycle()
     val hidden by model.hidden.collectAsStateWithLifecycle()
     var clearing by rememberSaveable { mutableStateOf(false) }
+    var stats by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp + LocalMiniPlayerInset.current)) {
         SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
@@ -107,7 +121,9 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
         ) { Text("Clear skip history") }
+        TextButton({ stats = true }, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) { Text("Suggestion stats") }
     }
+    if (stats) SuggestionStatsSheet(model) { stats = false }
     if (clearing) {
         AlertDialog(
             onDismissRequest = { clearing = false },
@@ -123,4 +139,57 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
             dismissButton = { TextButton({ clearing = false }) { Text("Cancel") } },
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SuggestionStatsSheet(model: MuzikViewModel, onDismiss: () -> Unit) {
+    val stats by model.stats.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { model.loadStats() }
+    val fusion by model.fusion.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            SheetTitle("Suggestion stats")
+            Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+                stats?.let { loaded ->
+                    if (loaded.reasons.isEmpty()) {
+                        StatLine("No suggestions recorded yet.")
+                    } else {
+                        StatTitle("Played suggestions, by reason")
+                        loaded.reasons.forEach { StatLine(it.sentence()) }
+                        StatTitle("By ranking method")
+                        loaded.fusions.forEach { StatLine(it.sentence()) }
+                        StatLine("A song counts as played when you start it from Suggested for you and do not skip it. Clear skip history, and Learn from skips turned off, make these counts too high.")
+                    }
+                    if (loaded.sources.isNotEmpty()) {
+                        StatTitle("Plays in the last 90 days, by source")
+                        loaded.sources.forEach { StatLine("${it.source?.label ?: "Not recorded"}: ${count(it.plays, "play")}, ${it.skips} skipped") }
+                    }
+                }
+                StatTitle("Ranking method (experimental)")
+                ChoiceButtons(
+                    Fusion.entries.map { Choice(it.label) },
+                    fusion.ordinal,
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        model.setFusion(Fusion.entries[it])
+                    },
+                )
+                StatLine("Reciprocal rank is experimental. No data yet shows that it is better.")
+            }
+        }
+    }
+}
+
+private fun HitRate.sentence() = "${STAT_LABELS[label] ?: label}: $played of ${count(shown, "song")} played (${(100f * played / shown).roundToInt()}%), shown ${count(shows, "time")}"
+
+@Composable
+private fun StatTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() })
+}
+
+@Composable
+private fun StatLine(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
 }

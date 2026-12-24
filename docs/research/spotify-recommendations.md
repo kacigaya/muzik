@@ -1,6 +1,6 @@
 # How Spotify recommends music, and what Muzik can use
 
-Research date: 2026-12-08. No app code changed.
+Research date: 2026-12-08. Section 4 was updated on 2026-12-24, when changes 5 to 10 were built.
 
 ## Method and limits
 
@@ -113,24 +113,26 @@ Two more points are smaller:
 
 ## 4. Recommended changes
 
-Ordered by benefit for the least code. Changes 1 to 4 are done. Changes 5 to 10 are open.
+Ordered by benefit for the least code. Changes 1 to 7, 9, and 10 are done. Change 8 is built but off, because no hit rate has been measured yet.
 
 | # | Change | Based on | Size |
 |---|---|---|---|
 | 1 | Done. Make the new-artist slot work with 3 picks: the last pick is a new artist when the others are not. Add a test with the production limit | Daily Mix "small amount of discovery", Smart Shuffle 1 in 3, BaRT 10% exploration | A few lines |
 | 2 | Done. Smooth the dislike rule: drop a song when `(skips + 1) / (plays + 3) > 0.5`, which is `skips * 2 > plays + 1`. One skip no longer drops a song; two skips with no full play still do | Skip statistics [S5], skip noise [S6][S7] | One line and a test |
 | 3 | Done. Let the like bonus decay: `3 / (1 + age / 90 days)` in place of the fixed `+3`. The 90 days are a judgment, not a number from a source | Short-term and long-term taste, On Repeat window [S33] | SQL change |
-| 4 | Done in part: the fourth seed is a rediscover seed, a song with 3 or more unskipped plays and no play for 30 days ("You used to play it"). Open: an on-repeat role limited to the last 30 days and a sampled favourite role | On Repeat and Repeat Rewind [S33], Daily Mix clusters [S32], InnerTune forgotten favourites [S39] | Medium |
-| 5 | Sample the favourite seed and the last pick from the top few candidates, once per refresh. The 1-hour cache keeps the result stable | BaRT exploration [S19], InnerTune shuffle [S39] | Small |
-| 6 | Prefer candidates that Home has not shown lately: keep the IDs of the last shown picks and rank them lower until they are played | Metrolist history of 500 IDs [S41], non-zero show probability [S22] | Small, a preferences file |
-| 7 | Record where each play started (`source`: search, library, suggestion, mix, queue) and count how often each suggestion was shown. Then show the hit rate per reason in a debug view | BaRT reward [S19], organic and programmed plays [S11], Home lessons [S18] | Room version 6, migration, backup format |
-| 8 | Change the fusion to reciprocal ranks, `sum 1 / (k + rank)`, and scale the artist bonus to it. Do this only after change 7, because it needs a measured hit rate | RRF [S45] | Small, but a tuning risk |
-| 9 | Add a time-of-day seed: the top song of this day block over the last weeks, when the block has enough plays | CoSeRNN [S9], daylist [S21] | Medium |
-| 10 | In the current session, rank an artist lower after two skips of that artist | CoSeRNN skip finding [S9] | Small |
+| 4 | Done in part: the fourth seed is a rediscover seed, a song with 3 or more unskipped plays and no play for 30 days ("You used to play it"). Change 5 adds the sampled favourite role. Open: an on-repeat role limited to the last 30 days | On Repeat and Repeat Rewind [S33], Daily Mix clusters [S32], InnerTune forgotten favourites [S39] | Medium |
+| 5 | Done. The last favourite seed and the last pick are sampled from the top 4 candidates with the weights 1, 1/2, 1/3, 1/4, once per draw. A new draw starts when the 1-hour cache ends or on pull to refresh. Within a draw, a sampled song stays while it is still a candidate. The top favourite is never sampled away | BaRT exploration [S19], InnerTune shuffle [S39] | Small |
+| 6 | Done. Each pick that Home shows is saved in the `shows` table, not in a preferences file. A pick ranks lower by `0.2 * shows / (1 + age / 7 days)` for the shows since its last unskipped play, over the last 30 days | Metrolist history of 500 IDs [S41], non-zero show probability [S22] | Small, a preferences file |
+| 7 | Done. Each play keeps its source (search, library, collection page, suggestion, mix, radio, queue), and each shown pick keeps its reasons. Settings > Suggestions > Suggestion stats shows, per reason, how many shown picks were then played from Suggested for you without a skip, how many times they were shown, and the plays and skips per source | BaRT reward [S19], organic and programmed plays [S11], Home lessons [S18] | Room version 7, migration, backup version 3 |
+| 8 | Built, not the default. `Fusion.RECIPROCAL` uses `sum 1 / (10 + rank)` and scales every bonus and penalty to the score of one first place. The rank sum stays the default until the stats of change 7 show a better hit rate. The listener can switch in Suggestion stats, and each shown pick keeps the fusion that ranked it | RRF [S45] | Small, but a tuning risk |
+| 9 | Done. The most played song of the current day block in the last 28 days becomes a seed ("You play it at this time of day") when the block has 12 unskipped plays and the song has 3. Its artist must differ from the latest song's and the top favourite's | CoSeRNN [S9], daylist [S21] | Medium |
+| 10 | Done. A session ends at a gap of more than 30 minutes between two play starts. After two skips of an artist in the session, Start radio and the waiting Autoplay songs rank that artist lower at once, and Home picks do so at their next reload | CoSeRNN skip finding [S9] | Small |
 
 Notes on the choices:
 
 - Changes 1 to 3 fix behaviour that the settings and the documentation already promise. They need no new data.
+- Changes 5, 6, 9, and 10 use values that no source gives: the pool of 4 and its weights, the shown penalty of 0.2 with a 7-day decay, the block hours (6-11, 12-16, 17-20, 21-0, 1-5) and the limits of 12 and 3 plays, the 30-minute session gap, and the session penalty of 1.0. They are judgments. The stats of change 7 are the way to test them.
+- Change 7 counts a hit only when the listener plays a shown pick from Suggested for you and does not skip it. The counts are too high after Clear skip history and while Learn from skips is off, because both leave no skip marks. Home counts a pick as shown when it draws the section, even behind the open player. A pick shown under both fusions and then played counts for both. One listener gives few hits per week, so compare the fusions only after some weeks on each.
 - Change 8, RRF: the paper fixed `k = 60` on lists of 1000 documents and found results flat from 10 to 100. With lists of 25 to 50 songs, `k = 60` makes every rank almost equal, so the score becomes "number of radios that contain the song". A smaller `k` (about 10) keeps the rank. No source tells which is better for music radios. That is why it waits for change 7.
 - Keep the play decay `1 / (1 + age / 14 days)`. The ACT-R power law (`ln sum age^-0.5`) beat "most recent" by 0.1038 to 0.1017 in R-precision [S27]. That gain is too small for a formula that Android's SQLite cannot compute without `pow`.
 - Keep the cap of 2 songs per artist. It does the work of MMR and calibration for a list of 3 picks.

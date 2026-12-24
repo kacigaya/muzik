@@ -13,7 +13,7 @@ import okio.buffer
 import okio.source
 import java.io.InputStream
 
-internal const val BACKUP_VERSION = 2
+internal const val BACKUP_VERSION = 3
 private const val MAX_ARTIST_KEY = 200
 private const val MAX_BACKUP_BYTES = 4L * 1024 * 1024
 private const val MAX_JSON_ITEMS = 250_000
@@ -39,7 +39,7 @@ data class LibraryBackup(
 data class BackupPlaylist(val name: String, val trackIds: List<String>)
 
 @Serializable
-data class BackupPlay(val trackId: String, val playedAt: Long, val skipped: Boolean = false)
+data class BackupPlay(val trackId: String, val playedAt: Long, val skipped: Boolean = false, val source: PlaySource? = null)
 
 internal data class DecodedBackup(val library: LibraryBackup, val skipped: Int)
 
