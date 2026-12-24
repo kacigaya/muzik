@@ -158,7 +158,7 @@ private fun Page(content: @Composable ColumnScope.() -> Unit) {
 private fun Rows(tracks: List<Track>, playing: Int = -1) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         tracks.forEachIndexed { index, track ->
-            TrackRow(track, index == 0, if (index == 2) DownloadState.DONE else null, index == playing, noActions, {}, shape = segmentShape(index, tracks.size))
+            TrackRow(track, index == 0, if (index == 2) DownloadState.DONE else null, index == playing, noActions, {})
         }
     }
 }
