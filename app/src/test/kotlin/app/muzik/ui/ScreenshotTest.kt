@@ -422,7 +422,7 @@ class ScreenshotTest : ScreenshotCase() {
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000, hasNext = true))
         show()
         openTab("Library")
-        compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
+        awaitRoom { model.playlists.value.isNotEmpty() }
         compose.onNodeWithText("Road trip").performClick()
         awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("More for Road trip").performClick()
@@ -566,7 +566,7 @@ class ScreenshotTest : ScreenshotCase() {
         }
         model.searchMusic = { error("offline") }
         show()
-        compose.waitUntil(5_000) { model.downloadedTracks.value.size == 2 }
+        awaitRoom { model.downloadedTracks.value.size == 2 }
         openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().run {
@@ -779,7 +779,7 @@ class ScreenshotTest : ScreenshotCase() {
         runBlocking { tracks.take(2).forEachIndexed { index, track -> dao.recordPlay(track, index.toLong()) } }
         model.relatedTracks = { awaitCancellation() }
         show()
-        compose.waitUntil(5_000) { model.recentlyPlayed.value.size == 2 && model.suggestions.value == Loadable.Loading }
+        awaitRoom { model.recentlyPlayed.value.size == 2 && model.suggestions.value == Loadable.Loading }
         assertTrue(compose.onAllNodesWithContentDescription("Loading").fetchSemanticsNodes().isNotEmpty())
         capture("home_loading")
     }
@@ -833,7 +833,7 @@ class ScreenshotTest : ScreenshotCase() {
             .putLong("checked-${album.id}", System.currentTimeMillis() - 2 * 3_600_000).putInt("added-${album.id}", 1).commit()
         show()
         openTab("Library")
-        compose.waitUntil(5_000) { model.follows.value.size == 2 && model.playlists.value.isNotEmpty() && model.downloadedTracks.value.isNotEmpty() }
+        awaitRoom { model.follows.value.size == 2 && model.playlists.value.isNotEmpty() && model.downloadedTracks.value.isNotEmpty() }
         capture("library")
     }
 
@@ -843,7 +843,7 @@ class ScreenshotTest : ScreenshotCase() {
         runBlocking { dao.upsertTracks(tracks.take(3)); tracks.take(3).forEachIndexed { index, track -> dao.insertLike(Like(track.id, index.toLong())) } }
         show()
         openTab("Library")
-        compose.waitUntil(5_000) { model.likes.value.size == 3 }
+        awaitRoom { model.likes.value.size == 3 }
         compose.onNodeWithText("Liked songs").performClick()
         capture("liked")
         compose.onNodeWithText("Title").performClick()
@@ -872,7 +872,7 @@ class ScreenshotTest : ScreenshotCase() {
         val id = runBlocking { dao.createPlaylist(Playlist(name = "Road trip")).also { dao.addToPlaylist(it, tracks) } }
         show()
         openTab("Library")
-        compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
+        awaitRoom { model.playlists.value.isNotEmpty() }
         compose.onNodeWithText("Road trip").performClick()
         awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("More for Road trip").performClick()
@@ -893,7 +893,7 @@ class ScreenshotTest : ScreenshotCase() {
         runBlocking { dao.addToPlaylist(dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
         show()
         openTab("Library")
-        compose.waitUntil(5_000) { model.playlists.value.isNotEmpty() }
+        awaitRoom { model.playlists.value.isNotEmpty() }
         compose.onNodeWithText("Road trip").performClick()
         awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("More for Road trip").performClick()
@@ -997,7 +997,7 @@ class ScreenshotTest : ScreenshotCase() {
         }
         show()
         openTab("Library")
-        compose.waitUntil(5_000) {
+        awaitRoom {
             model.downloadedTracks.value.isNotEmpty() && model.downloads.value[tracks[0].id] == DownloadState.DONE
         }
         compose.onNodeWithText("Downloads").performClick()
@@ -1014,7 +1014,7 @@ class ScreenshotTest : ScreenshotCase() {
         }
         show()
         openTab("Library")
-        compose.waitUntil(5_000) { model.downloadedTracks.value.size == 2 }
+        awaitRoom { model.downloadedTracks.value.size == 2 }
         compose.onNodeWithText("Downloads").performClick()
         compose.onNodeWithContentDescription("More for downloads").performClick()
         compose.onNodeWithText("Remove all downloads").performClick()
