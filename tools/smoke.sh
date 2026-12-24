@@ -11,7 +11,12 @@ if [ "${1:-}" = live ]; then
     if adb shell ping -c 1 -W 1 music.youtube.com 2>&1 | grep -q '^PING'; then streak=$((streak + 1)); else streak=0; fi
     sleep 1
   done
-  out="$(adb shell am instrument -w -e live true app.muzik.test/app.muzik.data.SmokeRunner)"
+  for attempt in 1 2 3; do
+    out="$(adb shell am instrument -w -e live true app.muzik.test/app.muzik.data.SmokeRunner)"
+    case "$out" in *MUZIK_SMOKE_OK*) break ;; esac
+    echo "Attempt $attempt of 3 failed: $out"
+    [ "$attempt" -eq 3 ] || sleep 30
+  done
 else
   out="$(adb shell am instrument -w app.muzik.test/app.muzik.data.SmokeRunner)"
 fi
