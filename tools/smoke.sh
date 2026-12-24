@@ -4,9 +4,11 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb install -r app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
 if [ "${1:-}" = live ]; then
   tries=60
-  until adb shell ping -c 1 -W 1 music.youtube.com 2>&1 | grep -q '^PING'; do
+  streak=0
+  while [ "$streak" -lt 10 ]; do
+    [ "$tries" -gt 0 ] || { echo "The device has no stable network." >&2; exit 1; }
     tries=$((tries - 1))
-    [ "$tries" -gt 0 ] || { echo "The device cannot resolve music.youtube.com." >&2; exit 1; }
+    if adb shell ping -c 1 -W 1 music.youtube.com 2>&1 | grep -q '^PING'; then streak=$((streak + 1)); else streak=0; fi
     sleep 1
   done
   out="$(adb shell am instrument -w -e live true app.muzik.test/app.muzik.data.SmokeRunner)"
