@@ -1787,7 +1787,7 @@ private fun SongSkeleton(widths: List<Float>, numbered: Boolean = false) {
                     },
                     leadingContent = {
                         if (numbered) {
-                            Box(Modifier.widthIn(min = 24.dp * LocalDensity.current.fontScale), contentAlignment = Alignment.Center) {
+                            Box(Modifier.widthIn(min = trackNumberWidth()), contentAlignment = Alignment.Center) {
                                 Bone(Modifier.size(12.dp, 16.dp), color = bone)
                             }
                         } else {

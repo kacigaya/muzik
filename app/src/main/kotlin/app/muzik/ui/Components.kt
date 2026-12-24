@@ -319,6 +319,9 @@ fun Modifier.thresholdHaptics(past: () -> Boolean): Modifier {
 }
 
 @Composable
+internal fun trackNumberWidth() = 24.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+
+@Composable
 fun TrackRow(
     track: Track,
     liked: Boolean,
@@ -405,7 +408,7 @@ fun TrackRow(
             },
             leadingContent = {
                 if (number != null) {
-                    Box(dim.widthIn(min = 24.dp * LocalDensity.current.fontScale), contentAlignment = Alignment.Center) {
+                    Box(dim.widthIn(min = trackNumberWidth()), contentAlignment = Alignment.Center) {
                         if (!playing) Text("$number", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
                         PlayingBars(playing, paused, Modifier.size(24.dp), onCover = false)
                     }
