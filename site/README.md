@@ -41,6 +41,7 @@ unset.
 ## Deployment
 
 The [Pages workflow](../.github/workflows/pages.yml) builds and deploys the site after a
-push to `main`, or when started manually. Repository Pages settings must use GitHub Actions
+push to `main` that changes the site or its build inputs, after a successful release, or when
+started manually. Repository Pages settings must use GitHub Actions
 as the source. Do not commit `out/`, `.next/`, or `public/logo.svg`; they are generated
 and ignored.

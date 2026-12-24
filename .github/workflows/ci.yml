@@ -84,6 +84,7 @@ jobs:
           retention-days: 14
 
   smoke:
+    if: github.event_name != 'pull_request'
     name: Smoke test the release APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45

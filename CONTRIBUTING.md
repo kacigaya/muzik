@@ -45,7 +45,7 @@ npm run typecheck
 npm run build
 ```
 
-Debug builds and unit tests do not run R8. If your change touches YouTube parsing, album pages, or Home mixes, also check a release build on a phone.
+Debug builds and unit tests do not run R8. If your change touches YouTube parsing, album pages, or Home mixes, also check a release build on a phone. CI skips its smoke test of the release APK on pull requests. To run it on a branch of this repository, use `gh workflow run ci.yml --ref <branch>`.
 
 ## License
 
