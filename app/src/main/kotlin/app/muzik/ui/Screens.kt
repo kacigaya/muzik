@@ -1775,7 +1775,7 @@ private fun MixSkeleton() {
 private val PICK_BONES = listOf(0.72f, 0.56f, 0.64f)
 
 @Composable
-private fun SongSkeleton(widths: List<Float>) {
+private fun SongSkeleton(widths: List<Float>, numbered: Boolean = false) {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
     Skeleton(stringResource(R.string.loading)) {
         Column {
@@ -1785,7 +1785,15 @@ private fun SongSkeleton(widths: List<Float>) {
                     supportingContent = {
                         BoneLine(LocalTextStyle.current) { Bone(Modifier.fillMaxWidth(0.5f).height(12.dp), color = bone) }
                     },
-                    leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
+                    leadingContent = {
+                        if (numbered) {
+                            Box(Modifier.widthIn(min = 24.dp * LocalDensity.current.fontScale), contentAlignment = Alignment.Center) {
+                                Bone(Modifier.size(12.dp, 16.dp), color = bone)
+                            }
+                        } else {
+                            Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp)))
+                        }
+                    },
                     trailingContent = { Box(Modifier.size(48.dp)) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 )
@@ -2688,7 +2696,7 @@ private fun CollectionScreen(
                                 PlayExtra(R.drawable.ic_download, "Download all", enabled = false) {}
                             }
                         }
-                        full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
+                        full("songs-loading") { SongSkeleton(TOP_SONG_BONES, numbered = collection.kind == CollectionKind.ALBUM) }
                     }
                     is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openCollection(collection) } }
                     is Loadable.Ready -> {
