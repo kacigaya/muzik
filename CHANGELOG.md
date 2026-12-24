@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.5.0
+
+- Songs sit directly on the page without gray cards, so the covers stand out. Play is the only filled button above a list.
+- The playing song has a bold title. On an album, moving bars replace its track number.
+- Suggested for you changes more often. Songs that Home showed and you did not play move down.
+- Home can show a mix for the time of day, once Muzik knows what you play at that time.
+- If you skip an artist twice in one session, Autoplay and Start radio play that artist later.
+- Settings > Suggestions has a Suggestion stats sheet. It shows which suggestions you play, and it lets you choose the ranking method. The data stays on your phone.
+- The Light theme stays light when Expanded dark theme is on in Android 16 and later.
+
+Requires Android 8.0 or later. Install `muzik-2.5.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.4.2
 
 - Muzik no longer skips songs by itself. If a song fails, Muzik retries it once, then stops on it. If the song is not available, the Play button plays the next song.
