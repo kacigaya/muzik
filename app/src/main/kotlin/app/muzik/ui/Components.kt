@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -113,7 +114,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import kotlinx.coroutines.delay
@@ -126,11 +126,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size as GeometrySize
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.sin
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -247,12 +243,8 @@ fun Pick.reason(inMix: Track? = null): String? = when {
 }
 
 @Composable
-private fun ReasonChip(pick: Pick, reason: String, playing: Boolean, newArtist: Boolean) {
-    val container = when {
-        playing -> MaterialTheme.colorScheme.surfaceContainerLowest
-        newArtist -> MaterialTheme.colorScheme.tertiaryContainer
-        else -> MaterialTheme.colorScheme.secondaryContainer
-    }
+private fun ReasonChip(pick: Pick, reason: String, newArtist: Boolean) {
+    val container = if (newArtist) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer
     val covers = if (newArtist) emptyList() else pick.mixes.take(3)
     Row(
         Modifier.padding(top = 6.dp).background(container, CircleShape)
@@ -268,7 +260,7 @@ private fun ReasonChip(pick: Pick, reason: String, playing: Boolean, newArtist: 
         Text(
             reason,
             style = MaterialTheme.typography.labelMedium,
-            color = if (newArtist && !playing) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+            color = if (newArtist) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -336,7 +328,6 @@ fun TrackRow(
     paused: Boolean = false,
     onRemove: (() -> Unit)? = null,
     removeLabel: String = "Remove",
-    shape: Shape? = null,
     modifier: Modifier = Modifier,
     pick: Pick? = null,
     mix: Track? = null,
@@ -357,12 +348,7 @@ fun TrackRow(
     }.joinToString(" · ")
     val motion = MaterialTheme.motionScheme
     val scheme = MaterialTheme.colorScheme
-    val idle = if (shape != null) scheme.surfaceContainer else scheme.surface
-    val container by animateColorAsState(if (playing) scheme.secondaryContainer else idle, motion.defaultEffectsSpec(), label = "row color")
-    val headline by animateColorAsState(if (playing) scheme.onSecondaryContainer else scheme.onSurface, motion.defaultEffectsSpec(), label = "headline color")
-    val supporting by animateColorAsState(if (playing) scheme.onSecondaryContainer else scheme.onSurfaceVariant, motion.defaultEffectsSpec(), label = "supporting color")
-    val inset by animateDpAsState(if (playing && shape == null) 8.dp else 0.dp, motion.defaultSpatialSpec(), label = "row inset")
-    val corner by animateDpAsState(if (playing && shape == null) 20.dp else 0.dp, motion.defaultSpatialSpec(), label = "row corner")
+    val headline by animateColorAsState(if (playing) scheme.primary else scheme.onSurface, motion.defaultEffectsSpec(), label = "headline color")
     val haptics = LocalHapticFeedback.current
     val swipe = rememberSwipeToDismissBoxState()
     val scope = rememberCoroutineScope()
@@ -381,8 +367,7 @@ fun TrackRow(
             }
         },
         modifier = modifier
-            .padding(horizontal = if (shape != null) 16.dp else 0.dp)
-            .clip(shape ?: InsetRowShape(inset.coerceAtLeast(0.dp), corner.coerceAtLeast(0.dp)))
+            .clip(RectangleShape)
             .thresholdHaptics { swipe.targetValue != SwipeToDismissBoxValue.Settled },
         enableDismissFromEndToStart = false,
         onDismiss = {
@@ -404,23 +389,23 @@ fun TrackRow(
             supportingContent = {
                 Column(dim) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (liked) Icon(painterResource(R.drawable.ic_favorite), "Liked", Modifier.size(16.dp), tint = if (playing) supporting else scheme.primary)
+                        if (liked) Icon(painterResource(R.drawable.ic_favorite), "Liked", Modifier.size(16.dp), tint = scheme.primary)
                         when (download) {
                             DownloadState.DONE -> Icon(painterResource(R.drawable.ic_download_done), "Downloaded", Modifier.size(16.dp))
                             DownloadState.QUEUED -> DownloadRing(downloadInfo.value.progress[track.id] ?: 0f)
-                            DownloadState.FAILED -> Icon(painterResource(R.drawable.ic_error), "Download failed", Modifier.size(16.dp), tint = if (playing) supporting else scheme.error)
+                            DownloadState.FAILED -> Icon(painterResource(R.drawable.ic_error), "Download failed", Modifier.size(16.dp), tint = scheme.error)
                             null -> Unit
                         }
                         Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (pick != null && reason != null) ReasonChip(pick, reason, playing, newArtist = mix == null && pick.newArtist)
+                    if (pick != null && reason != null) ReasonChip(pick, reason, newArtist = mix == null && pick.newArtist)
                 }
             },
             leadingContent = {
                 if (number != null) {
-                    Box(dim.size(40.dp), contentAlignment = Alignment.Center) {
-                        if (!playing) Text("$number", style = MaterialTheme.typography.titleMedium, color = supporting)
-                        PlayingBars(playing, paused, Modifier.matchParentSize().clip(CircleShape))
+                    Box(dim.widthIn(min = 24.dp * LocalDensity.current.fontScale), contentAlignment = Alignment.Center) {
+                        if (!playing) Text("$number", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                        PlayingBars(playing, paused, Modifier.size(24.dp), onCover = false)
                     }
                 } else {
                     Box(dim) {
@@ -437,7 +422,7 @@ fun TrackRow(
                     }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
                 }
             },
-            colors = ListItemDefaults.colors(containerColor = container, headlineColor = headline, supportingColor = supporting, trailingIconColor = supporting),
+            colors = ListItemDefaults.colors(containerColor = scheme.surface, headlineColor = headline),
             modifier = Modifier
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { if (playing) stateDescription = if (paused) "Paused" else "Playing" },
@@ -492,13 +477,6 @@ fun TrackRow(
     }
 }
 
-private data class InsetRowShape(val inset: Dp, val corner: Dp) : Shape {
-    override fun createOutline(size: GeometrySize, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
-        val x = inset.toPx()
-        Outline.Rounded(RoundRect(x, 0f, size.width - x, size.height, CornerRadius(corner.toPx())))
-    }
-}
-
 internal const val ANIMATION_FRAME_MS = 25L
 
 internal suspend fun awaitMotion(): Boolean {
@@ -509,7 +487,7 @@ internal suspend fun awaitMotion(): Boolean {
 }
 
 @Composable
-private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier) {
+private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier, onCover: Boolean = true) {
     val motion = MaterialTheme.motionScheme
     val shown by animateFloatAsState(if (playing) 1f else 0f, motion.defaultEffectsSpec(), label = "bars fade")
     val level by animateFloatAsState(if (playing && !paused) 1f else 0f, motion.defaultSpatialSpec(), label = "bars level")
@@ -526,8 +504,9 @@ private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier) {
     }
     if (shown <= 0f) return
     val scrim = MaterialTheme.colorScheme.scrim
+    val color = if (onCover) Color.White else MaterialTheme.colorScheme.primary
     Canvas(modifier) {
-        drawRect(scrim.copy(alpha = 0.45f * shown))
+        if (onCover) drawRect(scrim.copy(alpha = 0.45f * shown))
         val bar = 4.dp.toPx()
         val gap = 3.dp.toPx()
         val max = 20.dp.toPx()
@@ -535,7 +514,7 @@ private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier) {
             val wave = (sin(time.longValue * speed + phase) + 1f) / 2f
             val height = (bar + (max - bar) * wave * level).coerceAtLeast(bar)
             val x = center.x + (index - 1) * (bar + gap) - bar / 2
-            drawRoundRect(Color.White.copy(alpha = shown), Offset(x, center.y - height / 2), GeometrySize(bar, height), CornerRadius(bar / 2))
+            drawRoundRect(color.copy(alpha = shown), Offset(x, center.y - height / 2), GeometrySize(bar, height), CornerRadius(bar / 2))
         }
     }
 }

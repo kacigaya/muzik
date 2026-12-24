@@ -153,7 +153,6 @@ private fun TopSongs(from: Int = 0) {
                     playing = false,
                     actions = artistActions,
                     onClick = {},
-                    shape = segmentShape(index, artistSongs.size),
                 )
             }
         }
@@ -202,7 +201,7 @@ private fun ScrolledPage() {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 2.dp)) {
                 artistSongs.forEachIndexed { index, track ->
                     if (index >= 2) {
-                        TrackRow(track, false, if (index == 2) DownloadState.DONE else null, index == 3, artistActions, {}, shape = segmentShape(index, artistSongs.size))
+                        TrackRow(track, false, if (index == 2) DownloadState.DONE else null, index == 3, artistActions, {})
                     }
                 }
             }
@@ -210,7 +209,7 @@ private fun ScrolledPage() {
             SectionHeading("Singles")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 listOf(artistSongs[3], artistSongs[0]).forEachIndexed { index, track ->
-                    TrackRow(track.copy(id = "dddddddddd$index"), false, null, false, artistActions, {}, shape = segmentShape(index, 2))
+                    TrackRow(track.copy(id = "dddddddddd$index"), false, null, false, artistActions, {})
                 }
             }
         }

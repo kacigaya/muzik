@@ -800,7 +800,6 @@ private fun LazyGridScope.tracks(
     onRemove: ((Track) -> Unit)? = null,
     removeLabel: String = "Remove",
     limit: Int = tracks.size,
-    grouped: Boolean = false,
     numbered: Boolean = false,
     owner: String? = null,
 ) {
@@ -812,8 +811,6 @@ private fun LazyGridScope.tracks(
             paused = paused,
             onRemove = onRemove?.let { { it(track) } },
             removeLabel = removeLabel,
-            shape = if (grouped) segmentShape(index, shown.size) else null,
-            modifier = if (grouped) Modifier.padding(bottom = 2.dp) else Modifier,
             number = if (numbered) index + 1 else null,
             showArtist = !numbered || track.artist != owner,
         )
@@ -1055,8 +1052,6 @@ private fun SearchResultList(
                             track, track.id in liked, downloads[track.id], track.id == current, actions,
                             onClick = { model.play(downloadMatches, index, source = PlaySource.SEARCH) },
                             paused = paused,
-                            shape = segmentShape(index, downloadMatches.size),
-                            modifier = Modifier.padding(bottom = 2.dp),
                         )
                     }
                 }
@@ -1210,13 +1205,12 @@ private fun SongGroup(
     limit: Int = songs.size,
 ) {
     val shown = songs.drop(skip).take(limit)
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column {
         shown.forEachIndexed { index, track ->
             TrackRow(
                 track, track.id in liked, downloads[track.id], track.id == currentId, actions,
                 onClick = { model.play(songs, skip + index, source = source) },
                 paused = paused,
-                shape = segmentShape(index, shown.size),
             )
         }
     }
@@ -1458,11 +1452,28 @@ private fun TopResultCard(top: TopResult, onPlay: (() -> Unit)?, onSecond: (() -
                 }
             }
             if (onPlay != null && onSecond != null) {
-                PlayButtons(
-                    onPlay, onSecond,
-                    secondLabel = if (song) "Play next" else "Shuffle",
-                    secondIcon = if (song) R.drawable.ic_queue_play_next else R.drawable.ic_shuffle,
-                )
+                val height = ButtonDefaults.MediumContainerHeight
+                val label = ButtonDefaults.textStyleFor(height)
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth().width(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PlayButton(onPlay, Modifier.weight(1f))
+                    FilledTonalButton(
+                        onSecond,
+                        modifier = Modifier.weight(1f).heightIn(height),
+                        shapes = ButtonDefaults.shapes(),
+                        contentPadding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true),
+                    ) {
+                        Icon(painterResource(if (song) R.drawable.ic_queue_play_next else R.drawable.ic_shuffle), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                        Text(
+                            if (song) "Play next" else "Shuffle",
+                            Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)),
+                            style = label,
+                            autoSize = WholeWords(label.fontSize, 12.sp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -1563,7 +1574,7 @@ private fun HomeScreen(
                             }
                         }
                         if (picks.isEmpty()) full("suggestions-empty") { Message("No suggestions yet.") }
-                        else picks(model, picks, null, liked, downloads, player.current?.id, !player.playing, actions, "suggested", PlaySource.SUGGESTION, grouped = false, more = more)
+                        else picks(model, picks, null, liked, downloads, player.current?.id, !player.playing, actions, "suggested", PlaySource.SUGGESTION, more = more)
                     }
                 }
                 sectionTitle("Recently played")
@@ -1649,7 +1660,6 @@ private fun LazyGridScope.picks(
     actions: TrackActions,
     keyPrefix: String,
     source: PlaySource,
-    grouped: Boolean = true,
     more: List<Track> = emptyList(),
 ) {
     val tracks = picks.map { it.track } + more
@@ -1658,8 +1668,6 @@ private fun LazyGridScope.picks(
             pick.track, pick.track.id in liked, downloads[pick.track.id], pick.track.id == currentId, actions,
             onClick = { model.play(tracks, index, source = source) },
             paused = paused,
-            shape = if (grouped) segmentShape(index, picks.size) else null,
-            modifier = if (grouped) Modifier.padding(bottom = 2.dp) else Modifier,
             pick = pick,
             mix = mix,
         )
@@ -1771,7 +1779,7 @@ private fun SongSkeleton(widths: List<Float>) {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
     Skeleton(stringResource(R.string.loading)) {
         Column {
-            widths.forEachIndexed { index, width ->
+            widths.forEach { width ->
                 ListItem(
                     headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(Modifier.fillMaxWidth(width).height(16.dp), color = bone) } },
                     supportingContent = {
@@ -1779,8 +1787,7 @@ private fun SongSkeleton(widths: List<Float>) {
                     },
                     leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
                     trailingContent = { Box(Modifier.size(48.dp)) },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    modifier = Modifier.padding(bottom = 2.dp).padding(horizontal = 16.dp).clip(segmentShape(index, widths.size)),
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 )
             }
         }
@@ -2467,7 +2474,7 @@ private fun TrackListScreen(
                 if (busy.isNotEmpty()) {
                     sectionTitle("In progress")
                     full("download-bar") { DownloadBar(info, "Downloads") }
-                    tracks(model, busy, liked, states, player.current?.id, !player.playing, actions, "busy", PlaySource.LIBRARY, grouped = true)
+                    tracks(model, busy, liked, states, player.current?.id, !player.playing, actions, "busy", PlaySource.LIBRARY)
                 }
                 if (failed.isNotEmpty()) {
                     full("failed-title") {
@@ -2486,12 +2493,12 @@ private fun TrackListScreen(
                             }, shapes = ButtonDefaults.shapes()) { Text("Retry all") }
                         }
                     }
-                    tracks(model, failed, liked, states, player.current?.id, !player.playing, actions, "failed", PlaySource.LIBRARY, grouped = true)
+                    tracks(model, failed, liked, states, player.current?.id, !player.playing, actions, "failed", PlaySource.LIBRARY)
                 }
                 if (tracks.isEmpty()) return@LazyVerticalGrid
                 if (busy.isNotEmpty() || failed.isNotEmpty()) sectionTitle("Downloaded")
                 full("sort") { SortButtons(sort) { sort = it } }
-                tracks(model, sorted, liked, states, player.current?.id, !player.playing, actions, "list", PlaySource.LIBRARY, grouped = true)
+                tracks(model, sorted, liked, states, player.current?.id, !player.playing, actions, "list", PlaySource.LIBRARY)
             }
         }
     }
@@ -2546,40 +2553,42 @@ private fun SortButtons(sort: SongSort, onSort: (SongSort) -> Unit) {
 }
 
 @Composable
+private fun PlayButton(onPlay: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val height = ButtonDefaults.MediumContainerHeight
+    val label = ButtonDefaults.textStyleFor(height)
+    Button(
+        onPlay,
+        modifier = modifier.heightIn(height),
+        enabled = enabled,
+        shapes = ButtonDefaults.shapes(),
+        contentPadding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true),
+    ) {
+        Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+        Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
+    }
+}
+
+@Composable
 private fun PlayButtons(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     enabled: Boolean = true,
     loading: Boolean = false,
-    secondLabel: String = "Shuffle",
-    secondIcon: Int = R.drawable.ic_shuffle,
-    extra: (@Composable () -> Unit)? = null,
+    extra: @Composable () -> Unit = {},
 ) {
-    val height = ButtonDefaults.MediumContainerHeight
-    val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
-    val label = ButtonDefaults.textStyleFor(height)
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
     val face = Modifier.drawWithContent {
         if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
     }
     val buttons = @Composable {
-        FlowRow(
-            Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onPlay, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
-                    Icon(painterResource(R.drawable.ic_play_arrow), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-                    Text("Play", Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
-                }
-                FilledTonalButton(onShuffle, modifier = Modifier.weight(1f).heightIn(height).then(face), enabled = enabled && !loading, shapes = ButtonDefaults.shapes(), contentPadding = padding) {
-                    Icon(painterResource(secondIcon), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
-                    Text(secondLabel, Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)), style = label, autoSize = WholeWords(label.fontSize, 12.sp))
-                }
-            }
-            extra?.invoke()
+            PlayExtra(R.drawable.ic_shuffle, "Shuffle", enabled = enabled && !loading, onClick = onShuffle)
+            PlayButton(onPlay, Modifier.weight(1f, fill = false).widthIn(min = 132.dp).then(face), enabled && !loading)
+            Box(Modifier.size(ButtonDefaults.MediumContainerHeight)) { extra() }
         }
     }
     if (loading) Skeleton(stringResource(R.string.loading)) { buttons() } else buttons()
@@ -2589,10 +2598,15 @@ private fun PlayButtons(
 private fun PlayExtra(icon: Int, label: String, enabled: Boolean = true, menu: Boolean = false, onClick: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     WithTooltip(label) {
-        FilledTonalIconButton({
-            if (menu) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-            onClick()
-        }, modifier = Modifier.size(ButtonDefaults.MediumContainerHeight), enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+        IconButton(
+            {
+                if (menu) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                onClick()
+            },
+            modifier = Modifier.size(ButtonDefaults.MediumContainerHeight),
+            enabled = enabled,
+            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        ) {
             Icon(painterResource(icon), label)
         }
     }
@@ -2671,7 +2685,7 @@ private fun CollectionScreen(
                     Loadable.Idle, Loadable.Loading -> {
                         full("actions-loading") {
                             PlayButtons({}, {}, loading = true) {
-                                Box(Modifier.size(ButtonDefaults.MediumContainerHeight).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
+                                PlayExtra(R.drawable.ic_download, "Download all", enabled = false) {}
                             }
                         }
                         full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
@@ -2706,7 +2720,7 @@ private fun CollectionScreen(
                         if (tracks.isEmpty()) full("empty") { Message("This collection has no playable tracks.") }
                         tracks(
                             model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "collection", PlaySource.COLLECTION,
-                            grouped = true, numbered = collection.kind == CollectionKind.ALBUM, owner = collection.owner,
+                            numbered = collection.kind == CollectionKind.ALBUM, owner = collection.owner,
                         )
                     }
                 }
@@ -2953,7 +2967,7 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
             if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") }
             tracks(
                 model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "playlist", PlaySource.LIBRARY,
-                onRemove = { model.removeFromPlaylist(id, it) }, removeLabel = "Remove from playlist", grouped = true,
+                onRemove = { model.removeFromPlaylist(id, it) }, removeLabel = "Remove from playlist",
             )
         }
     }
