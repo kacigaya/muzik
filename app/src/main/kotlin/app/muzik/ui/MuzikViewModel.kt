@@ -604,8 +604,13 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         refreshRecommendations()
     }
 
+    private val _stats = MutableStateFlow<SuggestionStats?>(null)
+    val stats: StateFlow<SuggestionStats?> = _stats.asStateFlow()
+
     suspend fun suggestionStats() =
         SuggestionStats(dao.hitRateByReason(), dao.hitRateByFusion(), dao.sourceStats(System.currentTimeMillis() - SHOW_KEEP_MS))
+
+    fun loadStats() = viewModelScope.launch { _stats.value = suggestionStats() }
 
     fun setThemeMode(mode: ThemeMode) {
         appearance.edit { putString(THEME_MODE, mode.name) }

@@ -28,7 +28,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -144,7 +144,8 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SuggestionStatsSheet(model: MuzikViewModel, onDismiss: () -> Unit) {
-    val stats by produceState<SuggestionStats?>(null) { value = model.suggestionStats() }
+    val stats by model.stats.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { model.loadStats() }
     val fusion by model.fusion.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

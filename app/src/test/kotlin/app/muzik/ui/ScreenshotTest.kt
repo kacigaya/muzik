@@ -789,7 +789,9 @@ class ScreenshotTest : ScreenshotCase() {
             app.dao.recordPlay(mixSongs[2], source = PlaySource.SUGGESTION)
         }
         compose.onNodeWithText("Suggestion stats").performSemanticsAction(SemanticsActions.OnClick)
-        awaitRoom { compose.onAllNodesWithText("You liked it: 1 of 2 songs played (50%), shown 2 times").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Ranking method (experimental)").fetchSemanticsNodes().isNotEmpty() }
+        awaitRoom { model.stats.value?.reasons?.size == 2 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("You liked it: 1 of 2 songs played (50%), shown 2 times").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Suggested for you: 1 play, 0 skipped").assertExists()
         capture("suggestion_stats", wholeScreen = true)
     }
