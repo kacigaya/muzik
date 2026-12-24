@@ -3,7 +3,20 @@ name: Pages
 on:
   push:
     branches: [main]
+    paths:
+      - site/**
+      - assets/logo.svg
+      - tools/audit_dependencies.mjs
+      - .github/workflows/pages.yml
   pull_request:
+    paths:
+      - site/**
+      - assets/logo.svg
+      - tools/audit_dependencies.mjs
+      - .github/workflows/pages.yml
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +28,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-26.04
     defaults:
       run:

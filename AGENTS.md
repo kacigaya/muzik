@@ -19,7 +19,7 @@ Muzik is a standalone Android app. It searches, streams, and downloads YouTube M
 ./gradlew :app:assembleDebug       # debug APK
 ```
 
-CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pull requests. A failed run uploads reports and screenshot differences. A separate job builds the R8 release APK and its instrumentation APK with a throwaway key. A manual run (`gh workflow run ci.yml --ref <branch>`) also uploads that APK and its R8 mapping as the `muzik-release-apk` artifact; use it to measure the APK size (`apkanalyzer dex packages --proguard-mappings mapping.txt app-release.apk`). The scheduled job at 04:17 UTC uses live YouTube instead of fixtures.
+CI (`.github/workflows/ci.yml`) runs all three on each push to `main` and on pull requests. A failed run uploads reports and screenshot differences. A separate job, `smoke`, builds the R8 release APK and its instrumentation APK with a throwaway key and runs `tools/smoke.sh` on an emulator. It skips pull requests and runs on pushes to `main`, on the schedule, and on manual runs. To check R8 before a merge, start a manual run on the branch. A manual run (`gh workflow run ci.yml --ref <branch>`) also uploads that APK and its R8 mapping as the `muzik-release-apk` artifact; use it to measure the APK size (`apkanalyzer dex packages --proguard-mappings mapping.txt app-release.apk`). The scheduled job at 04:17 UTC uses live YouTube instead of fixtures.
 
 ## Layout
 
@@ -178,10 +178,11 @@ With the four signing variables set, run `./gradlew -Pmuzik.testBuildType=releas
 
 ## Releases
 
-- Pushing a tag `vX.Y.Z` (or `vX.Y.Z-alpha.N`) runs `.github/workflows/release.yml`. It checks that `versionName` in `app/build.gradle.kts` is `X.Y.Z` and that `CHANGELOG.md` has a `## X.Y.Z` section. It then runs tests and lint, builds `:app:assembleRelease`, and runs `tools/smoke.sh` before it checks the certificate (SHA-256 `4583a987938443a2c93bbcd93dfbc766464d380c4de068fcb1ae68d6212018f9`). Finally it publishes `muzik-X.Y.Z.apk` and `SHA256SUMS.txt`. A `v0.*` tag or a tag with a suffix makes a pre-release. The changelog section becomes the release notes.
+- Pushing a tag `vX.Y.Z` (or `vX.Y.Z-alpha.N`) runs `.github/workflows/release.yml`. It checks that `versionName` in `app/build.gradle.kts` is `X.Y.Z` and that `CHANGELOG.md` has a `## X.Y.Z` section. It then waits up to 30 minutes for the push run of `ci.yml` on `main` for the tagged commit, and stops unless that run ends with `success`. The release does not run tests or lint again. It builds `:app:assembleRelease`, and runs `tools/smoke.sh` before it checks the certificate (SHA-256 `4583a987938443a2c93bbcd93dfbc766464d380c4de068fcb1ae68d6212018f9`). Finally it publishes `muzik-X.Y.Z.apk` and `SHA256SUMS.txt`. A `v0.*` tag or a tag with a suffix makes a pre-release. The changelog section becomes the release notes.
+- Tag only a commit that was the last one in its push to `main`, because CI runs once per push. A newer push to `main` cancels a CI run in progress, so wait for CI before you push again. If the CI run failed or was cancelled, re-run it, then re-run the release.
 - Raise `versionCode` for every release. Android refuses an update with the same or a lower code.
 - The release key is a PKCS12 keystore with the alias `muzik` and the subject `CN=Muzik`, valid until 2056. The repository secrets `MUZIK_KEYSTORE_BASE64`, `MUZIK_KEYSTORE_PASSWORD`, `MUZIK_KEY_ALIAS`, and `MUZIK_KEY_PASSWORD` hold it. The local copy and its password file are outside the repository, in `~/.config/muzik/`. Losing the key means users must uninstall before they can update.
 
 ## Website
 
-`site/` is the landing page for the app (Next.js, static export to GitHub Pages). It has its own `AGENTS.md`. `.github/workflows/pages.yml` runs `tools/audit_dependencies.mjs` from `site/`, so keep that script.
+`site/` is the landing page for the app (Next.js, static export to GitHub Pages). It has its own `AGENTS.md`. `.github/workflows/pages.yml` runs `tools/audit_dependencies.mjs` from `site/`, so keep that script. The workflow runs only when `site/`, `assets/logo.svg`, that script, or the workflow itself changes, after a successful Release run, and on manual runs. If the site build starts to read another file outside `site/`, add it to both `paths` lists. After you edit or delete a release by hand, run `gh workflow run pages.yml`.
