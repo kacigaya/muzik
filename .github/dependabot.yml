@@ -18,8 +18,3 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-  - package-ecosystem: "gitsubmodule"
-    assignees: ["kacigaya"]
-    directory: "/"
-    schedule:
-      interval: "weekly"

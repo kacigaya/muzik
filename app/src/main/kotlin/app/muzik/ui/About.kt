@@ -61,7 +61,7 @@ internal fun AboutPage(onBack: () -> Unit, openText: (LicenseTextKey) -> Unit, o
     ) {
         item(key = "developer") {
             SettingsGroup(title = stringResource(R.string.about_developer)) {
-                AboutDeveloperRow(stringResource(R.string.developer_name), stringResource(R.string.developer_profile), open, { openLink(context, DEVELOPER_URL) })
+                AboutDeveloperRow(stringResource(R.string.developer_name), stringResource(R.string.developer_profile), painterResource(R.drawable.developer_avatar), open, { openLink(context, DEVELOPER_URL) })
             }
         }
         item(key = "credits") {
