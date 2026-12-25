@@ -48,10 +48,8 @@ Download `muzik-<version>.apk` from the [newest release](https://github.com/kaci
 
 Requirements: JDK 21 and the Android SDK with platform `android-37.2` and build-tools `36.0.0`. Set `sdk.dir` in `local.properties`, or set `ANDROID_HOME`.
 
-The shared design system [kit](https://github.com/kacigaya/kit) is a Git submodule, so clone with `--recursive` (or run `git submodule update --init` in an existing clone). kit builds with its own `local.properties`: copy yours into `kit/`, or set `ANDROID_HOME`.
-
 ```sh
-git clone --recursive https://github.com/kacigaya/muzik.git
+git clone https://github.com/kacigaya/muzik.git
 cd muzik
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
