@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kit.ui.Choice
 import app.kit.ui.ChoiceButtons
+import app.kit.ui.KitScreen
 import app.kit.ui.SettingsGroup
 import app.kit.ui.SettingsRow
 import androidx.compose.ui.res.stringResource
@@ -59,69 +61,83 @@ import kotlin.math.roundToInt
 private val STAT_LABELS = MixReason.entries.associate { it.name to it.label } + Fusion.entries.associate { it.name to it.label } + (NEW_ARTIST_REASON to "New artist")
 
 @Composable
-internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
+internal fun SuggestionSettings(model: MuzikViewModel, onBack: () -> Unit) {
     val learnFromSkips by model.learnFromSkips.collectAsStateWithLifecycle()
     val newArtists by model.newArtists.collectAsStateWithLifecycle()
     val hidden by model.hidden.collectAsStateWithLifecycle()
     var clearing by rememberSaveable { mutableStateOf(false) }
     var stats by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
-    Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp + LocalMiniPlayerInset.current)) {
-        SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
-            val toggle = { on: Boolean, set: (Boolean) -> Unit ->
-                haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                set(on)
+    KitScreen(
+        stringResource(R.string.suggestions),
+        painterResource(R.drawable.ic_arrow_back),
+        stringResource(R.string.back),
+        onBack,
+        kitPage(),
+        contentPadding = kitPadding(),
+    ) {
+        item(key = "learning") {
+            SettingsGroup {
+                val toggle = { on: Boolean, set: (Boolean) -> Unit ->
+                    haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                    set(on)
+                }
+                SettingsRow(stringResource(R.string.learn_from_skips), summary = stringResource(R.string.learn_from_skips_summary), index = 0, count = 2, checked = learnFromSkips, onCheckedChange = { toggle(it, model::setLearnFromSkips) })
+                SettingsRow(stringResource(R.string.new_artists), summary = stringResource(R.string.new_artists_summary), index = 1, count = 2, checked = newArtists, onCheckedChange = { toggle(it, model::setNewArtists) })
             }
-            SettingsRow(stringResource(R.string.learn_from_skips), summary = stringResource(R.string.learn_from_skips_summary), index = 0, count = 2, checked = learnFromSkips, onCheckedChange = { toggle(it, model::setLearnFromSkips) })
-            SettingsRow(stringResource(R.string.new_artists), summary = stringResource(R.string.new_artists_summary), index = 1, count = 2, checked = newArtists, onCheckedChange = { toggle(it, model::setNewArtists) })
         }
-        Text(
-            "Hidden",
-            style = MaterialTheme.typography.titleLargeEmphasized,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
-        )
-        if (hidden.isEmpty()) {
+        item(key = "hidden") {
             Text(
-                "Songs you mark as not interested, and artists you see less of, appear here.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                "Hidden",
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                modifier = Modifier.padding(bottom = 8.dp).semantics { heading() },
             )
+            if (hidden.isEmpty()) {
+                Text(
+                    "Songs you mark as not interested, and artists you see less of, appear here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                hidden.forEachIndexed { index, item ->
+                    val artist = item.kind == HiddenKind.ARTIST
+                    ListItem(
+                        headlineContent = { Text(item.title, style = MaterialTheme.typography.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = {
+                            Text(if (artist) "Suggest less" else "Not interested · ${item.subtitle}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        leadingContent = { Artwork(item.thumbnail, 48.dp, shape = if (artist) CircleShape else artworkShape(48.dp)) },
+                        trailingContent = {
+                            WithTooltip("Show again") { IconButton({
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                model.unhide(item)
+                            }) { Icon(painterResource(R.drawable.ic_close), "Show ${item.title} again") } }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        modifier = Modifier.clip(segmentShape(index, hidden.size)),
+                    )
+                }
+            }
         }
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            hidden.forEachIndexed { index, item ->
-                val artist = item.kind == HiddenKind.ARTIST
-                ListItem(
-                    headlineContent = { Text(item.title, style = MaterialTheme.typography.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = {
-                        Text(if (artist) "Suggest less" else "Not interested · ${item.subtitle}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    leadingContent = { Artwork(item.thumbnail, 48.dp, shape = if (artist) CircleShape else artworkShape(48.dp)) },
-                    trailingContent = {
-                        WithTooltip("Show again") { IconButton({
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            model.unhide(item)
-                        }) { Icon(painterResource(R.drawable.ic_close), "Show ${item.title} again") } }
-                    },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    modifier = Modifier.clip(segmentShape(index, hidden.size)),
+        item(key = "note") {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(painterResource(R.drawable.ic_info), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Muzik ranks suggestions on this phone. YouTube only sees the songs Muzik asks it to build mixes from.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(painterResource(R.drawable.ic_info), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                "Muzik ranks suggestions on this phone. YouTube only sees the songs Muzik asks it to build mixes from.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        item(key = "actions") {
+            TextButton(
+                { clearing = true },
+                Modifier.offset(x = (-12).dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text("Clear skip history") }
+            TextButton({ stats = true }, Modifier.offset(x = (-12).dp)) { Text("Suggestion stats") }
         }
-        TextButton(
-            { clearing = true },
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-        ) { Text("Clear skip history") }
-        TextButton({ stats = true }, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) { Text("Suggestion stats") }
     }
     if (stats) SuggestionStatsSheet(model) { stats = false }
     if (clearing) {
