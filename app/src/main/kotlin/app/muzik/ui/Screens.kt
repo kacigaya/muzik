@@ -2207,7 +2207,9 @@ private fun LazyGridScope.artistSection(title: String, top: Dp = 20.dp) = full("
 }
 
 private fun LazyGridScope.artistSkeleton() {
-    full("actions-loading") { PlayButtons({}, {}, loading = true) }
+    full("actions-loading") {
+        PlayButtons({}, {}, loading = true) { PlayExtra(R.drawable.ic_notifications_outline, "Follow", enabled = false) {} }
+    }
     artistSection("Top songs", top = 8.dp)
     full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
     artistSection("Albums")
