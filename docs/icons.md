@@ -112,6 +112,9 @@ The logo is the original outline note, made bolder: `M4,18a4,4 0,1 0,8 0a4,4 0,1
 - `lyrics` is a speech bubble with a note. A drawing of plain text lines looked too much like `queue_music` in the player's bottom row.
 - Lint's `VectorPath` check flags paths over about 1,000 characters (the old 2.0 icons raised no warning). `soft()` on a boolean result of curves can make 3,000 or more. `bedtime` has only convex tips, so it uses `off(off(shape, -0.6), 0.6)`, which keeps it at 420 characters. `path.simplify()` was tried and bent the curves.
 - `refresh` is two lines: the arc `M20 12A8 8 0 1 1 18.78 7.76` and the arrow corner `M20 3.4V7.8H15.6`. Play shows it after a playback failure.
+- `contrast` (System theme), `light_mode`, and `bedtime` (Dark theme) appear together in the theme picker. `contrast` is a disc with its right half cut out and a 2.2 wall. `light_mode` is a disc of radius 4.6 and eight rays.
+- `palette` is a hand-written path with four holes. `soft()` made its path 2,400 characters long.
+- `expand_more` is `chevron_right` turned down and centered, because kit rotates it by 180 degrees when a menu or a row opens.
 - `settings` is a soft 8-tooth gear. Narrow teeth read as a sprocket at 24dp.
 - `add_to_queue` (list and plus), `queue_play_next` (list and play), and `playlist_add` (playlist frame and plus) must stay different, because they appear together in the song menu.
 - `arrow_back` and `queue_music` keep `autoMirrored`, as the Material icons they replaced had it.

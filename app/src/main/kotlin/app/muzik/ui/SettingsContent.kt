@@ -1,7 +1,6 @@
 package app.muzik.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -39,13 +38,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.kit.theme.ThemeMode
 import app.kit.ui.DynamicColorRow
-import app.kit.update.LastCheck
-import app.kit.update.UpdateCheckRow
 import app.kit.ui.SettingsGroup
 import app.kit.ui.SettingsRow
 import app.kit.ui.ThemePicker
 import app.kit.ui.dynamicColorAvailable
-import app.muzik.BuildConfig
 import app.muzik.R
 
 private val GROUP = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)
@@ -56,6 +52,7 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
     val newArtists by model.newArtists.collectAsStateWithLifecycle()
     val hidden by model.hidden.collectAsStateWithLifecycle()
     val backup by model.backup.collectAsStateWithLifecycle()
+    val updateState by model.updates.state.collectAsStateWithLifecycle()
     val updateCheck by model.updates.lastCheck.collectAsStateWithLifecycle()
     val themeMode by model.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by model.dynamicColor.collectAsStateWithLifecycle()
@@ -90,6 +87,15 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
                         ThemeMode.Dark -> stringResource(R.string.theme_dark)
                     }
                 },
+                icon = {
+                    painterResource(
+                        when (it) {
+                            ThemeMode.System -> R.drawable.ic_contrast
+                            ThemeMode.Light -> R.drawable.ic_light_mode
+                            ThemeMode.Dark -> R.drawable.ic_bedtime
+                        },
+                    )
+                },
                 count = count,
             )
             DynamicColorRow(
@@ -100,6 +106,7 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
                 },
                 stringResource(R.string.dynamic_color),
                 stringResource(R.string.dynamic_color_summary),
+                icon = painterResource(R.drawable.ic_palette),
                 index = 1,
                 count = count,
             )
@@ -132,23 +139,7 @@ internal fun SettingsContent(model: MuzikViewModel, modifier: Modifier, openSugg
             Note(stringResource(R.string.backup_note), R.drawable.ic_info)
         }
         SettingsGroup(GROUP, title = stringResource(R.string.about)) {
-            UpdateCheckRow(
-                stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
-                when (val check = updateCheck) {
-                    LastCheck.Never -> stringResource(R.string.update_never)
-                    LastCheck.Checking -> stringResource(R.string.update_checking)
-                    is LastCheck.Done -> stringResource(R.string.update_checked, DateUtils.getRelativeTimeSpanString(check.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS))
-                    LastCheck.Failed -> stringResource(R.string.update_check_failed)
-                },
-                checking = updateCheck == LastCheck.Checking,
-                checkLabel = stringResource(R.string.update_check),
-                checkDescription = stringResource(R.string.update_check_description),
-                checkIcon = painterResource(R.drawable.ic_download),
-                onCheck = { model.updates.check(force = true) },
-                icon = painterResource(R.drawable.ic_music_note),
-                index = 0,
-                count = 2,
-            )
+            UpdateRow(updateState, updateCheck, onCheck = { model.updates.check(force = true) }, onShow = model.updates::show, index = 0, count = 2)
             SettingsRow(stringResource(R.string.about), summary = stringResource(R.string.about_summary), icon = painterResource(R.drawable.ic_info), index = 1, count = 2, onClick = openAbout)
         }
     }
