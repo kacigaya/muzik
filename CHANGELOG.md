@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.7.0
+
+- Titles are bolder on mixes, songs, menus, dialogs, and in the mini player.
+- Home no longer shows the "Mixes on the way" card. It shows the mixes that are ready.
+- In Library, playlists and followed items sit directly on the page without gray cards.
+- On an artist page, Follow is now a bell next to Play. You can also unfollow an artist when the page does not load.
+- When you scroll down, the mini player gets smaller and shows only the cover and the controls.
+- Songs fade out at the edges when you swipe the mini player.
+- The dialog for a playlist name has a clear button and shows how many characters you can use.
+- The three dots on songs line up with the Next button of the mini player.
+
+Requires Android 8.0 or later. Install `muzik-2.7.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.6.0
 
 - An update opens in a sheet at the bottom of the screen. You can hide it, and the download continues. Settings shows the progress and opens the sheet again.
