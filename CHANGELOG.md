@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.6.0
+
+- An update opens in a sheet at the bottom of the screen. You can hide it, and the download continues. Settings shows the progress and opens the sheet again.
+- If you tap Later, the update stays in Settings.
+- About shows the Muzik logo, and its menu can check for updates.
+- You can search the open-source licenses. Tap a component to read what its license allows.
+- Settings has icons for the theme choices and for Dynamic color. Row icons have no background, and switches show a check or a cross.
+
+Requires Android 8.0 or later. Install `muzik-2.6.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.5.0
 
 - Songs sit directly on the page without gray cards, so the covers stand out. Play is the only filled button above a list.
