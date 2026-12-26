@@ -27,8 +27,8 @@ android {
         applicationId = "app.muzik"
         minSdk = 26
         targetSdk = 37
-        versionCode = 43
-        versionName = "2.6.0"
+        versionCode = 44
+        versionName = "2.7.0"
         testInstrumentationRunner = "app.muzik.data.SmokeRunner"
     }
 
