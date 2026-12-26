@@ -189,7 +189,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1499,11 +1498,7 @@ private fun HomeScreen(
     val recentRow = rememberLazyListState()
     val recentKeys = remember { RecentKeys() }
     val recentCards = remember(recent) { recent.zip(recentKeys.update(recent.map { it.id })) }
-    val atStart = remember(recent) { Snapshot.withoutReadObservation { recentRow.firstVisibleItemIndex == 0 } }
-    LaunchedEffect(recent.firstOrNull()?.id) {
-        model.loadSuggestions(recent)
-        if (atStart) recentRow.animateScrollToItem(0)
-    }
+    LaunchedEffect(recent.firstOrNull()?.id) { model.loadSuggestions(recent) }
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     Screen("", null, leading = { Logo() }, contentScroll = bar) { modifier ->
@@ -1575,6 +1570,10 @@ private fun HomeScreen(
                 }
                 sectionTitle("Recently played")
                 full("row-recent") {
+                    DisposableEffect(recentCards) {
+                        if (recentRow.firstVisibleItemIndex == 0) recentRow.requestScrollToItem(0)
+                        onDispose {}
+                    }
                     LazyRow(state = recentRow, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         itemsIndexed(recentCards, key = { _, (_, key) -> key }) { index, (track) ->
                             TrackCard(track, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recentCards.map { it.first }, index, source = PlaySource.LIBRARY) }
