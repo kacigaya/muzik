@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.7.1
+
+- When you play a song again from Recently played, its card no longer slides over the other cards.
+- A change between the light and dark themes fades.
+- Settings and Suggestions have the same page design as About. On large screens, they also have a Back button.
+- An update shows when Muzik checks the downloaded file, and when the download size is unknown.
+
+Requires Android 8.0 or later. Install `muzik-2.7.1.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.7.0
 
 - Titles are bolder on mixes, songs, menus, dialogs, and in the mini player.
