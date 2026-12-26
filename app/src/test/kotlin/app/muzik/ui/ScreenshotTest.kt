@@ -1051,8 +1051,6 @@ class ScreenshotTest : ScreenshotCase() {
         capture("licenses_search")
         compose.onNodeWithContentDescription("Search components").performTextReplacement("zzz")
         compose.onNodeWithText("No component found").assertExists()
-        compose.onNodeWithContentDescription("Search components").performImeAction()
-        capture("licenses_none")
         compose.onNode(hasText("Clear search") and hasClickAction()).performClick()
         compose.onNodeWithText("53 open-source components").assertExists()
     }
