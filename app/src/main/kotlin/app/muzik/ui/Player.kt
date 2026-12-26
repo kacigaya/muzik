@@ -234,6 +234,9 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.findRootCoordinates
 
 val MINI_PLAYER_HEIGHT = 64.dp
+val DOCKED_MINI_WIDTH = 216.dp
+private val MINI_SWIPE_FADE = 24.dp
+private val MINI_SWIPE_REACH = 120.dp
 private const val VIEW_BACK_PREVIEW = 0.35f
 private const val PLAYER_COVER_PX = 544
 private const val MORPH_TEXT_STEPS = 32
@@ -615,7 +618,7 @@ private fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, fix: Playba
             )
         }
     }
-    val titleFrom = morph.mini["title"].takeIf { state.error == null }
+    val titleFrom = morph.mini["title"].takeIf { state.error == null && morph.docked < 0.5f }
     val titleTo = morph.full["title"]
     if (titleFrom != null && titleTo != null) {
         MorphDrawn(morph, "title")
@@ -721,6 +724,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
     var dragged by remember { mutableFloatStateOf(0f) }
     var swiping by remember { mutableStateOf(false) }
     val fling = with(LocalDensity.current) { 500.dp.toPx() }
+    val reach = with(LocalDensity.current) { MINI_SWIPE_REACH.toPx() }
     val haptics = LocalHapticFeedback.current
     val positionMs = positionOf(model, state)
     val fraction = if (state.durationMs > 0) (positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
@@ -785,7 +789,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                 direction = step
                 incoming = MiniPage(target ?: now.queue.size, song)
                 pull.snapTo(0f)
-                page.snapTo((abs(dragged) / width).coerceAtMost(1f))
+                page.snapTo((abs(dragged) / maxOf(width.toFloat(), reach)).coerceAtMost(1f))
             }
         }
     }
@@ -838,11 +842,11 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                         )
                     }
                 }
-                .padding(start = 8.dp, end = 4.dp),
+                .padding(end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().onSizeChanged { width = it.width.coerceAtLeast(1) }) {
+            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().swipeFade { swipeFadeAmount(page.value, abs(pull.value) / MINI_SWIPE_FADE.toPx()) }.onSizeChanged { width = it.width.coerceAtLeast(1) }) {
                 val next = incoming
                 MiniInfo(
                     shown.track,
@@ -851,7 +855,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                     Modifier.graphicsLayer {
                         translationX = -direction * page.value * width + pull.value
                         alpha = if (next == null) 1f else 1f - 0.7f * page.value.coerceIn(0f, 1f)
-                    },
+                    }.padding(start = 8.dp),
                     Modifier.morphSlot(morph, "cover", mini = true, active = next == null),
                     Modifier.morphSlot(morph, "title", mini = true, active = next == null && state.error == null),
                 )
@@ -863,7 +867,7 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
                         Modifier.graphicsLayer {
                             translationX = direction * (1f - page.value) * width
                             alpha = 0.3f + 0.7f * page.value.coerceIn(0f, 1f)
-                        },
+                        }.padding(start = 8.dp),
                     )
                 }
             }
@@ -883,6 +887,21 @@ private fun MiniPlayer(state: PlayerState, model: MuzikViewModel, morph: SheetMo
     }
 }
 
+internal fun swipeFadeAmount(page: Float, pull: Float): Float = maxOf(minOf(page, 1f - page) / 0.12f, pull).coerceIn(0f, 1f)
+
+private fun Modifier.swipeFade(amount: Density.() -> Float) =
+    graphicsLayer { compositingStrategy = if (amount() > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+        .drawWithContent {
+            drawContent()
+            val edge = minOf(MINI_SWIPE_FADE.toPx() / size.width, 0.25f) * amount()
+            if (edge > 0f) {
+                drawRect(
+                    Brush.horizontalGradient(0f to Color.Transparent, edge to Color.Black, 1f - edge to Color.Black, 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
+
 @Composable
 private fun MiniInfo(track: Track, error: String?, morph: SheetMorph, modifier: Modifier, cover: Modifier = Modifier, titles: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -890,13 +909,13 @@ private fun MiniInfo(track: Track, error: String?, morph: SheetMorph, modifier: 
         Artwork(
             track.thumbnail,
             48.dp,
-            Modifier.padding(end = 12.dp).then(cover).graphicsLayer {
+            cover.graphicsLayer {
                 shape = RoundedCornerShape(morph.coverCorner)
                 clip = true
             },
             shape = RectangleShape,
         )
-        Column(Modifier.weight(1f).then(titles)) {
+        Column(Modifier.weight(1f).padding(start = 12.dp).then(titles).graphicsLayer { alpha = (1f - 2f * morph.docked).coerceAtLeast(0f) }) {
             if (!miniFitsTwoLines()) {
                 Text(error ?: track.title, style = MaterialTheme.typography.titleSmallEmphasized, color = if (error != null) colors.error else Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else if (error != null) {
@@ -2032,7 +2051,7 @@ private fun QueueRow(
     val row: @Composable (Boolean) -> Unit = { lifted ->
         ListItem(
             headlineContent = {
-                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.rowTitle)
             },
             supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingContent = { Artwork(track.thumbnail, 48.dp, Modifier.alpha(if (played) 0.5f else 1f)) },

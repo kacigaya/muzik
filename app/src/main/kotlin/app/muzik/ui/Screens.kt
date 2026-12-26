@@ -102,6 +102,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
@@ -215,6 +216,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -247,7 +249,6 @@ import app.muzik.data.Pick
 import app.muzik.data.PlaySource
 import app.muzik.data.Seed
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.FlowRow
@@ -313,6 +314,10 @@ private val TrackListSaver = Saver<List<Track>?, String>(
 private val GRID = GridCells.Adaptive(360.dp)
 private val PAGE = GridCells.Fixed(1)
 private const val DOCK_SLOP_PX = 6f
+private val DOCK_GAP = 8.dp
+
+private fun Density.dockedEdge(width: Int, navWidth: Int): Float =
+    ((width - navWidth - (DOCK_GAP + DOCKED_MINI_WIDTH).toPx()) / 2f).coerceAtLeast(8.dp.toPx())
 
 fun dockAfterScroll(docked: Boolean, consumed: Float, available: Float): Boolean = when {
     consumed < -DOCK_SLOP_PX -> true
@@ -603,10 +608,11 @@ fun MuzikRoot(model: MuzikViewModel) {
                     Box(
                         Modifier.align(Alignment.BottomCenter)
                             .layout { measurable, constraints ->
-                                val docking = dock.value
-                                val start = (8.dp.toPx() + (16.dp.toPx() + navWidth) * docking).roundToInt()
-                                val end = lerp(8.dp, 16.dp, docking).roundToPx()
-                                val bottom = lerp(8.dp + barSpace, barSpace - FloatingToolbarDefaults.ContainerSize, docking).roundToPx()
+                                val docking = dock.value.coerceAtMost(1f)
+                                val edge = dockedEdge(constraints.maxWidth, navWidth)
+                                val start = lerp(8.dp.toPx(), edge + navWidth + DOCK_GAP.toPx(), docking).roundToInt()
+                                val end = lerp(8.dp.toPx(), edge, docking).roundToInt()
+                                val bottom = lerp(8.dp + barSpace, barSpace - FloatingToolbarDefaults.ContainerSize, dock.value).roundToPx()
                                 val placeable = measurable.measure(Constraints.fixed((constraints.maxWidth - start - end).coerceAtLeast(0), MINI_PLAYER_HEIGHT.roundToPx()))
                                 layout(constraints.maxWidth, placeable.height + bottom) { placeable.place(start, 0) }
                             }
@@ -627,7 +633,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 val placeable = measurable.measure(constraints.copy(minWidth = 0))
                                 layout(constraints.maxWidth, placeable.height) {
                                     val center = (constraints.maxWidth - placeable.width) / 2f
-                                    placeable.place((center + (16.dp.toPx() - center) * dock.value).roundToInt(), 0)
+                                    placeable.place(lerp(center, dockedEdge(constraints.maxWidth, placeable.width), dock.value).roundToInt(), 0)
                                 }
                             }
                             .onSizeChanged { navWidth = it.width },
@@ -1425,7 +1431,7 @@ private fun ResultRow(title: String, subtitle: String, thumbnail: String?, round
         leadingContent = { Artwork(thumbnail, 56.dp, shape = if (round) CircleShape else artworkShape(56.dp)) },
         supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    ) { Text(title, style = MaterialTheme.typography.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -1548,7 +1554,6 @@ private fun HomeScreen(
                         val mixes = state.value.mixes.filter { it.picks.isNotEmpty() }
                         val picks = state.value.picks
                         val more = state.value.continuation
-                        if (mixes.size < MIX_TARGET) full("mixes-progress") { MixProgress(mixes.size) }
                         if (mixes.isNotEmpty()) {
                             sectionTitle("Your mixes")
                             full("mixes") {
@@ -1637,7 +1642,7 @@ private fun OfflineHome(model: MuzikViewModel, modifier: Modifier, openDownloads
                     }
                 },
                 supportingContent = { Text(count(downloaded.size, "song")) },
-            ) { Text("Downloads", style = MaterialTheme.typography.titleMedium) }
+            ) { Text("Downloads", style = MaterialTheme.typography.rowTitle) }
         }
         itemsIndexed(saved, key = { _, item -> "offline-${item.collection.id}" }) { index, item ->
             SegmentedListItem(
@@ -1647,7 +1652,7 @@ private fun OfflineHome(model: MuzikViewModel, modifier: Modifier, openDownloads
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
                 leadingContent = { Artwork(item.collection.thumbnail, 56.dp) },
                 supportingContent = { Text("${item.downloaded} of ${item.size} downloaded", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            ) { Text(item.collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) }
+            ) { Text(item.collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.rowTitle) }
         }
     }
 }
@@ -1674,41 +1679,6 @@ private fun LazyGridScope.picks(
             pick = pick,
             mix = mix,
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun MixProgress(ready: Int) {
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(32.dp),
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-    ) {
-        Column(Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(
-                    Modifier.size(64.dp).background(MaterialTheme.colorScheme.primary, MaterialShapes.Sunny.toShape()),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(painterResource(R.drawable.ic_queue_music), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary) }
-                Column(Modifier.weight(1f)) {
-                    Text("Mixes on the way", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.semantics { heading() })
-                    Text("$ready of $MIX_TARGET mixes ready", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            LinearWavyProgressIndicator(
-                progress = { ready.toFloat() / MIX_TARGET },
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
-                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
-            )
-            Text(
-                "Play or like a few more songs. Muzik makes a mix from each of your favorites.",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
     }
 }
 
@@ -2040,7 +2010,7 @@ private fun CardText(title: String, subtitle: String) {
             Text("", style = MaterialTheme.typography.bodySmall)
         }
         Column {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -2063,7 +2033,7 @@ private fun ArtistCard(artist: Artist, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Artwork(artist.thumbnail, 112.dp, Modifier.clip(CircleShape))
-        Text(artist.name, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        Text(artist.name, style = MaterialTheme.typography.cardTitle, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -2083,17 +2053,28 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
         MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "artist bar",
     )
+    val follow = @Composable { FollowIconButton(model, artist.toCollection(), "Following ${artist.name}. New releases download on Wi-Fi.", notify) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LazyVerticalGrid(PAGE, Modifier.fillMaxSize(), grid, contentPadding = listPadding()) {
             full("header") { ArtistHero(artist) }
             when (val current = state) {
                 Loadable.Idle, Loadable.Loading -> artistSkeleton()
-                is Loadable.Failed -> full("failed") { Message(current.message, "Try again") { model.openArtist(artist) } }
+                is Loadable.Failed -> {
+                    full("actions") { PlayButtons({}, {}, enabled = false, extra = follow) }
+                    full("failed") { Message(current.message, "Try again") { model.openArtist(artist) } }
+                }
                 is Loadable.Ready -> {
                     val page = current.value
+                    full("actions") {
+                        PlayButtons(
+                            onPlay = { model.play(page.songs, source = PlaySource.COLLECTION) },
+                            onShuffle = { model.play(page.songs.shuffled(), source = PlaySource.COLLECTION) },
+                            enabled = page.songs.isNotEmpty(),
+                            extra = follow,
+                        )
+                    }
                     if (page.songs.isEmpty() && page.albums.isEmpty()) full("empty") { Message("No songs or albums found for this artist.") }
                     if (page.songs.isNotEmpty()) {
-                        full("actions") { PlayButtons(onPlay = { model.play(page.songs, source = PlaySource.COLLECTION) }, onShuffle = { model.play(page.songs.shuffled(), source = PlaySource.COLLECTION) }) }
                         artistSection("Top songs", top = 8.dp)
                         full("songs") {
                             SongGroup(model, page.songs, liked, downloads, player.current?.id, !player.playing, actions, PlaySource.COLLECTION, limit = TOP_SONGS)
@@ -2126,37 +2107,33 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
-            FollowButton(
-                model,
-                artist.toCollection(),
-                "Following ${artist.name}. New releases download on Wi-Fi.",
-                notify,
-            )
         }
     }
 }
 
 @Composable
-private fun FollowButton(
-    model: MuzikViewModel,
-    collection: MusicCollection,
-    message: String,
-    notify: (String) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
+private fun rememberFollowToggle(model: MuzikViewModel, collection: MusicCollection, message: String, notify: (String) -> Unit): Pair<Boolean, (Boolean) -> Unit> {
     val follows by model.follows.collectAsStateWithLifecycle()
-    val following = follows.any { it.id == collection.id }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val haptics = LocalHapticFeedback.current
+    val onChange: (Boolean) -> Unit = { follow ->
+        haptics.performHapticFeedback(if (follow) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+        if (follow && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        model.toggleFollow(collection)
+        if (follow) notify(message)
+    }
+    return Pair(follows.any { it.id == collection.id }, onChange)
+}
+
+private fun followIcon(following: Boolean) = if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline
+
+@Composable
+private fun FollowButton(model: MuzikViewModel, collection: MusicCollection, message: String, notify: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val (following, onChange) = rememberFollowToggle(model, collection, message, notify)
     ToggleButton(
         checked = following,
-        onCheckedChange = { follow ->
-            haptics.performHapticFeedback(if (follow) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-            if (follow && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            model.toggleFollow(collection)
-            if (follow) notify(message)
-        },
+        onCheckedChange = onChange,
         colors = ToggleButtonDefaults.colors(
             containerColor = scheme.primary,
             contentColor = scheme.onPrimary,
@@ -2166,12 +2143,28 @@ private fun FollowButton(
         contentPadding = ButtonDefaults.SmallContentPadding,
         modifier = Modifier.padding(start = 4.dp, end = 8.dp).heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
     ) {
-        Icon(
-            painterResource(if (following) R.drawable.ic_notifications_active else R.drawable.ic_notifications_outline),
-            null,
-            Modifier.size(ButtonDefaults.SmallIconSize),
-        )
+        Icon(painterResource(followIcon(following)), null, Modifier.size(ButtonDefaults.SmallIconSize))
         Text(if (following) "Following" else "Follow", Modifier.padding(start = ButtonDefaults.IconSpacing))
+    }
+}
+
+@Composable
+private fun FollowIconButton(model: MuzikViewModel, collection: MusicCollection, message: String, notify: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val (following, onChange) = rememberFollowToggle(model, collection, message, notify)
+    WithTooltip(if (following) "Following" else "Follow") {
+        FilledIconToggleButton(
+            checked = following,
+            onCheckedChange = onChange,
+            shapes = IconButtonDefaults.toggleableShapes(),
+            modifier = Modifier.size(ButtonDefaults.MediumContainerHeight),
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = scheme.onSurface,
+                checkedContainerColor = scheme.secondaryContainer,
+                checkedContentColor = scheme.onSecondaryContainer,
+            ),
+        ) { Icon(painterResource(followIcon(following)), "Follow") }
     }
 }
 
@@ -2209,7 +2202,6 @@ private fun LazyGridScope.artistSection(title: String, top: Dp = 20.dp) = full("
     Text(
         title,
         style = MaterialTheme.typography.titleLargeEmphasized,
-        fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top, bottom = 8.dp).semantics { heading() },
     )
 }
@@ -2258,7 +2250,8 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Playlists", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
+                    val title = MaterialTheme.typography.headlineMediumEmphasized
+                    Text("Playlists", style = title, autoSize = WholeWords(title.fontSize, 14.sp), modifier = Modifier.weight(1f).semantics { heading() })
                     if (playlists.isNotEmpty()) {
                         SmallTonalButton("Import", R.drawable.ic_upload, "Import playlist", onClick = import)
                         SmallTonalButton("New", R.drawable.ic_add, "New playlist", primary = true) { creating = true }
@@ -2267,7 +2260,7 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
             }
             if (playlists.isEmpty()) {
                 full("no-playlists") {
-                    EmptyCard(MaterialShapes.Clover4Leaf.toShape(), R.drawable.ic_playlist_add, "No playlists yet", "Make one, or bring one from YouTube, Spotify, or a CSV file.") {
+                    EmptyState(MaterialShapes.Clover4Leaf.toShape(), R.drawable.ic_playlist_add, "No playlists yet", "Make one, or bring one from YouTube, Spotify, or a CSV file.") {
                         SmallTonalButton("New playlist", R.drawable.ic_add, "New playlist", primary = true) { creating = true }
                         SmallTonalButton("Import", R.drawable.ic_upload, "Import playlist", onClick = import)
                     }
@@ -2279,22 +2272,15 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
                     selected = selected == PlaylistKey(playlist.id),
                     onClick = { open(PlaylistKey(playlist.id)) },
                     shapes = ListItemDefaults.segmentedShapes(index, playlists.size),
-                    colors = segmentColors(),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
-                    leadingContent = { PlaylistCover(tracks, 56.dp) },
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surface),
+                    leadingContent = { Box(Modifier.padding(end = 4.dp)) { PlaylistCover(tracks, 56.dp) } },
                     supportingContent = { Text(listOfNotNull(count(playlist.size, "song"), lengthLabel(tracks)).joinToString(" · ")) },
-                ) { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) }
+                ) { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.rowTitle) }
             }
-            full("title-Following") {
-                Text(
-                    "Following",
-                    style = MaterialTheme.typography.titleLargeEmphasized,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
-                )
-            }
+            sectionTitle("Following")
             if (follows.isEmpty()) {
                 full("no-follows") {
-                    EmptyCard(MaterialShapes.Cookie9Sided.toShape(), R.drawable.ic_notifications_outline, "Nothing followed yet", "Tap Follow on an album, playlist, or artist. Muzik then downloads new songs.") {
+                    EmptyState(MaterialShapes.Cookie9Sided.toShape(), R.drawable.ic_notifications_outline, "Nothing followed yet", "Tap Follow on an album, playlist, or artist. Muzik then downloads new songs.") {
                         SmallTonalButton("Find music", R.drawable.ic_search, "Find music", onClick = onSearch)
                     }
                 }
@@ -2307,9 +2293,8 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
                     selected = ((selected as? CollectionKey)?.collection?.id ?: (selected as? ArtistKey)?.artist?.id) == collection.id,
                     onClick = { open(if (artist) ArtistKey(collection.toArtist()) else CollectionKey(collection)) },
                     shapes = ListItemDefaults.segmentedShapes(index, follows.size),
-                    colors = segmentColors(),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
-                    leadingContent = { Artwork(collection.thumbnail, 56.dp, if (artist) Modifier.clip(CircleShape) else Modifier) },
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surface),
+                    leadingContent = { Box(Modifier.padding(end = 4.dp)) { Artwork(collection.thumbnail, 56.dp, if (artist) Modifier.clip(CircleShape) else Modifier) } },
                     supportingContent = {
                         Column {
                             val kind = when (collection.kind) {
@@ -2330,7 +2315,7 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
                     } else {
                         null
                     },
-                ) { Text(collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) }
+                ) { Text(collection.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.rowTitle) }
             }
         }
     }
@@ -2341,22 +2326,16 @@ private fun LibraryScreen(model: MuzikViewModel, selected: NavKey?, open: (NavKe
 }
 
 @Composable
-private fun EmptyCard(shape: Shape, icon: Int, title: String, text: String, actions: @Composable RowScope.() -> Unit) {
+private fun EmptyState(shape: Shape, icon: Int, title: String, text: String, actions: @Composable RowScope.() -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(color = scheme.surfaceContainerLow, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.size(56.dp).background(scheme.primaryContainer, shape), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(icon), null, tint = scheme.onPrimaryContainer)
-                }
-                Column {
-                    Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
-                    Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
-            }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.size(56.dp).background(scheme.primaryContainer, shape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, tint = scheme.onPrimaryContainer)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.rowTitle)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
         }
     }
 }
@@ -2414,12 +2393,18 @@ private fun LibraryCard(
     onClick: () -> Unit,
 ) {
     Surface(onClick, modifier, shape = RoundedCornerShape(28.dp), color = container, contentColor = content) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(start = 14.dp, end = 8.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(48.dp).background(iconContainer, iconShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(icon), null, tint = iconContent)
             }
             Column {
-                Text(title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmallEmphasized.copy(fontSize = 18.sp, lineHeight = 24.sp),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 18.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -2837,7 +2822,7 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
             itemsIndexed(draft, key = { _, track -> track.id }) { index, track ->
                 val moving = dragged == index
                 ListItem(
-                    headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
+                    headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.rowTitle) },
                     supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {

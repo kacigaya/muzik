@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik polish round</title>
+<style>
+@font-face { font-family: Allo; src: url("../../../app/src/main/res/font/allo_variable.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
+html { color-scheme: light dark; }
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: center; max-width: 1000px; margin-inline: auto; font: 14px/20px Allo, var(--font-sans, system-ui), sans-serif; font-optical-sizing: none; font-variation-settings: "opsz" 14; color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 411px; width: 100%; min-width: 0; }
+.panel { flex: 1 1 270px; min-width: 0; }
+.pm h1, .pm h2, .pm h3, .pm p { margin: 0; }
+.pm [hidden] { display: none !important; }
+
+.pal[data-theme="dark"] { --surface: #131313; --lowest: #0E0E0E; --low: #1B1B1B; --cont: #1F1F1F; --high: #2A2A2A; --on: #E2E2E2; --onv: #C6C6C6; --outline: #919191; --p: #FFFFFF; --onp: #1B1B1B; --pc: #D4D4D4; --onpc: #000000; --s: #C6C6C6; --ons: #1B1B1B; --sc: #474747; --onsc: #E2E2E2; --t: #E2E2E2; --ont: #1B1B1B; --tc: #919191; --ontc: #000000; --err: #FFB4AB; --isurf: #E2E2E2; --ion: #303030; }
+.pal[data-theme="light"] { --surface: #F9F9F9; --lowest: #FFFFFF; --low: #F3F3F3; --cont: #EEEEEE; --high: #E8E8E8; --on: #1B1B1B; --onv: #474747; --outline: #777777; --p: #000000; --onp: #E2E2E2; --pc: #3B3B3B; --onpc: #FFFFFF; --s: #5E5E5E; --ons: #FFFFFF; --sc: #D4D4D4; --onsc: #1B1B1B; --t: #3B3B3B; --ont: #E2E2E2; --tc: #747474; --ontc: #FFFFFF; --err: #BA1A1A; --isurf: #303030; --ion: #F1F1F1; }
+.pal[data-theme="dark"] .mini[data-a="0"] { --m: #68244A; --onm: #FFD8EA; --mp: #FFACE1; --onmp: #4A0A33; }
+.pal[data-theme="dark"] .mini[data-a="1"] { --m: #0F4C5C; --onm: #C9F0FA; --mp: #86D3E6; --onmp: #00363F; }
+.pal[data-theme="dark"] .mini[data-a="2"] { --m: #3D4A1E; --onm: #E3F0BE; --mp: #C2D68A; --onmp: #283405; }
+.pal[data-theme="light"] .mini[data-a="0"] { --m: #FFD8EA; --onm: #68244A; --mp: #8A3A66; --onmp: #FFFFFF; }
+.pal[data-theme="light"] .mini[data-a="1"] { --m: #C2EDF8; --onm: #0F4C5C; --mp: #206878; --onmp: #FFFFFF; }
+.pal[data-theme="light"] .mini[data-a="2"] { --m: #DDEBB5; --onm: #3D4A1E; --mp: #55652B; --onmp: #FFFFFF; }
+
+.pal { --w-row: 500; --w-title: 500; position: relative; overflow: hidden; width: 100%; height: 820px; border-radius: 36px; background: var(--surface); color: var(--on); user-select: none; -webkit-user-select: none; box-shadow: 0 0 0 1px var(--border, #8886); }
+.pal.bold { --w-row: 600; --w-title: 600; }
+.pal.bold[data-weight="700"] { --w-title: 700; }
+:where(.pal) button { font: inherit; font-variation-settings: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; text-align: start; -webkit-tap-highlight-color: transparent; }
+.pal :focus-visible { outline: 2px solid var(--on); outline-offset: -2px; }
+.pal svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.boot, .boot * { transition: none !important; animation: none !important; }
+.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.disp { font-variation-settings: "opsz" 32; font-weight: 700; }
+.art { flex: none; display: block; background-image: radial-gradient(circle at 62% 36%, var(--sun) 0 19%, transparent 20%), linear-gradient(160deg, var(--a1), var(--a2)); }
+.a0 { --sun: #FFE08A; --a1: #D9A0B8; --a2: #7C2F55; }
+.a1 { --sun: #8DE4EC; --a1: #1F8CB5; --a2: #0E3A67; }
+.a2 { --sun: #E9F5C8; --a1: #7FA24E; --a2: #2F4B26; }
+.a3 { --sun: #FF7A59; --a1: #6B2D92; --a2: #2A1050; }
+.a4 { --sun: #FFE9C7; --a1: #D07C4A; --a2: #5A2417; }
+
+.statusbar { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 40px; padding: 12px 24px 0; font-weight: 600; background: var(--surface); }
+.artist .statusbar { background: transparent; color: #FFF; }
+.scroll { position: absolute; inset: 0; overflow: hidden auto; padding: 40px 0 208px; scrollbar-width: none; }
+.scroll::-webkit-scrollbar, .car::-webkit-scrollbar { display: none; }
+.artist .scroll { padding-top: 0; }
+.bar { display: flex; align-items: center; height: 64px; padding: 0 4px 0 16px; }
+.bar.large { height: 88px; }
+.bar h2 { flex: 1; font-size: 36px; line-height: 44px; }
+.bar svg.logo { width: 36px; height: 36px; fill: none; stroke: var(--p); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.logo path { transform: translateX(.5px); }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; }
+.h { display: flex; align-items: center; gap: 8px; padding: 24px 16px 8px; }
+.h h3 { flex: 1; min-width: 0; font-size: 28px; line-height: 36px; }
+.btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--sc); color: var(--onsc); font-weight: 500; white-space: nowrap; transition: border-radius var(--fs-ms) var(--fs), opacity .15s linear; }
+.btn:active { border-radius: 8px; }
+.btn.fill { background: var(--p); color: var(--onp); }
+.btn.text { background: none; color: var(--p); padding: 0 12px; }
+.btn.xs { height: 32px; padding: 0 12px; gap: 4px; }
+.btn svg { width: 20px; height: 20px; }
+.btn:disabled { background: color-mix(in srgb, var(--on) 10%, transparent); color: color-mix(in srgb, var(--on) 38%, transparent); cursor: default; }
+.btn.text:disabled { background: none; }
+
+.progress { margin: 16px; padding: 20px; border-radius: 32px; background: var(--pc); color: var(--onpc); }
+.progress > div { display: flex; align-items: center; gap: 16px; }
+.progress .blob { width: 64px; height: 64px; background: var(--p); color: var(--onp); }
+.progress b { display: block; font-size: 22px; line-height: 28px; font-weight: var(--w-title); }
+.progress svg.wave { width: 100%; height: 10px; margin: 20px 0 16px; fill: none; stroke: var(--p); stroke-width: 4; stroke-linecap: round; }
+.nocard .progress { display: none; }
+.blob { flex: none; display: grid; place-items: center; }
+
+.car { overflow: auto hidden; height: 220px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.car .track { position: relative; height: 220px; }
+.car .track::before, .car .track::after { content: ""; position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; left: 0; }
+.car .track::after { left: auto; right: 0; scroll-snap-align: end; }
+.car .view { position: sticky; left: 0; height: 220px; overflow: hidden; }
+.mix { position: absolute; top: 0; height: 220px; overflow: hidden; border-radius: 28px; color: #FFF; }
+.mix > span { position: absolute; top: 0; bottom: 0; left: 50%; translate: -50% 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; }
+.mix > span::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 45%, rgb(0 0 0 / .75)); }
+.mix b, .mix small { position: relative; }
+.mix b { font-size: 22px; line-height: 28px; font-weight: var(--w-title); text-wrap: pretty; }
+.mix small { font-size: 12px; line-height: 16px; opacity: .85; }
+.wide { display: flex; align-items: center; width: calc(100% - 32px); margin: 0 16px; border-radius: 28px; background: var(--cont); overflow: hidden; }
+.wide .art { width: 160px; height: 160px; border-radius: 28px; }
+.wide > span:last-child { padding: 16px; }
+.wide b { display: block; font-size: 22px; line-height: 28px; font-weight: var(--w-title); }
+.wide small { font-size: 12px; line-height: 16px; color: var(--onv); }
+
+.row { display: flex; align-items: center; min-height: 72px; }
+.row.tall { align-items: flex-start; padding: 12px 0; }
+.main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; padding: 8px 0 8px 16px; }
+.row.tall .main { align-items: flex-start; padding-block: 0; }
+.main .art, .main .quad { width: 56px; height: 56px; border-radius: 12px; position: relative; }
+.main .round { border-radius: 28px; }
+.txt { flex: 1; min-width: 0; display: block; }
+.txt b { font-size: 16px; line-height: 24px; font-weight: var(--w-row); }
+.txt .sub { color: var(--onv); display: flex; align-items: center; gap: 4px; }
+.txt .sub svg { width: 16px; height: 16px; }
+.txt .sub svg.lk { color: var(--p); }
+.row.now b { font-weight: 700; color: var(--p); }
+.eq { position: absolute; inset: 0; border-radius: inherit; display: flex; align-items: center; justify-content: center; gap: 3px; background: rgb(0 0 0 / .5); }
+.eq i { width: 4px; height: 6px; border-radius: 2px; background: #FFF; transition: height var(--fs-ms) var(--fs); }
+.playing .eq i { height: 14px; }
+.playing .eq i:nth-child(2) { height: 22px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 24px; margin-top: 6px; padding: 0 10px 0 4px; border-radius: 12px; background: var(--sc); color: var(--onsc); font-size: 12px; font-weight: 500; }
+.chip .art { width: 16px; height: 16px; border-radius: 8px; }
+.chip.new { background: var(--tc); color: var(--ontc); padding-left: 10px; }
+.more { margin-right: 16px; color: var(--onv); transition: margin var(--ds-ms) var(--ds); }
+.more:focus-visible { outline-offset: -8px; }
+.dots .more { margin-right: 6px; }
+.dots .row.tall .more { margin-top: 4px; }
+.cards { display: flex; gap: 16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.cards > button { flex: none; width: 144px; }
+.cards .art { width: 144px; height: 144px; border-radius: 24px; margin-bottom: 8px; }
+.cards b { font-weight: var(--w-row); }
+.cards small { font-size: 12px; line-height: 16px; color: var(--onv); }
+.cards.people > button { width: 112px; text-align: center; }
+.cards.people .art { width: 112px; height: 112px; border-radius: 56px; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 16px; }
+.tile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 16px; border-radius: 28px; background: var(--sc); color: var(--onsc); }
+.tile .grow { flex: 1; min-width: 0; }
+.tile.liked { background: var(--tc); color: var(--ontc); }
+.tile .blob { width: 48px; height: 48px; background: var(--s); color: var(--ons); }
+.tile.liked .blob { background: var(--t); color: var(--ont); }
+.tile b { font-size: 16px; line-height: 24px; font-weight: 500; }
+.heads .tile { gap: 10px; padding-inline: 14px 8px; }
+.heads .tile b { font-size: 18px; font-weight: 700; font-variation-settings: "opsz" 32; }
+.lib .h h3 { font-size: 22px; line-height: 28px; font-weight: 500; }
+.heads .lib .h h3 { font-size: 28px; line-height: 36px; font-weight: 700; font-variation-settings: "opsz" 32; }
+.quad { flex: none; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; background: var(--sc); color: var(--onsc); }
+.quad.none { place-items: center; grid-template-columns: 1fr; }
+.quad .art { width: auto; height: auto; border-radius: 0; }
+.lrow { display: flex; align-items: center; gap: 16px; width: calc(100% - 32px); min-height: 76px; margin: 0 16px 2px; padding: 8px 16px; background: var(--cont); border-radius: 4px; }
+.lrow .art, .lrow .quad { width: 56px; height: 56px; border-radius: 12px; }
+.lrow .art.round { border-radius: 28px; }
+.lrow .quad .art { width: auto; height: auto; border-radius: 0; }
+.lrow.first { border-start-start-radius: 20px; border-start-end-radius: 20px; }
+.lrow.last { border-end-start-radius: 20px; border-end-end-radius: 20px; }
+.flat .lrow { width: 100%; min-height: 72px; margin: 0; background: none; border-radius: 0; }
+.badge { flex: none; padding: 2px 8px; border-radius: 10px; background: var(--p); color: var(--onp); font-size: 12px; line-height: 16px; font-weight: 500; }
+.empty { display: grid; grid-template-columns: 56px 1fr; gap: 12px 16px; align-items: center; margin: 0 16px; padding: 20px 20px 16px; border-radius: 28px; background: var(--low); }
+.empty .blob { width: 56px; height: 56px; background: var(--pc); color: var(--onpc); }
+.empty b { display: block; font-size: 16px; line-height: 24px; font-weight: var(--w-row); }
+.empty p { color: var(--onv); }
+.empty .btn { grid-column: 1 / -1; justify-self: start; }
+.flat .empty { background: none; border-radius: 0; margin: 0; padding: 8px 16px; align-items: start; }
+.flat .empty .btn { grid-column: 2; }
+
+.field { display: flex; align-items: center; gap: 12px; height: 56px; margin: 8px 16px; padding: 0 16px; border-radius: 28px; background: var(--high); color: var(--onv); font-size: 16px; }
+.head { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 24px; }
+.head .art, .head .quad, .head .blob { width: 200px; height: 200px; border-radius: 28px; }
+.head .quad .art { width: auto; height: auto; border-radius: 0; }
+.head .blob { background: var(--tc); color: var(--ontc); }
+.head .blob svg { width: 72px; height: 72px; }
+.head h2 { margin-top: 20px; font-size: 36px; line-height: 44px; }
+.head p { margin-top: 4px; font-size: 16px; line-height: 24px; color: var(--onv); }
+.play { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 16px; }
+.play .slot { width: 56px; height: 56px; flex: none; }
+.ib56 { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 28px; transition: border-radius var(--fs-ms) var(--fs), background-color .15s linear, color .15s linear; }
+.ib56[aria-pressed="true"] { background: var(--sc); color: var(--onsc); border-radius: 16px; }
+.ib56[aria-pressed]:active { border-radius: 12px; }
+.big { min-width: 132px; height: 56px; padding: 0 24px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--p); color: var(--onp); font-size: 16px; font-weight: 500; transition: border-radius var(--fs-ms) var(--fs); }
+.big:active { border-radius: 12px; }
+.pop svg { animation: pop var(--fs-ms) var(--fs); }
+@keyframes pop { from { scale: .6; rotate: -20deg; } }
+.i-on { display: none !important; }
+[aria-pressed="true"] > .i-on { display: block !important; }
+[aria-pressed="true"] > .i-off { display: none !important; }
+
+.hero { position: relative; height: 396px; overflow: hidden; background: linear-gradient(160deg, #5C5C5C, #161616); }
+.hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 92px 112px at 34% 38%, #B8B8B8 98%, transparent), radial-gradient(ellipse 170px 190px at 30% 100%, #8A8A8A 99%, transparent), radial-gradient(ellipse 84px 104px at 78% 30%, #DADADA 98%, transparent), radial-gradient(ellipse 160px 220px at 84% 98%, #6C6C6C 99%, transparent); }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 35%, color-mix(in srgb, var(--surface) 60%, transparent) 75%, var(--surface)); }
+.hero h2 { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: 0; text-align: center; font-size: 45px; line-height: 52px; }
+.over { position: absolute; z-index: 3; top: 40px; left: 8px; right: 12px; height: 64px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+.over > * { pointer-events: auto; }
+.over .back { width: 40px; height: 40px; border-radius: 20px; background: var(--sc); color: var(--onsc); display: grid; place-items: center; }
+.pill[aria-pressed="true"] { background: var(--sc); color: var(--onsc); border-radius: 12px; }
+.follow .pill, .pal:not(.follow) .slot > .tog { display: none; }
+
+.fadebar { position: absolute; left: 0; right: 0; bottom: 0; height: 184px; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 45%, transparent) 60%, color-mix(in srgb, var(--surface) 75%, transparent)); }
+.docked .fadebar { height: 144px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 80%, transparent) 45%, var(--surface) 80%); }
+.nav { position: absolute; left: 50%; bottom: 40px; translate: -50% 0; height: 64px; border-radius: 32px; display: flex; align-items: center; padding: 0 8px; background: var(--cont); box-shadow: 0 3px 8px rgb(0 0 0 / .25); transition: left var(--ds-ms) var(--ds), translate var(--ds-ms) var(--ds); }
+.tab { height: 48px; max-width: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; padding: 0 12px; overflow: hidden; color: var(--onv); transition: max-width var(--fs-ms) var(--fs), padding var(--fs-ms) var(--fs), opacity .15s linear, background-color .15s linear, color .15s linear; }
+.tab span { max-width: 0; overflow: hidden; white-space: nowrap; font-weight: 700; transition: max-width var(--fs-ms) var(--fs), padding var(--fs-ms) var(--fs); }
+.tab[aria-current] { background: var(--pc); color: var(--onpc); padding: 0 20px; max-width: 160px; }
+.tab[aria-current] span { max-width: 80px; padding-left: 8px; }
+.docked .nav { left: 16px; translate: 0 0; }
+.docked .tab:not([aria-current]) { max-width: 0; padding: 0; opacity: 0; }
+.docked .tab[aria-current] { max-width: 48px; padding: 0 12px; }
+.docked .tab[aria-current] span { max-width: 0; padding-left: 0; }
+.mini { position: absolute; left: 8px; right: 8px; bottom: 112px; height: 64px; border-radius: 20px; background: var(--m); color: var(--onm); overflow: hidden; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 8px; box-shadow: 0 4px 12px rgb(0 0 0 / .3); transition: left var(--ds-ms) var(--ds), right var(--ds-ms) var(--ds), bottom var(--ds-ms) var(--ds), border-radius var(--ds-ms) var(--ds), background-color .2s linear, color .2s linear; }
+.mini::before, .mini::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: currentColor; opacity: .16; transition: height var(--ds-ms) var(--ds); pointer-events: none; }
+.mini::after { width: var(--f, 20%); background: var(--mp); opacity: .55; border-radius: 2px; }
+.playing .mini::before, .playing .mini::after { height: 4px; }
+.playing .mini::after { opacity: 1; }
+.pager { position: relative; flex: 1; min-width: 0; height: 64px; overflow: hidden; touch-action: pan-y; cursor: grab; }
+.info { position: absolute; inset: 0; display: flex; align-items: center; gap: 12px; }
+.info .art { width: 48px; height: 48px; border-radius: 12px; transition: border-radius var(--ds-ms) var(--ds); }
+.info b { font-size: 14px; line-height: 20px; font-weight: var(--w-title); }
+.info .txt { transition: opacity .12s linear; }
+.info .txt span { opacity: .75; }
+.fade .pager { margin-left: -8px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fe, 0px), #000 calc(100% - var(--fe, 0px)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fe, 0px), #000 calc(100% - var(--fe, 0px)), transparent); }
+.fade .info { left: 8px; }
+.playb { background: var(--mp); color: var(--onmp); transition: border-radius var(--ds-ms) var(--ds), background-color .2s linear; }
+.playing .playb { border-radius: 14px; }
+.docked .mini { left: 88px; right: 16px; bottom: 40px; border-radius: 32px; }
+.docked .info .art { border-radius: 24px; }
+.docked.notext .info .txt { opacity: 0; }
+.docked.notext[data-dock="hug"] .nav { left: calc(50% - 144px); }
+.docked.notext[data-dock="hug"] .mini { left: calc(50% - 72px); right: calc(50% - 144px); }
+.gesture { position: absolute; left: 50%; bottom: 10px; width: 108px; height: 4px; margin-left: -54px; border-radius: 2px; background: var(--on); opacity: .85; pointer-events: none; }
+.guide { position: absolute; z-index: 4; top: 0; bottom: 0; right: 29.5px; width: 1px; background: #FF5A5A; pointer-events: none; }
+
+.snack { position: absolute; left: 16px; right: 16px; bottom: 188px; z-index: 5; padding: 14px 16px; border-radius: 12px; background: var(--isurf); color: var(--ion); opacity: 0; translate: 0 12px; pointer-events: none; transition: opacity .15s linear, translate var(--ds-ms) var(--ds); }
+.snack.on { opacity: 1; translate: 0 0; }
+.scrim { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding-bottom: 60px; background: rgb(0 0 0 / .6); animation: in .15s linear; }
+@keyframes in { from { opacity: 0; } }
+.dlg { width: min(320px, calc(100% - 48px)); padding: 24px; border-radius: 28px; background: var(--high); animation: dlg var(--ds-ms) var(--ds); }
+@keyframes dlg { from { scale: .9; } }
+.dlg h2 { margin-bottom: 16px; font-size: 24px; line-height: 32px; font-weight: 400; font-variation-settings: "opsz" 32; }
+.bold .dlg h2 { font-weight: var(--w-title); }
+.dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+.inp { position: relative; height: 56px; }
+.inp input { width: 100%; height: 56px; padding: 0 16px; border: 1px solid var(--outline); border-radius: 4px; background: none; color: var(--on); caret-color: var(--p); font: inherit; font-size: 16px; font-variation-settings: inherit; user-select: text; -webkit-user-select: text; }
+.inp input:focus { outline: 2px solid var(--p); outline-offset: -2px; border-color: transparent; }
+.inp label { position: absolute; left: 12px; top: 16px; padding: 0 4px; font-size: 16px; line-height: 24px; color: var(--onv); pointer-events: none; transition: top .15s var(--fs), font-size .15s linear; }
+.inp input:focus + label, .inp input:not(:placeholder-shown) + label { top: -8px; font-size: 12px; line-height: 16px; background: var(--high); }
+.inp .clear { position: absolute; right: 4px; top: 4px; color: var(--onv); }
+.inp input:placeholder-shown ~ .clear { display: none; }
+.dlg .count { display: flex; justify-content: space-between; gap: 16px; padding: 4px 16px 0; font-size: 12px; line-height: 16px; color: var(--onv); }
+.dlg.kit .inp input { padding: 20px 52px 0 16px; border: 0; border-radius: 12px; background: var(--lowest); }
+.dlg.kit .inp input:focus { outline: none; }
+.dlg.kit .inp label { left: 16px; padding: 0; }
+.dlg.kit .inp input:focus + label, .dlg.kit .inp input:not(:placeholder-shown) + label { top: 8px; background: none; }
+.dlg.bad .count, .dlg.bad .inp label { color: var(--err); }
+.dlg.bad .inp input { border-color: var(--err); }
+
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; border: 0; padding: 0; margin: 0; }
+.seg label { position: relative; }
+.seg span { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, #8886); border-radius: 8px; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); border-color: var(--foreground, CanvasText); font-weight: 600; }
+.seg input:focus-visible + span, .panel button:focus-visible, .chg input:focus-visible, .opts input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.muted { color: var(--muted-foreground, GrayText); }
+.chg { padding: 12px 0; border-top: 1px solid var(--border, #8886); }
+.chg > div:first-child { display: flex; gap: 12px; align-items: flex-start; }
+.chg label.t { flex: 1; min-width: 0; display: flex; gap: 12px; cursor: pointer; }
+.chg input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--primary, #6750A4); }
+.chg b { display: block; font-weight: 600; }
+.chg button { flex: none; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, #8886); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0 0 30px; }
+.opts input[type="range"] { flex: 1 1 120px; min-width: 0; accent-color: var(--primary, #6750A4); }
+.opts label.k { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+@media (min-width: 721px) { .panel { max-height: 820px; overflow-y: auto; padding: 2px 8px 2px 2px; scrollbar-width: thin; } }
+@media (max-width: 720px) { .panel { flex-basis: 100%; } }
+@media (prefers-reduced-motion: reduce) { .pal, .pal * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <section id="phone" class="pal boot" data-theme="dark" aria-label="Muzik phone mockup">
+      <div id="page"></div>
+      <div class="statusbar" aria-hidden="true">14:38</div>
+      <div id="chrome"></div>
+      <div class="guide" id="guide" hidden></div>
+      <div class="snack" id="snack" role="status"></div>
+      <div class="gesture"></div>
+      <div id="dialog"></div>
+    </section>
+  </div>
+  <div class="panel">
+    <p class="muted">Tap, scroll, and swipe the phone. Each switch turns one change on, and Show opens the screen where you can see it.</p>
+    <div class="tools">
+      <div class="seg" role="radiogroup" aria-label="Version"><label><input type="radio" name="all" value="1" checked><span>All changes</span></label><label><input type="radio" name="all" value="0"><span>Today</span></label></div>
+      <div class="seg" role="radiogroup" aria-label="Theme"><label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label></div>
+    </div>
+    <div id="changes"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+const ICONS = {
+  "home": "M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z",
+  "search": "M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z",
+  "library_music": "M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z",
+  "settings": "M4.04 10.98l-0.6-0.25c-0.56-0.23-0.83-0.88-0.6-1.44l0.77-1.85c0.23-0.56 0.88-0.83 1.43-0.59l0.61 0.25c0.24 0.09 0.46 0.1 0.65 0.07 0.21-0.04 0.41-0.14 0.56-0.31 0.16-0.16 0.26-0.35 0.31-0.56 0.04-0.19 0.02-0.41-0.07-0.65l-0.25-0.61c-0.23-0.56 0.03-1.2 0.59-1.43l1.85-0.77c0.56-0.23 1.2 0.03 1.44 0.6l0.25 0.61c0.11 0.23 0.25 0.4 0.41 0.5 0.18 0.12 0.39 0.19 0.61 0.19 0.22 0 0.43-0.07 0.61-0.19 0.16-0.11 0.3-0.28 0.41-0.51l0.25-0.6c0.23-0.56 0.88-0.83 1.44-0.6l1.85 0.77c0.56 0.23 0.83 0.88 0.59 1.43l-0.25 0.61c-0.09 0.24-0.1 0.46-0.07 0.65 0.04 0.21 0.14 0.41 0.31 0.56 0.16 0.16 0.35 0.26 0.56 0.31 0.19 0.04 0.41 0.02 0.65-0.07l0.61-0.25c0.56-0.23 1.2 0.03 1.43 0.59l0.77 1.85c0.23 0.56-0.03 1.2-0.6 1.44l-0.61 0.25c-0.23 0.11-0.4 0.25-0.5 0.41-0.12 0.18-0.19 0.39-0.19 0.61 0 0.22 0.07 0.43 0.19 0.61 0.11 0.16 0.28 0.3 0.51 0.41l0.6 0.25c0.56 0.23 0.83 0.88 0.6 1.44l-0.77 1.85c-0.23 0.56-0.88 0.83-1.43 0.59l-0.61-0.25c-0.24-0.09-0.46-0.1-0.65-0.07-0.21 0.04-0.41 0.14-0.56 0.31-0.16 0.16-0.26 0.35-0.31 0.56-0.04 0.19-0.02 0.41 0.07 0.65l0.25 0.61c0.23 0.56-0.03 1.2-0.59 1.43l-1.85 0.77c-0.56 0.23-1.2-0.03-1.44-0.6l-0.25-0.61c-0.11-0.23-0.25-0.4-0.41-0.5-0.18-0.12-0.39-0.19-0.61-0.19-0.22 0-0.43 0.07-0.61 0.19-0.16 0.11-0.3 0.28-0.41 0.51l-0.25 0.6c-0.23 0.56-0.88 0.83-1.44 0.6l-1.85-0.77c-0.56-0.23-0.83-0.88-0.59-1.43l0.25-0.61c0.09-0.24 0.1-0.46 0.07-0.65-0.04-0.21-0.14-0.41-0.31-0.56-0.16-0.16-0.35-0.26-0.56-0.31-0.19-0.04-0.41-0.02-0.65 0.07l-0.61 0.25c-0.56 0.23-1.2-0.03-1.43-0.59l-0.77-1.85c-0.23-0.56 0.03-1.2 0.6-1.44l0.61-0.25c0.23-0.11 0.4-0.25 0.5-0.41 0.12-0.18 0.19-0.39 0.19-0.61 0-0.22-0.07-0.43-0.19-0.61-0.11-0.16-0.28-0.3-0.51-0.41zM12 9.2c-1.55 0-2.8 1.25-2.8 2.8 0 1.55 1.25 2.8 2.8 2.8 1.55 0 2.8-1.25 2.8-2.8 0-1.55-1.25-2.8-2.8-2.8z",
+  "logo": "M4,18a4,4 0,1 0,8 0a4,4 0,1 0,-8 0M12,18V2l7,4",
+  "skip_previous": "M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z",
+  "skip_next": "M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z",
+  "play_arrow": "M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z",
+  "pause": "M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z",
+  "favorite": "M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92z",
+  "more_vert": "M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z",
+  "add": "M12 3.8c0.66 0 1.2 0.54 1.2 1.2v5.8h5.8c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-5.8v5.8c0 0.66-0.54 1.2-1.2 1.2-0.66 0-1.2-0.54-1.2-1.2v-5.8h-5.8c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h5.8v-5.8c0-0.66 0.54-1.2 1.2-1.2z",
+  "upload": "M12 15.2c-0.66 0-1.2-0.54-1.2-1.2v-7.6l-2.45 2.45c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4.5-4.5c0.47-0.47 1.23-0.47 1.7 0l4.5 4.5c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.45-2.45v7.6c0 0.66-0.54 1.2-1.2 1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z",
+  "download_done": "M6.15 9.15c0.47-0.47 1.23-0.47 1.7 0l2.65 2.65 6.15-6.15c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-7 7c-0.47 0.47-1.23 0.47-1.7 0l-3.5-3.5c-0.47-0.47-0.47-1.23 0-1.7zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z",
+  "notifications_outline": "M6.39 15.4c0.07-0.12 0.11-0.24 0.11-0.4v-3.7c0-0.08 0.01-0.15 0.03-0.22-0.02-0.19-0.03-0.38-0.03-0.58 0-2.59 1.8-4.77 4.21-5.35-0.07-0.17-0.11-0.36-0.11-0.55v-0.2c0-0.77 0.63-1.4 1.4-1.4 0.77 0 1.4 0.63 1.4 1.4v0.2c0 0.2-0.04 0.38-0.11 0.55 2.42 0.58 4.21 2.75 4.21 5.35 0 0.2-0.01 0.39-0.03 0.58 0.02 0.07 0.03 0.14 0.03 0.22l0 3.7c0.01 0.16 0.03 0.28 0.11 0.4h0.29c0.61 0 1.1 0.49 1.1 1.1 0 0.61-0.49 1.1-1.1 1.1h-11.8c-0.61 0-1.1-0.49-1.1-1.1 0-0.61 0.49-1.1 1.1-1.1zM8.7 11.45v3.35l6.61 0-0.01-3.35c-0.03-0.2-0.04-0.4-0.02-0.6 0.02-0.13 0.02-0.21 0.02-0.35 0-0.91-0.18-1.38-0.72-2.06-0.54-0.67-0.94-1.01-1.81-1.15-0.28-0.07-0.54-0.19-0.77-0.35-0.23 0.17-0.49 0.29-0.77 0.35-0.86 0.14-1.27 0.48-1.81 1.15-0.54 0.68-0.72 1.15-0.72 2.06 0 0.14 0 0.22 0.02 0.35 0.02 0.2 0.01 0.4-0.02 0.6zM10.7 21.7c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h2.6c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2z",
+  "notifications_active": "M6.17 15.67l0.13-0.14c0.13-0.17 0.2-0.31 0.2-0.53v-3.7c0-0.08 0.01-0.15 0.03-0.22-0.02-0.19-0.03-0.38-0.03-0.58 0-2.59 1.8-4.77 4.21-5.35-0.07-0.17-0.11-0.36-0.11-0.55v-0.2c0-0.77 0.63-1.4 1.4-1.4 0.77 0 1.4 0.63 1.4 1.4v0.2c0 0.2-0.04 0.38-0.11 0.55 2.42 0.58 4.21 2.75 4.21 5.35 0 0.2-0.01 0.39-0.03 0.58 0.02 0.07 0.03 0.14 0.03 0.22l0 3.7c0.02 0.21 0.05 0.36 0.2 0.53l0.13 0.14c0.21 0.24 0.26 0.57 0.13 0.86-0.13 0.29-0.41 0.47-0.73 0.47l-10.46 0c-0.31 0-0.6-0.18-0.73-0.47-0.13-0.29-0.08-0.62 0.13-0.86zM10.7 21.7c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h2.6c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2zM2.86 10.69c-0.66-0.08-1.13-0.68-1.05-1.33 0.13-1 0.42-2.06 0.82-2.97 0.41-0.91 1.47-2.28 1.48-2.28 0 0 0 0 0-0.01 0 0 0 0 0 0 0.2-0.37 0.59-0.61 1.02-0.62 0.43-0.01 0.83 0.21 1.05 0.57 0.22 0.37 0.23 0.82 0.03 1.2 0 0-0.6 0.74-0.83 1.09-0.22 0.34-0.39 0.66-0.56 1.03-0.33 0.74-0.54 1.45-0.63 2.27-0.08 0.66-0.68 1.13-1.33 1.05zM21.14 10.69c-0.66 0.08-1.26-0.39-1.33-1.05-0.09-0.82-0.29-1.52-0.63-2.27-0.17-0.37-0.34-0.69-0.56-1.03-0.22-0.34-0.83-1.09-0.83-1.09-0.21-0.38-0.19-0.83 0.03-1.2 0.22-0.37 0.63-0.58 1.05-0.57 0.43 0.01 0.81 0.25 1.02 0.62 0 0 0 0 0 0.01 0 0 1.07 1.37 1.48 2.28 0.41 0.91 0.7 1.97 0.82 2.97 0.08 0.66-0.39 1.26-1.05 1.33z",
+  "arrow_back": "M20.7 12c0 0.66-0.54 1.2-1.2 1.2h-12.1l4.45 4.45c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-6.5-6.5c-0.47-0.47-0.47-1.23 0-1.7l6.5-6.5c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.45 4.45h12.1c0.66 0 1.2 0.54 1.2 1.2z",
+  "shuffle": "M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z",
+  "queue_music": "M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z",
+  "close": "M5.65 5.65c0.47-0.47 1.23-0.47 1.7 0l4.65 4.65 4.65-4.65c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.65 4.65 4.65 4.65c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-4.65-4.65-4.65 4.65c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4.65-4.65-4.65-4.65c-0.47-0.47-0.47-1.23 0-1.7z",
+  "music_note": "M4.5 17c0-2.21 1.79-4 4-4 0.73 0 1.41 0.19 2 0.54v-9.54c0-0.42 0.22-0.8 0.57-1.02 0.36-0.22 0.8-0.24 1.17-0.05l6.3 3.2c0.59 0.3 0.83 1.02 0.53 1.61-0.3 0.59-1.02 0.83-1.61 0.53l-4.56-2.31v11.04c0 0.41-0.21 0.78-0.52 0.99-0.44 1.73-2.01 3.01-3.88 3.01-2.21 0-4-1.79-4-4z"
+};
+const SONGS = [
+  ['Rewind', 'Marlow', 0, '3:12'], ['Paper Boats', 'Tide Atlas', 1, '4:05'], ['Night Bus to the Coast', 'Glass Harbour', 2, '3:39'],
+  ['Amber Room', 'Marlow', 0, '5:02'], ['Slow Signal', 'Tide Atlas', 3, '2:58'], ['The Long Way Down From Here', 'Marlow', 4, '4:41'],
+  ['Undertow', 'Tide Atlas', 1, '3:21'], ['Copper Wire', 'Glass Harbour', 4, '3:07'], ['Static Bloom', 'Marlow', 3, '4:18'],
+];
+const LIKED = new Set([0, 1, 3, 6]);
+const MIXES = [['Rewind', 'Your last song', 0], ['Paper Boats on the River', 'You liked it', 1], ['Slow Signal', 'You play it a lot', 3], ['Copper Wire', 'You used to play it', 4]];
+const FOLLOWS = [['Marlow', 'Artist', 'Up to date · checked 2 hours ago', 0, 'artist'], ['Second Sun', 'Album · Tide Atlas', 'Checked 2 hours ago', 1, 'album', '3 new'], ['Late Trains', 'Playlist · Glass Harbour', 'Up to date · checked 2 hours ago', 2, 'album']];
+const TABS = [['Home', 'home', 'home'], ['Search', 'search', 'search'], ['Library', 'library', 'library_music']];
+const COMMIT = 0.3;
+const CHANGES = [
+  ['nocard', 'No “Mixes on the way” card', 'The card never shows. Home starts with the mixes that are ready.'],
+  ['bold', 'Bolder titles', 'Mix cards, the mini player, song rows, playlists, and dialogs.'],
+  ['fade', 'Soft edges when you swipe the mini player', 'Songs fade out over 24dp at both sides. At rest, nothing fades.'],
+  ['heads', 'Heading font in Library', 'Playlists and Following match “Your mixes”. Liked songs and Downloads use the same font.'],
+  ['flat', 'No containers for Playlists and Following', 'Rows sit on the page and line up with song rows. The empty state loses its card too.'],
+  ['input', 'Name field from kit', 'kit’s NameDialog: filled rounded field, clear button, counter, and a filled Create button.'],
+  ['dots', 'Three dots line up with the end of Next', 'On every song list, the dots sit above the bar at the end of the Next icon in the mini player. In Suggested for you they also center on the cover.'],
+  ['follow', 'Follow next to Play', 'The bell replaces the Follow button over the artist photo, and fills when you follow.'],
+  ['notext', 'No title or artist in the docked mini player', 'Screen readers still get the song name.'],
+];
+const $ = id => document.getElementById(id);
+const phone = $('phone'), page = $('page'), chrome = $('chrome');
+const Q = sel => phone.querySelector(sel);
+const QA = sel => [...phone.querySelectorAll(sel)];
+const Esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const Svg = (name, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" data-icon="${name}" class="${cls}"><path fill-rule="evenodd" d="${ICONS[name]}"/></svg>`;
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || phone.classList.contains('boot');
+
+const on = {};
+const st = { scene: 'home', back: 'home', list: null, song: 0, playing: false, f: .2, docked: false, ready: 3, follows: [], playlists: [['Road trip', '60 songs · 3 h 50 min', [0, 1, 2, 3]], ['Kitchen', '58 songs · 3 h 31 min', [4, 3, 1, 0]]], dialog: false, name: '' };
+
+function Spring(damping, stiffness) {
+  const w = Math.sqrt(stiffness), wd = w * Math.sqrt(1 - damping * damping);
+  const X = t => 1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + damping * w / wd * Math.sin(wd * t));
+  let end = .02;
+  for (let t = 0; t < 3; t += .004) if (Math.abs(1 - X(t)) > .002) end = t + .004;
+  return { X, end, css: `linear(${Array.from({ length: 41 }, (_, i) => i === 40 ? 1 : X(end * i / 40).toFixed(4)).join(', ')})` };
+}
+const SPRINGS = { fs: Spring(.6, 800), ds: Spring(.8, 380) };
+for (const [k, s] of Object.entries(SPRINGS)) {
+  document.documentElement.style.setProperty(`--${k}`, s.css);
+  document.documentElement.style.setProperty(`--${k}-ms`, `${Math.round(s.end * 1000)}ms`);
+}
+const Lobes = (n, depth, turn = 0) => `clip-path: polygon(${Array.from({ length: 120 }, (_, i) => {
+  const a = i / 120 * 2 * Math.PI, r = 50 * (1 - depth + depth * Math.cos(n * (a - turn)));
+  return `${(50 + r * Math.sin(a)).toFixed(2)}% ${(50 - r * Math.cos(a)).toFixed(2)}%`;
+}).join(', ')})`;
+const SUNNY = Lobes(8, .07), COOKIE4 = Lobes(4, .1, Math.PI / 4), COOKIE9 = Lobes(9, .04);
+const Blob = (shape, icon) => `<span class="blob" style="${shape}">${Svg(icon)}</span>`;
+
+const Quad = arts => arts.length ? `<span class="quad">${arts.map(a => `<i class="art a${a}"></i>`).join('')}</span>` : `<span class="quad none">${Svg('music_note')}</span>`;
+function Row(i, chip) {
+  const [title, artist, art, time] = SONGS[i], now = i === st.song;
+  const sub = chip ? artist : `${LIKED.has(i) ? Svg('favorite', 'lk') : ''}<span class="clip">${artist} · ${time}</span>`;
+  const why = chip && (chip[1] == null ? `<span class="chip new">${chip[0]}</span>` : `<span class="chip"><i class="art a${chip[1]}"></i>${chip[0]}</span>`);
+  return `<div class="row${chip ? ' tall' : ''}${now ? ' now' : ''}" data-row="${i}"><button class="main" data-act="song" data-i="${i}"><span class="art a${art}">${now ? '<span class="eq"><i></i><i></i><i></i></span>' : ''}</span><span class="txt"><b class="clip">${title}</b><span class="sub">${sub}</span>${why || ''}</span></button><button class="ib more" data-act="menu" data-i="${i}" aria-label="More for ${title}">${Svg('more_vert')}</button></div>`;
+}
+const PlayRow = extra => `<div class="play"><button class="ib56" data-act="shuffle" aria-label="Shuffle">${Svg('shuffle')}</button><button class="big" data-act="playall">${Svg('play_arrow')}Play</button><div class="slot">${extra}</div></div>`;
+const Follows = () => st.follows.some(f => f[0] === 'Marlow');
+const Bells = () => Svg('notifications_outline', 'i-off') + Svg('notifications_active', 'i-on');
+
+const Mix = ([title, why, art], i) => `<button class="mix" data-act="mix" data-i="${i}"><span class="art a${art}"><b>${title}</b><small>Mix · ${why}</small></span></button>`;
+function Mixes() {
+  const mixes = MIXES.slice(0, st.ready);
+  if (mixes.length === 1) return `<button class="wide" data-act="mix" data-i="0"><span class="art a${mixes[0][2]}"></span><span><b>${mixes[0][0]}</b><small>Mix · ${mixes[0][1]} · 25 songs</small></span></button>`;
+  return `<div class="car" tabindex="-1"><div class="track"><div class="view">${mixes.map(Mix).join('')}</div></div></div>`;
+}
+const Wave = () => {
+  const w = 331, end = w * st.ready / 4 - 8;
+  let d = 'M2 5';
+  for (let x = 2; x <= end; x += 2) d += `L${x} ${(5 - 3 * Math.sin((x - 2) / 40 * 2 * Math.PI)).toFixed(2)}`;
+  return `<svg class="wave" viewBox="0 0 ${w} 10" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/><path d="M${end + 10} 5H${w - 2}" opacity=".24"/></svg>`;
+};
+const Progress = () => st.ready > 3 ? '' : `<div class="progress"><div>${Blob(SUNNY, 'queue_music')}<span><b>Mixes on the way</b>${st.ready} of 4 mixes ready</span></div>${Wave()}<p>Play or like a few more songs. Muzik makes a mix from each of your favorites.</p></div>`;
+
+const PAGES = {
+  home: () => `<div class="bar">${Svg('logo', 'logo')}</div>${Progress()}<div class="h"><h3 class="disp">Your mixes</h3></div>${Mixes()}
+    <div class="h" id="suggested"><h3 class="disp">Suggested for you</h3><button class="btn fill" data-act="playall">${Svg('play_arrow')}Play all</button></div>
+    ${Row(3, ['Rewind mix', 0])}${Row(6, ['Paper Boats on the River mix', 1])}${Row(7, ['New artist'])}
+    <div class="h"><h3 class="disp">Recently played</h3></div><div class="cards">${[1, 0, 2, 4].map(i => `<button data-act="song" data-i="${i}"><span class="art a${SONGS[i][2]}"></span><b class="clip">${SONGS[i][0]}</b><small class="clip">${SONGS[i][1]}</small></button>`).join('')}</div>
+    <div class="h"><h3 class="disp">Most played</h3></div>${[0, 1, 8, 5].map(i => Row(i)).join('')}`,
+  search: () => `<div class="bar large"><h2 class="disp">Search</h2></div><div class="field">${Svg('search')}Songs, artists, albums</div>
+    <div class="h"><h3 class="disp">Artists you play</h3></div><div class="cards people">${[['Marlow', 0], ['Tide Atlas', 1], ['Glass Harbour', 2]].map(([n, a]) => `<button data-act="${n === 'Marlow' ? 'artist' : 'none'}"><span class="art a${a}"></span><b class="clip">${n}</b></button>`).join('')}</div>`,
+  library: () => `<div class="lib"><div class="bar large"><h2 class="disp">Library</h2><button class="ib" data-act="none" aria-label="Settings">${Svg('settings')}</button></div>
+    <div class="tiles"><button class="tile liked" data-act="list" data-list="liked">${Blob(SUNNY, 'favorite')}<span class="grow"><b class="clip">Liked songs</b>24 songs</span></button><button class="tile" data-act="list" data-list="downloads">${Blob(COOKIE4, 'download_done')}<span class="grow"><b class="clip">Downloads</b>30 songs</span></button></div>
+    <div class="h"><h3>Playlists</h3><button class="btn xs" data-act="none" aria-label="Import playlist">${Svg('upload')}Import</button><button class="btn xs fill" data-act="new" aria-label="New playlist">${Svg('add')}New</button></div>
+    ${st.playlists.map(([n, s, a], i, all) => `<button class="lrow${i ? '' : ' first'}${i === all.length - 1 ? ' last' : ''}" data-act="list" data-list="${i}">${Quad(a)}<span class="txt"><b class="clip">${Esc(n)}</b><span class="sub">${s}</span></span></button>`).join('')}
+    <div class="h"><h3>Following</h3></div>
+    ${st.follows.length ? st.follows.map(([n, s, c, a, k, badge], i, all) => `<button class="lrow${i ? '' : ' first'}${i === all.length - 1 ? ' last' : ''}" data-act="${k === 'artist' ? 'artist' : 'none'}"><span class="art a${a}${k === 'artist' ? ' round' : ''}"></span><span class="txt"><b class="clip">${n}</b><span class="sub">${s}</span><span class="sub" style="font-size: 12px; line-height: 16px">${c}</span></span>${badge ? `<span class="badge">${badge}</span>` : ''}</button>`).join('')
+      : `<div class="empty">${Blob(COOKIE9, 'notifications_outline')}<div><b>Nothing followed yet</b><p>Tap Follow on an album, playlist, or artist. Muzik then downloads new songs.</p></div><button class="btn xs" data-act="tab" data-tab="search">${Svg('search')}Find music</button></div>`}</div>`,
+  artist: () => `<div class="hero"><h2 class="disp">Marlow</h2></div>${PlayRow(`<button class="ib56 tog" data-act="follow" aria-label="Follow Marlow" title="Follow" aria-pressed="${Follows()}">${Bells()}</button>`)}
+    <div class="h" style="padding-top: 8px"><h3 style="font-size: 22px; line-height: 28px; font-weight: 600">Top songs</h3></div>${[0, 3, 5, 8].map(i => Row(i)).join('')}`,
+  list: () => {
+    const p = typeof st.list === 'number' ? st.playlists[st.list] : null;
+    const [name, sub] = p ?? (st.list === 'liked' ? ['Liked songs', '24 songs · 1 h 32 min'] : ['Downloads', '30 songs · 1 h 58 min']);
+    const songs = p ? (p[2].length ? [2, 1, 4, 5, 0] : []) : st.list === 'liked' ? [0, 1, 3, 6] : [5, 2, 7, 1, 0];
+    const cover = p ? Quad(p[2]) : Blob(st.list === 'liked' ? SUNNY : COOKIE4, st.list === 'liked' ? 'favorite' : 'download_done');
+    return `<div class="bar" style="padding-left: 4px"><button class="ib" data-act="back" aria-label="Back">${Svg('arrow_back')}</button></div><div class="head">${cover}<h2 class="disp">${Esc(name)}</h2><p>${sub}</p></div>${PlayRow(p ? `<button class="ib56" data-act="none" aria-label="More for ${Esc(name)}">${Svg('more_vert')}</button>` : '')}${songs.map(i => Row(i)).join('')}`;
+  },
+};
+
+function Page(keep) {
+  const y = keep ? Q('.scroll')?.scrollTop ?? 0 : 0;
+  phone.classList.toggle('artist', st.scene === 'artist');
+  page.innerHTML = `<div class="scroll" id="scroll" tabindex="-1">${PAGES[st.scene]()}</div>` + (st.scene === 'artist' ? `<div class="over"><button class="back" data-act="back" aria-label="Back">${Svg('arrow_back')}</button><button class="btn fill pill" data-act="follow" aria-pressed="${Follows()}">${Bells()}<span>${Follows() ? 'Following' : 'Follow'}</span></button></div>` : '');
+  const sc = $('scroll');
+  sc.scrollTop = y;
+  lastY = sc.scrollTop;
+  sc.addEventListener('scroll', () => {
+    const d = sc.scrollTop - lastY;
+    if (Math.abs(d) < 4 && sc.scrollTop > 0) return;
+    lastY = sc.scrollTop;
+    Dock(d > 0 && sc.scrollTop > 0);
+  }, { passive: true });
+  const car = Q('.car');
+  if (car) { car.addEventListener('scroll', Carousel, { passive: true }); Carousel(); }
+  Paint();
+}
+let lastY = 0;
+
+function Carousel() {
+  const car = Q('.car');
+  if (!car) return;
+  const w = car.clientWidth, items = QA('.mix'), n = items.length, m = 130, s = 35;
+  const large = n === 2 ? w - 40 - m : w - 32 - m - s;
+  const from = n === 2 ? [large, m] : [large, m, s, 0].slice(0, n), to = [...from].reverse();
+  Q('.track').style.width = `${w + large}px`;
+  Q('.view').style.width = `${w}px`;
+  const t = Math.min(1, Math.max(0, car.scrollLeft / large));
+  let x = n === 2 ? 16 : 16 * (1 - t);
+  items.forEach((el, i) => {
+    const width = from[i] + (to[i] - from[i]) * t;
+    el.style.left = `${x}px`;
+    el.style.width = `${width}px`;
+    el.style.visibility = width < 4 ? 'hidden' : '';
+    el.firstElementChild.style.width = `${large}px`;
+    x += width + 8 * Math.min(1, width / s);
+  });
+}
+
+const Info = i => { const [t, a, c] = SONGS[i]; return `<span class="art a${c}"></span><span class="txt"><b class="clip">${t}</b><span class="clip">${a}</span></span>`; };
+function Chrome() {
+  chrome.innerHTML = `<div class="fadebar"></div><nav class="nav" aria-label="Main">${TABS.map(([label, id, icon]) => `<button class="tab" data-act="tab" data-tab="${id}">${Svg(icon)}<span>${label}</span></button>`).join('')}</nav>
+    <div class="mini" role="group" aria-label="Mini player"><button class="pager" data-act="player"><span class="info"></span><span class="info" hidden></span></button><button class="ib" data-act="prev" aria-label="Previous track">${Svg('skip_previous')}</button><button class="ib playb" data-act="toggle"></button><button class="ib" data-act="next" aria-label="Next track">${Svg('skip_next')}</button></div>`;
+  Pager();
+}
+const TabOf = () => st.scene === 'artist' || st.scene === 'list' ? st.tab : st.scene;
+function Paint() {
+  for (const [k] of CHANGES) phone.classList.toggle(k, on[k]);
+  phone.classList.toggle('docked', st.docked);
+  phone.classList.toggle('playing', st.playing);
+  for (const tab of QA('.tab')) {
+    const cur = tab.dataset.tab === TabOf(), label = TABS.find(t => t[1] === tab.dataset.tab)[0];
+    if (cur) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
+    tab.inert = st.docked && !cur;
+    tab.setAttribute('aria-label', st.docked && cur ? `${label}. Show all tabs` : label);
+  }
+  const mini = Q('.mini'), [title, artist, art] = SONGS[st.song], play = Q('.playb'), icon = st.playing ? 'pause' : 'play_arrow';
+  mini.dataset.a = art % 3;
+  mini.style.setProperty('--f', `${st.f * 100}%`);
+  Q('.pager').setAttribute('aria-label', `${title} by ${artist}. Open player`);
+  if (play.dataset.icon !== icon) { play.dataset.icon = icon; play.innerHTML = Svg(icon); play.setAttribute('aria-label', st.playing ? 'Pause' : 'Play'); }
+  for (const x of [page, chrome]) x.inert = st.dialog;
+}
+function Dock(v) { if (st.docked !== v) { st.docked = v; Paint(); } }
+
+const pg = { p: 0, dir: 1, inc: null, run: 0 };
+function Pager() {
+  const el = Q('.pager'), [a, b] = el.querySelectorAll('.info'), p = pg.p;
+  if (a.dataset.i !== `${st.song}`) { a.dataset.i = st.song; a.innerHTML = Info(st.song); }
+  b.hidden = pg.inc == null;
+  if (pg.inc != null && b.dataset.i !== `${pg.inc}`) { b.dataset.i = pg.inc; b.innerHTML = Info(pg.inc); }
+  const w = a.clientWidth || 1, c = Math.min(1, Math.max(0, p));
+  a.style.transform = `translateX(${-pg.dir * p * w}px)`;
+  a.style.opacity = 1 - .7 * c;
+  b.style.transform = `translateX(${pg.dir * (1 - p) * w}px)`;
+  b.style.opacity = .3 + .7 * c;
+  el.style.setProperty('--fe', `${(Math.min(24, w * .25) * Math.min(1, c / .12, (1 - c) / .12)).toFixed(2)}px`);
+}
+const Step = d => (st.song + d + SONGS.length) % SONGS.length;
+function Settle(to, then) {
+  const from = pg.p, id = ++pg.run, t0 = performance.now(), { X, end } = SPRINGS.ds;
+  const Done = () => { pg.p = 0; pg.inc = null; then?.(); Pager(); };
+  if (still()) return Done();
+  const Frame = now => {
+    if (id !== pg.run) return;
+    const t = Math.max(0, now - t0) / 1000;
+    if (t >= end) return Done();
+    pg.p = from + (to - from) * X(t);
+    Pager();
+    requestAnimationFrame(Frame);
+  };
+  requestAnimationFrame(Frame);
+}
+function Finish() { if (pg.then) { const f = pg.then; pg.then = null; pg.run++; pg.p = 0; pg.inc = null; f(); } }
+function Skip(d) {
+  Finish();
+  if (pg.inc !== Step(d) || pg.dir !== d) { pg.inc = Step(d); pg.dir = d; pg.p = 0; }
+  const to = pg.inc;
+  Q('.mini').dataset.a = SONGS[to][2] % 3;
+  pg.then = () => { st.song = to; st.f = 0; Page(true); Pager(); };
+  Settle(1, () => { const f = pg.then; pg.then = null; f?.(); });
+  Hold(0);
+}
+function Hold(v) {
+  const input = $('hold');
+  if (input && +input.value !== v) input.value = v;
+}
+
+let press = null, dragged = false;
+chrome.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.pager');
+  if (!el) return;
+  Finish();
+  pg.run++; pg.p = 0; pg.inc = null; Hold(0);
+  press = { x: e.clientX, w: el.querySelector('.info').clientWidth || 1, id: e.pointerId };
+  dragged = false;
+  Pager();
+});
+addEventListener('pointermove', e => {
+  if (!press || e.pointerId !== press.id) return;
+  const dx = e.clientX - press.x;
+  if (!dragged && Math.abs(dx) < 6) return;
+  dragged = true;
+  pg.dir = dx < 0 ? 1 : -1;
+  pg.inc = Step(pg.dir);
+  pg.p = Math.min(1, Math.abs(dx) / press.w);
+  Pager();
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
+  if (!press || e.pointerId !== press.id) return;
+  press = null;
+  if (!dragged) return;
+  if (type === 'pointerup' && pg.p > COMMIT) Skip(pg.dir); else Settle(0);
+  setTimeout(() => { dragged = false; });
+});
+
+let snackTimer = 0;
+function Snack(text) {
+  $('snack').textContent = text;
+  $('snack').classList.add('on');
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => $('snack').classList.remove('on'), 3000);
+}
+function Go(scene, extra = {}) {
+  if (['home', 'search', 'library'].includes(scene)) st.tab = scene;
+  Object.assign(st, extra, { scene, docked: false });
+  $('snack').classList.remove('on');
+  Page();
+}
+
+const CleanName = () => st.name.trim();
+function Dialog() {
+  const box = $('dialog');
+  if (!st.dialog) { box.innerHTML = ''; Paint(); return; }
+  const kit = on.input;
+  box.innerHTML = `<div class="scrim" data-act="scrim"><form class="dlg${kit ? ' kit' : ''}" role="dialog" aria-modal="true" aria-labelledby="dlgt"><h2 id="dlgt">New playlist</h2>
+    <div class="inp"><input id="name" placeholder=" " autocomplete="off" value="${Esc(st.name)}"${kit ? ' aria-describedby="count"' : ''}><label for="name">Name</label>${kit ? `<button type="button" class="ib clear" data-act="clear" aria-label="Clear name">${Svg('close')}</button>` : ''}</div>
+    ${kit ? '<div class="count" id="count"><span id="err" role="status"></span><span id="num"></span></div>' : ''}
+    <div class="acts"><button type="button" class="btn text" data-act="cancel">Cancel</button><button class="btn ${kit ? 'fill' : 'text'}" id="create">Create</button></div></form></div>`;
+  Paint();
+  NameState();
+  if (kit) $('name').focus({ preventScroll: true });
+}
+function NameState() {
+  const n = CleanName().length, bad = n > 100;
+  $('create').disabled = !n || bad;
+  Q('.dlg').classList.toggle('bad', bad);
+  $('name').setAttribute('aria-invalid', bad);
+  if ($('num')) { $('num').textContent = `${n} / 100`; $('err').textContent = bad ? 'Use 100 characters or fewer' : ''; }
+}
+function CloseDialog() { st.dialog = false; st.name = ''; Dialog(); }
+$('dialog').addEventListener('input', () => { st.name = $('name').value; NameState(); });
+$('dialog').addEventListener('submit', e => {
+  e.preventDefault();
+  if ($('create').disabled) return;
+  st.playlists.unshift([CleanName(), '0 songs', []]);
+  CloseDialog();
+  Page(true);
+});
+phone.addEventListener('keydown', e => { if (e.key === 'Escape' && st.dialog) CloseDialog(); });
+
+const ACTS = {
+  tab: d => { if (st.docked && d.tab === TabOf()) Dock(false); else Go(d.tab); },
+  back: () => Go(st.back === 'artist' ? st.tab : st.back),
+  artist: () => Go('artist', { back: st.scene }),
+  list: d => Go('list', { back: st.scene, list: /^\d+$/.test(d.list) ? +d.list : d.list }),
+  song: d => { Finish(); st.song = +d.i; st.playing = true; st.f = 0; Page(true); Pager(); },
+  playall: () => { st.playing = true; Paint(); },
+  shuffle: () => { Skip(1); st.playing = true; Paint(); },
+  toggle: () => { st.playing = !st.playing; Paint(); },
+  next: () => Skip(1),
+  prev: () => Skip(-1),
+  follow: () => {
+    const now = !Follows();
+    st.follows = now ? [FOLLOWS[0], ...st.follows] : st.follows.filter(f => f[0] !== 'Marlow');
+    for (const b of QA('[data-act="follow"]')) {
+      b.setAttribute('aria-pressed', now);
+      const label = b.querySelector('span');
+      if (label) label.textContent = now ? 'Following' : 'Follow';
+      b.classList.remove('pop');
+      void b.offsetWidth;
+      b.classList.add('pop');
+    }
+    Snack(now ? 'Following Marlow. New releases download on Wi-Fi.' : 'You no longer follow Marlow.');
+    Sync();
+  },
+  new: () => { st.dialog = true; Dialog(); },
+  clear: () => { st.name = $('name').value = ''; NameState(); $('name').focus({ preventScroll: true }); },
+  cancel: CloseDialog,
+  menu: d => Snack(`The menu for ${SONGS[d.i][0]} opens here in the app.`),
+  mix: d => Snack(`The ${MIXES[d.i][0]} mix opens here in the app.`),
+  player: () => { if (!dragged) Snack('The full player opens here in the app.'); },
+  none: () => Snack('This part is not in the mockup.'),
+};
+phone.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  if (el.dataset.act === 'scrim') { if (e.target === el) CloseDialog(); return; }
+  ACTS[el.dataset.act](el.dataset);
+});
+
+function ScrollTo(y, docked) {
+  const sc = $('scroll');
+  sc.scrollTop = y;
+  lastY = sc.scrollTop;
+  Dock(docked);
+}
+const Ensure = scene => { if (st.dialog && scene) CloseDialog(); if (st.scene !== scene) Go(scene); };
+const SHOW = {
+  nocard: () => { Ensure('home'); if (st.ready > 3) { st.ready = 3; Page(); Sync(); } ScrollTo(0, false); },
+  bold: () => { Ensure('home'); ScrollTo(0, false); },
+  fade: () => { Ensure('home'); Dock(false); Swipe(40); },
+  heads: () => { Ensure('library'); ScrollTo(0, false); },
+  flat: () => { Ensure('library'); ScrollTo(0, false); },
+  input: () => { Ensure('library'); ScrollTo(0, false); st.dialog = true; Dialog(); },
+  dots: () => { Ensure('home'); ScrollTo($('suggested').offsetTop - 48, false); },
+  follow: () => { Ensure('artist'); ScrollTo(0, false); },
+  notext: () => { Ensure('home'); ScrollTo($('suggested').offsetTop - 48, true); },
+};
+const SEEN = {
+  nocard: () => st.scene === 'home' && st.ready < 4, bold: () => true, fade: () => pg.inc != null, heads: () => st.scene === 'library', flat: () => st.scene === 'library',
+  input: () => st.dialog, dots: () => !!Q('.more'), follow: () => st.scene === 'artist', notext: () => st.docked,
+};
+function Swipe(v) {
+  Finish();
+  pg.run++;
+  pg.dir = 1;
+  pg.p = v / 100;
+  pg.inc = v ? Step(1) : null;
+  Hold(v);
+  Pager();
+}
+const Seg = (name, label, options, value) => `<div class="seg" role="radiogroup" aria-label="${label}">${options.map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}"${v === value ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+const OPTS = {
+  nocard: () => `Mixes ready ${Seg('ready', 'Mixes ready', [1, 2, 3, 4].map(n => [`${n}`, n]), '3')}`,
+  bold: () => Seg('weight', 'Title weight', [['600', 'A bit bolder (600)'], ['700', 'Bold (700)']], '700'),
+  fade: () => `<label for="hold">Hold a swipe</label><input type="range" id="hold" min="0" max="95" value="0">`,
+  flat: () => `Following ${Seg('following', 'Following', [['0', 'Empty'], ['1', '3 items']], '0')}`,
+  dots: () => `<label class="k"><input type="checkbox" id="line"> Show the line</label>`,
+  notext: () => Seg('dock', 'Docked size', [['hug', 'Shrinks to fit'], ['full', 'Keeps its width']], 'hug'),
+};
+$('changes').innerHTML = CHANGES.map(([k, t, d], i) => `<div class="chg"><div><label class="t"><input type="checkbox" data-change="${k}" checked><span><b>${i + 1}. ${t}</b><span class="muted">${d}</span></span></label><button data-show="${k}" aria-label="Show: ${t}">Show</button></div>${OPTS[k] ? `<div class="opts">${OPTS[k]()}</div>` : ''}</div>`).join('');
+
+function Sync() {
+  for (const x of document.querySelectorAll('[data-change]')) x.checked = on[x.dataset.change];
+  const vals = Object.values(on), all = vals.every(Boolean) ? '1' : vals.some(Boolean) ? '' : '0';
+  for (const x of document.getElementsByName('all')) x.checked = x.value === all;
+  for (const x of document.getElementsByName('ready')) x.checked = +x.value === st.ready;
+  for (const x of document.getElementsByName('following')) x.checked = x.value === (st.follows.length === 0 ? '0' : st.follows.length === 3 ? '1' : '');
+}
+function Set1(k, v) {
+  on[k] = v;
+  Paint();
+  if (k === 'input' && st.dialog) Dialog();
+  Pager();
+  Sync();
+}
+const SetAll = v => { for (const [k] of CHANGES) on[k] = v; Paint(); if (st.dialog) Dialog(); Pager(); Sync(); };
+const PICK = {
+  all: v => SetAll(v === '1'),
+  theme: v => { phone.dataset.theme = v; },
+  ready: v => { st.ready = +v; if (st.scene === 'home') Page(true); else SHOW.nocard(); },
+  weight: v => { phone.dataset.weight = v; },
+  following: v => { st.follows = v === '1' ? [...FOLLOWS] : []; if (st.scene === 'library') Page(true); else SHOW.flat(); },
+  dock: v => { phone.dataset.dock = v; if (!st.docked) SHOW.notext(); },
+};
+document.querySelector('.panel').addEventListener('input', e => {
+  const x = e.target;
+  if (x.id === 'hold') { Dock(false); Swipe(+x.value); }
+  else if (x.id === 'line') { $('guide').hidden = !x.checked; if (x.checked && (!SEEN.dots() || st.docked)) SHOW.dots(); }
+  else if (x.dataset.change) { if (!SEEN[x.dataset.change]()) SHOW[x.dataset.change](); Set1(x.dataset.change, x.checked); }
+  else if (PICK[x.name]) PICK[x.name](x.value);
+});
+document.querySelector('.panel').addEventListener('click', e => { const k = e.target.dataset.show; if (k) { SHOW[k](); phone.scrollIntoView({ block: 'nearest' }); } });
+
+function SelfTest() {
+  const Check = (ok, msg) => { if (!ok) throw new Error('selftest failed: ' + msg); };
+  const Click = sel => { const el = Q(sel); Check(el, 'no element ' + sel); el.click(); };
+  const Box = x => (typeof x === 'string' ? Q(x) : x).getBoundingClientRect();
+  const Css = (sel, prop) => getComputedStyle(Q(sel))[prop];
+  const right = () => Box(phone).right, W = phone.clientWidth;
+  for (const all of [false, true]) {
+    SetAll(all);
+    for (const s of ['home', 'search', 'library', 'artist', 'list']) {
+      Go(s, { list: 'liked' });
+      Check(QA('svg[data-icon]').every(x => ICONS[x.dataset.icon]), `${s}: unknown icon`);
+      Check(QA('button').every(x => x.textContent.trim() || x.getAttribute('aria-label')), `${s}: a button has no name`);
+      Check($('scroll').scrollWidth <= W + 6, `${s}: page is wider than the phone`);
+    }
+    Go('library');
+    Check(QA('.tile').every(t => Box(t.querySelector('b')).right <= Box(t).right), 'library: a card title leaves its card');
+    Check(W < 411 || QA('.tile b').every(b => b.scrollWidth <= b.clientWidth), 'library: a card title is cut');
+  }
+
+  SetAll(false); Go('home'); st.ready = 3; Page();
+  Check(Box('.progress').height > 0, 'today: the card shows');
+  for (const n of [1, 2, 3]) { st.ready = n; Page(); Set1('nocard', true); Check(Box('.progress').height === 0, `card hidden with ${n} mixes`); }
+  st.ready = 3; Page();
+
+  Check(Css('.mix b', 'fontWeight') === '500', 'today: mix weight');
+  Set1('bold', true);
+  Check(Css('.mix b', 'fontWeight') === '700' && Css('.info b', 'fontWeight') === '700' && Css('.row b', 'fontWeight') === '600', 'bold weights');
+  phone.dataset.weight = '600'; Check(Css('.mix b', 'fontWeight') === '600', 'bold: 600'); phone.dataset.weight = '700';
+
+  Set1('fade', true);
+  Check(Css('.pager', 'maskImage') !== 'none' && Q('.pager').style.getPropertyValue('--fe') === '0.00px', 'fade: nothing at rest');
+  Swipe(40); Check(Q('.pager').style.getPropertyValue('--fe') === '24.00px', 'fade: 24dp in a swipe');
+  Check(!QA('.info')[1].hidden, 'fade: next song shows'); Swipe(0);
+  const Drag = dx => {
+    const el = Q('.pager'), w = Q('.info').clientWidth, x = Box(el).left + w / 2;
+    const Fire = (type, cx, on) => on.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: cx }));
+    Fire('pointerdown', x, el); Fire('pointermove', x + dx * w, el); Fire('pointerup', x + dx * w, el);
+  };
+  const d0 = st.song;
+  Drag(-.2); Check(st.song === d0 && pg.inc == null, 'a short swipe returns');
+  Drag(-.5); Check(st.song === d0 + 1, 'a long swipe plays the next song');
+  Drag(.5); Check(st.song === d0, 'a swipe right plays the previous song');
+  const s0 = st.song; Skip(1); Check(st.song === s0 + 1, 'next'); Skip(-1); Check(st.song === s0, 'previous');
+
+  Go('library');
+  Check(Css('.lib .h h3', 'fontSize') === '22px' && Css('.lrow', 'backgroundColor') !== 'rgba(0, 0, 0, 0)', 'today: library');
+  Set1('heads', true); Check(Css('.lib .h h3', 'fontSize') === '28px' && Css('.tile b', 'fontWeight') === '700', 'heading font');
+  Set1('flat', true);
+  Check(Css('.lrow', 'backgroundColor') === 'rgba(0, 0, 0, 0)' && Css('.empty', 'backgroundColor') === 'rgba(0, 0, 0, 0)', 'flat rows');
+  Check(Math.round(Box('.lrow .quad').left - Box(phone).left) === 16, 'flat rows start at 16dp');
+
+  Click('[data-act=new]'); Check(!Q('.dlg.kit') && $('create').disabled, 'today: outlined field'); Click('[data-act=cancel]');
+  Set1('input', true); Click('[data-act=new]');
+  Check(Q('.dlg.kit') && page.inert && $('num').textContent === '0 / 100', 'kit field');
+  const Type = v => { $('name').value = v; $('name').dispatchEvent(new Event('input', { bubbles: true })); };
+  Type('x'.repeat(101)); Check($('create').disabled && $('err').textContent, 'kit: too long');
+  Click('[data-act=clear]'); Check(!st.name && $('create').disabled, 'kit: clear');
+  Type(' <b>Rain</b> '); $('create').click();
+  Check(!st.dialog && !page.inert && Q('.lrow b').textContent === '<b>Rain</b>', 'kit: create'); st.playlists.shift();
+
+  Go('home');
+  const Dot = i => right() - Box(QA('.more')[i]).right + 24;
+  Check(Dot(0) === 40, 'today: dots at 40dp');
+  Set1('dots', true); {
+    const cx = b => (b.left + b.right) / 2, end = () => Box('[data-act=next] path').right;
+    for (const s of ['home', 'artist', 'list']) {
+      Go(s, { list: 'liked' });
+      Check(QA('.more').length && QA('.more path').every(x => Math.abs(Box(x).right - end()) < 1), `${s}: dots line up with the end of Next`);
+    }
+    Check(right() - cx(Box('.more')) === 30, 'dots are 30dp from the edge');
+    Go('home');
+  }
+  const mid = b => (b.top + b.bottom) / 2;
+  Check(mid(Box('.row.tall .more')) === mid(Box('.row.tall .art')), 'dots center on the cover');
+
+  st.follows = []; Go('artist');
+  Check(Box('.pill').width > 0 && Box('.tog').width === 0, 'today: Follow is over the photo');
+  Set1('follow', true); Check(Box('.pill').width === 0 && Box('.tog').width === 56, 'Follow next to Play');
+  Check(Math.abs(mid({ top: Box('.big').left, bottom: Box('.big').right }) - (Box(phone).left + W / 2)) < 1, 'Play stays centered');
+  Click('.tog'); Check(Follows() && Q('.tog').getAttribute('aria-pressed') === 'true', 'follow');
+  Go('library'); Check(Q('.lrow[data-act=artist]'), 'the artist is in Following'); st.follows = [];
+
+  Go('home'); Dock(true); Check(Css('.info .txt', 'opacity') === '1' && Box('.mini').width === W - 104, 'today: docked');
+  Set1('notext', true); Check(Css('.info .txt', 'opacity') === '0' && Box('.mini').width === 216, 'docked: no text');
+  Check(Box('.mini').left - Box('.nav').right === 8, 'docked: 8dp gap');
+  Check(Q('.pager').getAttribute('aria-label').startsWith('Rewind by Marlow'), 'docked: the name stays for screen readers');
+  phone.dataset.dock = 'full'; Check(Box('.mini').width === W - 104, 'docked: full width'); phone.dataset.dock = 'hug';
+  Click('.tab[aria-current]'); Check(!st.docked && st.scene === 'home', 'a tap on the tab undocks');
+  for (const [k] of CHANGES) { SHOW[k](); Check(SEEN[k](), `Show ${k}`); }
+  document.title = 'selftest ok';
+}
+
+Object.assign(phone.dataset, { weight: '700', dock: 'hug' });
+st.tab = 'home';
+for (const [k] of CHANGES) on[k] = true;
+Chrome();
+Page();
+Sync();
+addEventListener('resize', () => { Carousel(); Pager(); });
+const args = new Set(location.hash.slice(1).split(/\W+/));
+if (args.has('light')) { phone.dataset.theme = 'light'; document.querySelector('[name="theme"][value="light"]').checked = true; }
+if (args.has('today')) SetAll(false);
+if (args.has('following')) { st.follows = [...FOLLOWS]; Sync(); }
+for (const s of ['search', 'library', 'artist']) if (args.has(s)) Go(s);
+for (const [k] of CHANGES) if (args.has(k)) SHOW[k]();
+if (args.has('line')) { $('line').checked = true; $('guide').hidden = false; }
+if (args.has('playing')) { st.playing = true; Paint(); }
+if (args.has('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.remove('boot')));
+setInterval(() => { if (st.playing && pg.inc == null) { st.f = (st.f + .004) % 1; Q('.mini').style.setProperty('--f', `${st.f * 100}%`); } }, 500);
+})();
+</script>
+</html>

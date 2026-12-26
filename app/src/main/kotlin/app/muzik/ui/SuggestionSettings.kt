@@ -92,7 +92,7 @@ internal fun SuggestionSettings(model: MuzikViewModel, modifier: Modifier) {
             hidden.forEachIndexed { index, item ->
                 val artist = item.kind == HiddenKind.ARTIST
                 ListItem(
-                    headlineContent = { Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    headlineContent = { Text(item.title, style = MaterialTheme.typography.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = {
                         Text(if (artist) "Suggest less" else "Not interested · ${item.subtitle}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },

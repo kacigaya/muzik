@@ -11,10 +11,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kit.theme.KitTheme
 import app.kit.theme.ThemeMode
 import app.kit.theme.setAppNightMode
 import app.muzik.ui.MuzikRoot
+import app.muzik.ui.MuzikTheme
 import app.muzik.ui.MuzikViewModel
 
 private val LIGHT_SCRIM = Color.argb(0xe6, 0xff, 0xff, 0xff)
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
                     SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
                 )
             }
-            KitTheme(MuzikBrand, themeMode, dynamicColor) {
+            MuzikTheme(themeMode, dynamicColor) {
                 MuzikRoot(model)
             }
         }
