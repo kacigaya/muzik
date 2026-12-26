@@ -85,7 +85,7 @@ internal fun AboutPage(
         action = {
             AboutWhatsNewButton(
                 stringResource(R.string.about_whats_new),
-                open,
+                painterResource(R.drawable.ic_open_in_new),
                 { openLink(context, LINKS.release) },
                 menu = AboutMenu(
                     stringResource(R.string.about_more),
@@ -151,7 +151,7 @@ internal fun LicensesPage(onBack: () -> Unit, openText: (LicenseTextKey) -> Unit
             icon = painterResource(R.drawable.ic_search),
             clearLabel = stringResource(R.string.licenses_search_clear),
             clearIcon = painterResource(R.drawable.ic_close),
-            results = { resources.getString(R.string.licenses_found, it, COMPONENTS) },
+            results = { resources.getQuantityString(R.plurals.licenses_found, COMPONENTS, it, COMPONENTS) },
             emptyTitle = stringResource(R.string.licenses_none),
             emptyText = stringResource(R.string.licenses_none_hint),
         ),
