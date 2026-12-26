@@ -1998,7 +1998,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
         if (enabled && online) {
             itemsIndexed(suggestions.orEmpty(), key = { _, song -> "radio-${song.id}" }) { _, song ->
                 ListItem(
-                    headlineContent = { Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    headlineContent = { Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.rowTitle) },
                     supportingContent = { Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingContent = { Artwork(song.thumbnail, 48.dp) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
