@@ -249,7 +249,7 @@ private fun MusicPreviewRow(
     ) {
         Artwork(thumbnail, 40.dp, shape = coverShape)
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.rowTitle, maxLines = lines, overflow = TextOverflow.Ellipsis)
             Text(
                 subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = lines, overflow = TextOverflow.Ellipsis,

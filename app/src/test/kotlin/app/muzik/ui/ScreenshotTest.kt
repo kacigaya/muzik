@@ -46,6 +46,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isSelectable
@@ -71,9 +73,7 @@ import app.muzik.BuildConfig
 import app.muzik.MuzikApp
 import app.muzik.playback.PlaybackFailure
 import app.muzik.download.FOLLOW_STATUS
-import app.kit.theme.KitTheme
 import app.kit.theme.ThemeMode
-import app.muzik.MuzikBrand
 import app.kit.update.AppUpdate
 import app.kit.update.LastCheck
 import app.kit.update.UpdateState
@@ -182,7 +182,7 @@ abstract class ScreenshotCase {
 
     protected fun show(overlay: @Composable () -> Unit = {}) {
         compose.setContent {
-            KitTheme(MuzikBrand, if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
+            MuzikTheme(if (dark) ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
                 // Press ripples fade on the platform clock, which would make captures flaky.
                 CompositionLocalProvider(LocalRippleConfiguration provides null) {
                     navigation = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
@@ -300,7 +300,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun searchTabOpensTheKeyboardAfterRecreation() {
         val restorer = StateRestorationTester(compose)
-        restorer.setContent { KitTheme(MuzikBrand, dynamicColor = false) { MuzikRoot(model) } }
+        restorer.setContent { MuzikTheme(dynamicColor = false) { MuzikRoot(model) } }
         openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         Espresso.pressBack()
@@ -318,7 +318,7 @@ class ScreenshotTest : ScreenshotCase() {
                 sessions++
                 next.startInputMethod(request)
             }) {
-                KitTheme(MuzikBrand, dynamicColor = false) { MuzikRoot(model) }
+                MuzikTheme(dynamicColor = false) { MuzikRoot(model) }
             }
         }
         openSearch()
@@ -662,9 +662,22 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.artist.value is Loadable.Ready }
         capture("artist")
+        compose.onNodeWithContentDescription("Follow").assertIsOff()
         runBlocking { app.dao.follow(artist.toCollection()) }
         awaitRoom { model.follows.value.isNotEmpty() }
-        compose.onNodeWithText("Following").assertExists()
+        compose.onNodeWithContentDescription("Follow").assertIsOn()
+        capture("artist_following")
+    }
+
+    @Test
+    fun artistFailureKeepsFollow() {
+        model.artistPage = { error("offline") }
+        show()
+        search()
+        compose.onNode(chip("Artists")).performClick()
+        compose.onNode(hasText("The Harbor Lights") and hasText("Artist")).performClick()
+        compose.waitUntil(5_000) { model.artist.value is Loadable.Failed }
+        compose.onNodeWithContentDescription("Follow").assertIsOff()
     }
 
     @Test
@@ -746,8 +759,24 @@ class ScreenshotTest : ScreenshotCase() {
         val tab = compose.onNodeWithContentDescription("Home. Show all tabs").getUnclippedBoundsInRoot()
         val mini = compose.onNode(openPlayer).getUnclippedBoundsInRoot()
         val toolbarPadding = 8.dp
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
         assertEquals(8f, (mini.left - tab.right - toolbarPadding).value, 0.5f)
+        assertEquals(DOCKED_MINI_WIDTH.value, (mini.right - mini.left).value, 0.5f)
+        assertEquals((tab.left - toolbarPadding).value, (screen.right - mini.right).value, 1f)
         capture("docked_bar")
+    }
+
+    @Test
+    fun miniPlayerSwipeFadesAtItsEdges() {
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
+        show()
+        compose.onNode(openPlayer).performTouchInput {
+            down(Offset(width * 0.5f, centerY))
+            moveBy(Offset(-viewConfiguration.touchSlop - 1f, 0f))
+            moveBy(Offset(-width * 0.2f, 0f))
+        }
+        capture("mini_swipe")
+        compose.onNode(openPlayer).performTouchInput { up() }
     }
 
     @Test
@@ -846,7 +875,7 @@ class ScreenshotTest : ScreenshotCase() {
         val update = AppUpdate("2.5.1", "", "", "")
         var state by mutableStateOf<UpdateState>(UpdateState.None)
         var shown = 0
-        compose.setContent { KitTheme(MuzikBrand, ThemeMode.Light, dynamicColor = false) { UpdateRow(state, LastCheck.Failed, onCheck = {}, onShow = { shown++ }, index = 0, count = 1) } }
+        compose.setContent { MuzikTheme(ThemeMode.Light, dynamicColor = false) { UpdateRow(state, LastCheck.Failed, onCheck = {}, onShow = { shown++ }, index = 0, count = 1) } }
         compose.onNodeWithText("Could not check for updates.").assertExists()
         state = UpdateState.Available(update)
         compose.onNodeWithText("Version 2.5.1 is available").assertExists()
@@ -865,7 +894,7 @@ class ScreenshotTest : ScreenshotCase() {
         var check by mutableStateOf<LastCheck>(LastCheck.Done(0))
         var checks = 0
         var shown = 0
-        compose.setContent { KitTheme(MuzikBrand, ThemeMode.Light, dynamicColor = false) { AboutPage(state, check, { checks++ }, { shown++ }, {}, {}, {}) } }
+        compose.setContent { MuzikTheme(ThemeMode.Light, dynamicColor = false) { AboutPage(state, check, { checks++ }, { shown++ }, {}, {}, {}) } }
         val version = "Version ${BuildConfig.VERSION_NAME}"
         fun checkForUpdates() {
             compose.onNodeWithContentDescription("More version options").performClick()

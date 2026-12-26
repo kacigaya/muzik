@@ -166,7 +166,7 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
                                 leadingContent = { Artwork(track.thumbnail, 56.dp) },
                                 supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            ) { Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            ) { Text(track.title, style = MaterialTheme.typography.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                     item { TrackSkeleton(3, Modifier.padding(top = 8.dp)) }
@@ -388,7 +388,7 @@ private fun NoMatchRow(match: ImportMatch, position: Int, count: Int, enabled: B
         trailingContent = {
             if (enabled) SmallTonalButton("Find", R.drawable.ic_search, "Find $title", primary = true, onClick = onFind)
         },
-    ) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    ) { Text(title, style = MaterialTheme.typography.rowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -415,7 +415,7 @@ private fun FoundRow(match: ImportMatch, position: Int, count: Int, checked: Boo
             }
         },
         trailingContent = { Checkbox(checked, onCheckedChange = null, enabled = enabled) },
-    ) { Text(match.song.title.ifBlank { track.title }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    ) { Text(match.song.title.ifBlank { track.title }, style = MaterialTheme.typography.rowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -459,7 +459,7 @@ private fun FindSongSheet(model: MuzikViewModel, song: SongQuery, onDismiss: () 
                     ) {
                         Artwork(track.thumbnail, 56.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.title, style = MaterialTheme.typography.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val details = if (track.durationSeconds > 0) "${track.artist} · ${formatTime(track.durationSeconds * 1000)}" else track.artist
                             Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }

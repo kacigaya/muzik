@@ -41,6 +41,7 @@ import app.muzik.ui.playbackMessage
 import app.muzik.ui.neighborIndex
 import app.muzik.ui.queueTarget
 import app.muzik.ui.skipDirection
+import app.muzik.ui.swipeFadeAmount
 import app.muzik.ui.restoreOrder
 import app.muzik.ui.offsetLabel
 import app.muzik.ui.sheetTarget
@@ -184,6 +185,14 @@ class MuzikTest {
         assertEquals(0, neighborIndex(4, 1, 5, repeatAll = true))
         assertEquals(4, neighborIndex(0, -1, 5, repeatAll = true))
         assertNull(neighborIndex(0, 1, 1, repeatAll = true))
+    }
+
+    @Test
+    fun fadesTheMiniPlayerOnlyWhileItMoves() {
+        assertEquals(0f, swipeFadeAmount(0f, 0f), 0f)
+        assertEquals(1f, swipeFadeAmount(0.4f, 0f), 0f)
+        assertEquals(0f, swipeFadeAmount(1.02f, 0f), 0f)
+        assertEquals(0.5f, swipeFadeAmount(0f, 0.5f), 0f)
     }
 
     @Test

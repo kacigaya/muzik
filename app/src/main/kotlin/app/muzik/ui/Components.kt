@@ -33,6 +33,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -49,7 +50,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.PlainTooltip
@@ -82,6 +82,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kit.ui.Skeleton
 import app.kit.ui.Bone
+import app.kit.ui.NameLimit
+import app.kit.ui.NameDialog as KitNameDialog
 import androidx.compose.ui.res.stringResource
 import app.kit.ui.StatusMessage
 import app.muzik.R
@@ -387,7 +389,7 @@ fun TrackRow(
                     dim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.rowTitle,
                     fontWeight = if (playing) FontWeight.Bold else null,
                 )
             },
@@ -420,11 +422,13 @@ fun TrackRow(
                 }
             },
             trailingContent = {
-                WithTooltip("More options") {
-                    IconButton({
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        menu = true
-                    }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
+                Box(Modifier.offset(x = 10.dp, y = if (reason != null) 4.dp else 0.dp)) {
+                    WithTooltip("More options") {
+                        IconButton({
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            menu = true
+                        }) { Icon(painterResource(R.drawable.ic_more_vert), "More for ${track.title}") }
+                    }
                 }
             },
             colors = ListItemDefaults.colors(containerColor = scheme.surface, headlineColor = headline),
@@ -626,22 +630,21 @@ fun lengthLabel(tracks: List<Track>): String? {
 
 @Composable
 fun NameDialog(title: String, initial: String = "", confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(initial) }
-    val valid = name.isNotBlank() && name.trim().length <= 100
     val haptics = LocalHapticFeedback.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, isError = name.trim().length > 100)
+    KitNameDialog(
+        title = title,
+        label = "Name",
+        confirmLabel = confirm,
+        cancelLabel = "Cancel",
+        clearIcon = painterResource(R.drawable.ic_close),
+        clearLabel = "Clear name",
+        onConfirm = {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            onConfirm(it)
         },
-        confirmButton = {
-            TextButton({
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                onConfirm(name)
-            }, enabled = valid) { Text(confirm) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        onDismiss = onDismiss,
+        initial = initial,
+        limit = NameLimit(100, "Use 100 characters or fewer"),
     )
 }
 
