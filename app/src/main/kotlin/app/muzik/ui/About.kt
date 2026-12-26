@@ -43,10 +43,10 @@ private const val DEVELOPER_URL = "https://github.com/kacigaya"
 private val COMPONENTS = OPEN_SOURCE.values.sumOf { it.size }
 
 @Composable
-private fun kitPage() = Modifier.consumeWindowInsets(PaddingValues(bottom = LocalMiniPlayerInset.current))
+internal fun kitPage() = Modifier.consumeWindowInsets(PaddingValues(bottom = LocalMiniPlayerInset.current))
 
 @Composable
-private fun kitPadding() = PaddingValues(
+internal fun kitPadding() = PaddingValues(
     start = Space.ScreenMargin,
     top = Space.S8,
     end = Space.ScreenMargin,

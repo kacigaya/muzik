@@ -26,6 +26,8 @@ private fun updateStrings(): UpdateStrings {
         cancel = stringResource(R.string.update_cancel),
         downloading = { resources.getString(R.string.update_downloading, it) },
         failed = stringResource(R.string.update_failed),
+        downloadingUnknown = stringResource(R.string.update_downloading_unknown),
+        verifying = stringResource(R.string.update_verifying),
         hide = stringResource(R.string.update_hide),
     )
 }
@@ -33,7 +35,14 @@ private fun updateStrings(): UpdateStrings {
 @Composable
 internal fun updateStatus(state: UpdateState, check: LastCheck) = when (state) {
     is UpdateState.Available -> stringResource(R.string.update_available, state.update.version)
-    is UpdateState.Downloading -> stringResource(R.string.update_downloading, (state.progress * 100).toInt())
+    is UpdateState.Downloading -> {
+        val progress = state.progress
+        when {
+            state.verifying -> stringResource(R.string.update_verifying)
+            progress == null -> stringResource(R.string.update_downloading_unknown)
+            else -> stringResource(R.string.update_downloading, (progress * 100).toInt())
+        }
+    }
     is UpdateState.Ready -> stringResource(R.string.update_ready, state.update.version)
     is UpdateState.Failed -> stringResource(R.string.update_failed)
     UpdateState.None -> when (check) {
