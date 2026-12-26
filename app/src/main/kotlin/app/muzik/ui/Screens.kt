@@ -1498,7 +1498,7 @@ private fun HomeScreen(
     val bar = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val recentRow = rememberLazyListState()
     val recentKeys = remember { RecentKeys() }
-    val recentIds = remember(recent) { recentKeys.update(recent.map { it.id }) }
+    val recentCards = remember(recent) { recent.zip(recentKeys.update(recent.map { it.id })) }
     val atStart = remember(recent) { Snapshot.withoutReadObservation { recentRow.firstVisibleItemIndex == 0 } }
     LaunchedEffect(recent.firstOrNull()?.id) {
         model.loadSuggestions(recent)
@@ -1576,8 +1576,8 @@ private fun HomeScreen(
                 sectionTitle("Recently played")
                 full("row-recent") {
                     LazyRow(state = recentRow, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        itemsIndexed(recent, key = { index, _ -> recentIds[index] }) { index, track ->
-                            TrackCard(track, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recent, index, source = PlaySource.LIBRARY) }
+                        itemsIndexed(recentCards, key = { _, (_, key) -> key }) { index, (track) ->
+                            TrackCard(track, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recentCards.map { it.first }, index, source = PlaySource.LIBRARY) }
                         }
                     }
                 }
