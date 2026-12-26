@@ -1,18 +1,19 @@
 package app.muzik.data
 
 import androidx.annotation.RawRes
+import androidx.annotation.StringRes
 import app.kit.ui.LicenseEntry
 import app.muzik.R
 
-enum class LicenseKind(val title: String, val short: String, @RawRes val text: Int) {
-    APACHE_2("Apache License 2.0", "Apache 2.0", R.raw.license_apache_2_0),
-    GPL_3("GNU GPL 3.0", "GPL 3.0", R.raw.license_gpl_3_0),
-    LGPL_2_1("GNU LGPL 2.1", "LGPL 2.1", R.raw.license_lgpl_2_1),
-    GPL_2_CE("GNU GPL 2.0 with Classpath Exception", "GPL 2.0 CE", R.raw.license_gpl_2_0_ce),
-    MPL_2("Mozilla Public License 2.0", "MPL 2.0", R.raw.license_mpl_2_0),
-    BSD_3("BSD 3-Clause License", "BSD 3-Clause", R.raw.license_bsd_3_clause),
-    MIT("MIT License", "MIT", R.raw.license_mit),
-    OFL("SIL Open Font License 1.1", "OFL 1.1", R.raw.license_ofl_1_1),
+enum class LicenseKind(val title: String, val short: String, @RawRes val text: Int, @StringRes val summary: Int) {
+    APACHE_2("Apache License 2.0", "Apache 2.0", R.raw.license_apache_2_0, R.string.license_apache_2_0_summary),
+    GPL_3("GNU GPL 3.0", "GPL 3.0", R.raw.license_gpl_3_0, R.string.license_gpl_3_0_summary),
+    LGPL_2_1("GNU LGPL 2.1", "LGPL 2.1", R.raw.license_lgpl_2_1, R.string.license_lgpl_2_1_summary),
+    GPL_2_CE("GNU GPL 2.0 with Classpath Exception", "GPL 2.0 CE", R.raw.license_gpl_2_0_ce, R.string.license_gpl_2_0_ce_summary),
+    MPL_2("Mozilla Public License 2.0", "MPL 2.0", R.raw.license_mpl_2_0, R.string.license_mpl_2_0_summary),
+    BSD_3("BSD 3-Clause License", "BSD 3-Clause", R.raw.license_bsd_3_clause, R.string.license_bsd_3_clause_summary),
+    MIT("MIT License", "MIT", R.raw.license_mit, R.string.license_mit_summary),
+    OFL("SIL Open Font License 1.1", "OFL 1.1", R.raw.license_ofl_1_1, R.string.license_ofl_1_1_summary),
 }
 
 val OPEN_SOURCE: Map<LicenseKind, List<LicenseEntry>> = linkedMapOf(

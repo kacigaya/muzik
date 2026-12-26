@@ -555,7 +555,9 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 }
                             }
                             entry<AboutKey>(metadata = detail) {
-                                AboutPage(pop, openText = { backStack.add(it) }, openLicenses = { backStack.add(LicensesKey) })
+                                val updateState by model.updates.state.collectAsStateWithLifecycle()
+                                val updateCheck by model.updates.lastCheck.collectAsStateWithLifecycle()
+                                AboutPage(updateState, updateCheck, { model.updates.check(force = true) }, model.updates::show, pop, openText = { backStack.add(it) }, openLicenses = { backStack.add(LicensesKey) })
                             }
                             entry<LicensesKey>(metadata = detail) {
                                 LicensesPage(pop) { backStack.add(it) }
@@ -639,7 +641,8 @@ fun MuzikRoot(model: MuzikViewModel) {
         }
     }
     val updateState by model.updates.state.collectAsStateWithLifecycle()
-    UpdateOffer(updateState, model.updates::install, model.updates::dismiss)
+    val updateVisible by model.updates.visible.collectAsStateWithLifecycle()
+    UpdateOffer(updateState, updateVisible, model.updates::install, model.updates::cancel, model.updates::hide)
     addToPlaylist?.let { tracks ->
         AddToPlaylistDialog(
             playlists,
@@ -748,7 +751,7 @@ internal fun Screen(
         topBar = {
             if (flexible) {
                 LargeFlexibleTopAppBar(
-                    title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    title = { Text(title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = navigation,
                     actions = { actions() },
                     scrollBehavior = scroll,

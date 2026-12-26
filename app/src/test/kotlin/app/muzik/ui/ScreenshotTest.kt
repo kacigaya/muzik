@@ -75,6 +75,7 @@ import app.kit.theme.KitTheme
 import app.kit.theme.ThemeMode
 import app.muzik.MuzikBrand
 import app.kit.update.AppUpdate
+import app.kit.update.LastCheck
 import app.kit.update.UpdateState
 import app.muzik.data.Artist
 import app.muzik.data.ArtistPage
@@ -821,7 +822,7 @@ class ScreenshotTest : ScreenshotCase() {
     }
 
     @Test
-    fun updateDialog() {
+    fun updateSheet() {
         val update = AppUpdate(
             "2.5.1",
             "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-2.5.1.apk` over the previous version.",
@@ -829,10 +830,57 @@ class ScreenshotTest : ScreenshotCase() {
             "https://github.com/kacigaya/muzik/releases/download/v2.5.1/SHA256SUMS.txt",
         )
         var state by mutableStateOf<UpdateState>(UpdateState.Available(update))
-        show { UpdateOffer(state, {}, {}) }
+        var visible by mutableStateOf(true)
+        show { UpdateOffer(state, visible, onUpdate = {}, onCancel = { state = UpdateState.Available(update) }, onHide = { visible = false }) }
         capture("update", wholeScreen = true)
         state = UpdateState.Downloading(update, 0.42f)
         capture("update_downloading", wholeScreen = true)
+        compose.onNodeWithText("Cancel download").performClick()
+        compose.onNodeWithText("Later").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Muzik 2.5.1 is ready").assertDoesNotExist()
+    }
+
+    @Test
+    fun updateRowFollowsTheUpdate() {
+        val update = AppUpdate("2.5.1", "", "", "")
+        var state by mutableStateOf<UpdateState>(UpdateState.None)
+        var shown = 0
+        compose.setContent { KitTheme(MuzikBrand, ThemeMode.Light, dynamicColor = false) { UpdateRow(state, LastCheck.Failed, onCheck = {}, onShow = { shown++ }, index = 0, count = 1) } }
+        compose.onNodeWithText("Could not check for updates.").assertExists()
+        state = UpdateState.Available(update)
+        compose.onNodeWithText("Version 2.5.1 is available").assertExists()
+        compose.onNodeWithText("Update").performClick()
+        state = UpdateState.Downloading(update, 0.42f)
+        compose.onNodeWithText("Downloading… 42%").assertExists()
+        state = UpdateState.Ready(update, File("muzik-2.5.1.apk"))
+        compose.onNodeWithText("Version 2.5.1 is ready to install").assertExists()
+        compose.onNodeWithText("Install").performClick()
+        assertEquals(2, shown)
+    }
+
+    @Test
+    fun aboutReportsTheUpdateCheck() {
+        var state by mutableStateOf<UpdateState>(UpdateState.None)
+        var check by mutableStateOf<LastCheck>(LastCheck.Done(0))
+        var checks = 0
+        var shown = 0
+        compose.setContent { KitTheme(MuzikBrand, ThemeMode.Light, dynamicColor = false) { AboutPage(state, check, { checks++ }, { shown++ }, {}, {}, {}) } }
+        val version = "Version ${BuildConfig.VERSION_NAME}"
+        fun checkForUpdates() {
+            compose.onNodeWithContentDescription("More version options").performClick()
+            compose.onNodeWithText("Check for updates").performClick()
+        }
+        compose.onNodeWithText(version).assertExists()
+        checkForUpdates()
+        compose.onNodeWithText("$version · Up to date").assertExists()
+        check = LastCheck.Checking
+        compose.onNodeWithText("$version · Checking for updates").assertExists()
+        check = LastCheck.Failed
+        compose.onNodeWithText("$version · Could not check for updates.").assertExists()
+        state = UpdateState.Ready(AppUpdate("2.5.1", "", "", ""), File("muzik-2.5.1.apk"))
+        checkForUpdates()
+        assertEquals(1 to 1, checks to shown)
     }
 
     @Test
@@ -969,6 +1017,9 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Gaya KACI").assertExists()
         compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertExists()
         capture("about")
+        compose.onNodeWithContentDescription("More version options").performClick()
+        compose.onNodeWithText("Check for updates").assertExists()
+        capture("about_menu", wholeScreen = true)
     }
 
     @Test
@@ -979,9 +1030,29 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Apache License 2.0", substring = true).assertExists()
         capture("licenses")
         compose.onNodeWithText("Accompanist Drawable Painter").performClick()
+        capture("licenses_details")
+        compose.onNodeWithText("Read license").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Apache License 2.0").assertExists()
         compose.onNodeWithText("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION").assertExists()
+    }
+
+    @Test
+    fun licensesSearch() {
+        openAbout()
+        compose.onNodeWithText("Open-source licenses").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Search components").run {
+            performTextInput("rhino")
+            performImeAction()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("3 of 53 components").assertExists()
+        capture("licenses_search")
+        compose.onNodeWithContentDescription("Search components").performTextReplacement("zzz")
+        compose.onNodeWithText("No component found").assertExists()
+        compose.onNode(hasText("Clear search") and hasClickAction()).performClick()
+        compose.onNodeWithText("53 open-source components").assertExists()
     }
 
     @Test
