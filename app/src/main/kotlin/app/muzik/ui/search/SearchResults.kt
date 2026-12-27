@@ -170,11 +170,10 @@ internal fun SearchResultList(
                                 is TopResult.ArtistResult -> songsBy(top.artist.name, results.songs)
                                 is TopResult.AlbumResult -> emptyList()
                             }
-                            val start = if (top is TopResult.SongResult) songs.indexOf(top.track).coerceAtLeast(0) else 0
                             full("top") {
                                 TopResultCard(
                                     top,
-                                    onPlay = if (songs.isEmpty()) null else ({ model.play(songs, start, source = PlaySource.SEARCH) }),
+                                    onPlay = if (songs.isEmpty()) null else ({ model.play(songs, 0, source = PlaySource.SEARCH) }),
                                     onSecond = when {
                                         top is TopResult.SongResult -> ({ actions.onPlayNext(top.track) })
                                         songs.isEmpty() -> null
@@ -184,7 +183,7 @@ internal fun SearchResultList(
                                     when (top) {
                                         is TopResult.ArtistResult -> openArtist(top.artist)
                                         is TopResult.AlbumResult -> open(top.album)
-                                        is TopResult.SongResult -> model.play(songs, start, source = PlaySource.SEARCH)
+                                        is TopResult.SongResult -> model.play(songs, 0, source = PlaySource.SEARCH)
                                     }
                                 }
                             }

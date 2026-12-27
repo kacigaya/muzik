@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package app.muzik.ui
 
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.navigation3.runtime.NavKey
 import app.muzik.data.LicenseKind
 import app.muzik.data.model.Artist

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -40,15 +41,25 @@ internal fun BoneLine(style: TextStyle, bone: @Composable () -> Unit = {}) {
 }
 
 @Composable
-internal fun SongSkeleton(widths: List<Float>, numbered: Boolean = false) {
+internal fun SongSkeleton(widths: List<Float>, numbered: Boolean = false, chips: List<Float>? = null) {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
+    val chip = MaterialTheme.colorScheme.secondaryContainer
     Skeleton(stringResource(R.string.loading)) {
         Column {
-            widths.forEach { width ->
+            widths.forEachIndexed { index, width ->
                 ListItem(
                     headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(Modifier.fillMaxWidth(width).height(16.dp), color = bone) } },
                     supportingContent = {
-                        BoneLine(LocalTextStyle.current) { Bone(Modifier.fillMaxWidth(0.5f).height(12.dp), color = bone) }
+                        if (chips == null) {
+                            BoneLine(LocalTextStyle.current) { Bone(Modifier.fillMaxWidth(0.5f).height(12.dp), color = bone) }
+                        } else {
+                            Column {
+                                BoneLine(LocalTextStyle.current) { Bone(Modifier.fillMaxWidth(0.4f).height(12.dp), color = bone) }
+                                Box(Modifier.padding(top = 6.dp).fillMaxWidth(chips[index]).background(chip, CircleShape)) {
+                                    Text(" ", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 3.dp).alpha(0f))
+                                }
+                            }
+                        }
                     },
                     leadingContent = {
                         if (numbered) {

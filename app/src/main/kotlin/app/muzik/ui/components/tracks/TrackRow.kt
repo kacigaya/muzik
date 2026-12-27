@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -97,7 +96,6 @@ fun TrackRow(
     onClick: () -> Unit,
     paused: Boolean = false,
     onRemove: (() -> Unit)? = null,
-    removeLabel: String = "Remove",
     pick: Pick? = null,
     mix: Track? = null,
     number: Int? = null,
@@ -232,7 +230,7 @@ fun TrackRow(
                         actions.onRemoveDownload(track)
                     })
                 }
-                if (onRemove != null) add(sheetAction(removeLabel, R.drawable.ic_remove, destructive = true) {
+                if (onRemove != null) add(sheetAction("Remove from playlist", R.drawable.ic_remove, destructive = true) {
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     onRemove()
                 })

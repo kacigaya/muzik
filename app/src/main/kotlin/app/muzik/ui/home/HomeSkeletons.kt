@@ -15,26 +15,21 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.kit.ui.Bone
 import app.kit.ui.Skeleton
 import app.muzik.R
 import app.muzik.data.discovery.MIX_TARGET
-import app.muzik.ui.components.artwork.artworkShape
 import app.muzik.ui.components.layout.BoneLine
 import app.muzik.ui.components.layout.RecentSkeleton
+import app.muzik.ui.components.layout.SongSkeleton
 import app.muzik.ui.components.layout.full
 import app.muzik.ui.components.layout.sectionTitle
 
@@ -51,7 +46,7 @@ internal fun LazyGridScope.homeSkeleton() {
             }
         }
     }
-    full("suggestions-loading") { PickSkeleton() }
+    full("suggestions-loading") { SongSkeleton(PICK_BONES, chips = PICK_CHIP_BONES) }
     sectionTitle("Recently played", "title-recent-loading")
     full("recent-loading") { RecentSkeleton() }
 }
@@ -80,31 +75,4 @@ private fun MixSkeleton() {
 }
 
 private val PICK_BONES = listOf(0.72f, 0.56f, 0.64f)
-
-@Composable
-private fun PickSkeleton() {
-    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    val chip = MaterialTheme.colorScheme.secondaryContainer
-    Skeleton(stringResource(R.string.loading)) {
-        Column {
-            PICK_BONES.forEachIndexed { index, width ->
-                ListItem(
-                    headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(Modifier.fillMaxWidth(width).height(16.dp), color = bone) } },
-                    supportingContent = {
-                        Column {
-                            BoneLine(LocalTextStyle.current) { Bone(Modifier.fillMaxWidth(0.4f).height(12.dp), color = bone) }
-                            Box(Modifier.padding(top = 6.dp).fillMaxWidth(PICK_CHIP_BONES[index]).background(chip, CircleShape)) {
-                                Text(" ", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 3.dp).alpha(0f))
-                            }
-                        }
-                    },
-                    leadingContent = { Box(Modifier.size(56.dp).background(bone, artworkShape(56.dp))) },
-                    trailingContent = { Box(Modifier.size(48.dp)) },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                )
-            }
-        }
-    }
-}
-
 private val PICK_CHIP_BONES = listOf(0.62f, 0.5f, 0.34f)

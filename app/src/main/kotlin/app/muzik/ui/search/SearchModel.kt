@@ -114,32 +114,26 @@ internal class SearchModel(
             terms = Loadable.Loading,
         )
         suggestJob = scope.launch {
-            launch {
-                val library = load { dao.searchLibrary(text).take(3) }
-                ensureActive()
-                _preview.update { it.copy(library = library) }
-            }
+            part(text, { dao.searchLibrary(it).take(3) }) { copy(library = it) }
             delay(250)
             if (complete == null) {
-                launch {
-                    val songs = load { searchSongs(text) }
-                    ensureActive()
-                    _preview.update { it.copy(songs = songs) }
-                }
-                launch {
-                    val albums = load { searchAlbums(text) }
-                    ensureActive()
-                    _preview.update { it.copy(albums = albums) }
-                }
-                launch {
-                    val artists = load { findArtists(text) }
-                    ensureActive()
-                    _preview.update { it.copy(artists = artists) }
-                }
+                part(text, searchSongs) { copy(songs = it) }
+                part(text, searchAlbums) { copy(albums = it) }
+                part(text, findArtists) { copy(artists = it) }
             }
             val terms = load { suggestSearch(text) }
             ensureActive()
             _preview.update { it.copy(terms = terms) }
         }
+    }
+
+    private fun <T> CoroutineScope.part(
+        text: String,
+        request: suspend (String) -> T,
+        put: SearchPreviewState.(Loadable<T>) -> SearchPreviewState,
+    ) = launch {
+        val result = load { request(text) }
+        ensureActive()
+        _preview.update { it.put(result) }
     }
 }

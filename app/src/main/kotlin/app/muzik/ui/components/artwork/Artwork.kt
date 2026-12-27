@@ -81,7 +81,7 @@ private object BlurCover : Transformation() {
 }
 
 private class CropFrame(private val crop: ArtworkCrop, private val trim: Boolean) : Transformation() {
-    override val cacheKey = "crop-${crop.left}-${crop.top}-${crop.right}-${crop.bottom}-$trim"
+    override val cacheKey = "crop-0.0-${crop.top}-1.0-${crop.bottom}-$trim"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap =
         cropLetterbox(input, crop).let { if (trim) trimBands(it) else it }

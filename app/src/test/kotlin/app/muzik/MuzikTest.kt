@@ -32,15 +32,16 @@ import app.muzik.data.remote.youtube.namesSong
 import app.muzik.data.remote.youtube.newReleases
 import app.muzik.download.FollowStatus
 import app.muzik.download.fetch.contentRangeTotal
+import app.muzik.download.fetch.downloadFailure
 import app.muzik.download.fetch.fetchInChunks
 import app.muzik.download.followStatus
 import app.muzik.playback.session.Sleep
+import app.muzik.playback.session.playbackFailure
 import app.muzik.playback.session.runSleepTimer
 import app.muzik.ui.components.artwork.panAmount
 import app.muzik.ui.components.layout.queueShift
 import app.muzik.ui.components.layout.queueTarget
 import app.muzik.ui.nextRepeatMode
-import app.muzik.ui.playbackMessage
 import app.muzik.ui.player.lyrics.offsetLabel
 import app.muzik.ui.player.sheetTarget
 import app.muzik.ui.player.swipeFadeAmount
@@ -133,6 +134,7 @@ class MuzikTest {
         val error = runCatching { fetchInChunks(client, "https://example.googlevideo.com/videoplayback", target, maxBytes = 8) }.exceptionOrNull()
         val partial = File(target.path + ".part")
         assertEquals("The file is too large.", error?.message)
+        assertEquals("File too large", downloadFailure(error!!).message)
         assertEquals(9L, partial.length())
         assertFalse(target.exists())
         partial.delete()
@@ -159,8 +161,8 @@ class MuzikTest {
     @Test
     fun explainsABlockedNetwork() {
         val blocked = IOException("wrapped", SignInConfirmNotBotException("bot"))
-        assertEquals("YouTube blocked this network. Try another network, such as mobile data.", playbackMessage(RuntimeException(blocked)))
-        assertEquals("Could not play this track. Check your connection and try again.", playbackMessage(IOException("offline")))
+        assertEquals("YouTube blocked this network. Try another network, such as mobile data.", playbackFailure(RuntimeException(blocked)).message)
+        assertEquals("Could not play this track. Check your connection and try again.", playbackFailure(IOException("offline")).message)
     }
 
     @Test

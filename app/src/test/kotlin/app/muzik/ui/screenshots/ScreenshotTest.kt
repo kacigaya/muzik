@@ -497,12 +497,16 @@ class ScreenshotTest : ScreenshotCase() {
         capture("collection/album")
     }
 
-    @Test
-    fun artistPage() {
+    private fun openArtist() {
         show()
         search()
         compose.onNode(chip("Artists")).performClick()
         compose.onNode(hasText("The Harbor Lights") and hasText("Artist")).performClick()
+    }
+
+    @Test
+    fun artistPage() {
+        openArtist()
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.artist.value is Loadable.Ready }
         capture("collection/artist")
@@ -516,10 +520,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun artistFailureKeepsFollow() {
         model.artistPage = { error("offline") }
-        show()
-        search()
-        compose.onNode(chip("Artists")).performClick()
-        compose.onNode(hasText("The Harbor Lights") and hasText("Artist")).performClick()
+        openArtist()
         compose.waitUntil(5_000) { model.artist.value is Loadable.Failed }
         compose.onNodeWithContentDescription("Follow").assertIsOff()
     }
@@ -527,10 +528,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun artistLoading() {
         model.artistPage = { awaitCancellation() }
-        show()
-        search()
-        compose.onNode(chip("Artists")).performClick()
-        compose.onNode(hasText("The Harbor Lights") and hasText("Artist")).performClick()
+        openArtist()
         compose.waitUntil(5_000) { model.artist.value == Loadable.Loading }
         assertTrue(compose.onAllNodesWithContentDescription("Loading").fetchSemanticsNodes().isNotEmpty())
         capture("collection/artist_loading")

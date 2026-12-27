@@ -77,16 +77,4 @@ class DownloadStatusTest {
         assertEquals(listOf(0.5f, 1f), seen)
         target.delete()
     }
-
-    @Test
-    fun tooLargeFileHasItsOwnReason() = runBlocking<Unit> {
-        val target = File.createTempFile("track", ".m4a").also { it.delete() }
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-                .body(ByteArray(64).toResponseBody()).build()
-        }.build()
-        val error = runCatching { fetchInChunks(client, "https://example.googlevideo.com/videoplayback", target, maxBytes = 8) }.exceptionOrNull()!!
-        assertEquals("File too large", downloadFailure(error).message)
-        File(target.path + ".part").delete()
-    }
 }

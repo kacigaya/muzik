@@ -14,8 +14,8 @@ import app.muzik.data.transfer.parsePlaylistLink
 import app.muzik.data.transfer.readPlaylistCsv
 import app.muzik.data.transfer.readSpotifyPlaylist
 import app.muzik.ui.Loadable
+import app.muzik.ui.guarded
 import app.muzik.ui.load
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,13 +77,7 @@ internal class PlaylistImportModel(
         _progress.value = null
         _review.value = Loadable.Loading
         job = scope.launch {
-            _review.value = try {
-                Loadable.Ready(block())
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (_: Exception) {
-                Loadable.Failed(error)
-            }
+            _review.value = guarded(error) { Loadable.Ready(block()) }
         }
     }
 
@@ -101,12 +95,8 @@ internal class PlaylistImportModel(
         if (_saved.value == Loadable.Loading) return
         _saved.value = Loadable.Loading
         scope.launch {
-            _saved.value = try {
+            _saved.value = guarded("Could not save the playlist.") {
                 Loadable.Ready(app.dao.createImportedPlaylist(name.trim().take(100), tracks))
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (_: Exception) {
-                Loadable.Failed("Could not save the playlist.")
             }
         }
     }

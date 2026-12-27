@@ -55,13 +55,16 @@ class ViewModelRefreshTest {
         await { (model.suggestions.value as? Loadable.Ready)?.value?.continuation?.contains(radio.last()) == false }
     }
 
-    @Test
-    fun mixesRadiosFromSeveralSeedsAndSkipsASeedThatFails() {
-        val other = Track("bbbbbbbbbb1", "Other", "Other artist", null, null, 100)
-        runBlocking { repeat(3) { app.dao.recordPlay(other) } }
-        val model = newModel().apply {
+    private fun modelWithOneFailingRadio(otherId: String): MuzikViewModel {
+        runBlocking { repeat(3) { app.dao.recordPlay(Track(otherId, "Other", "Other artist", null, null, 100)) } }
+        return newModel().apply {
             relatedTracks = { if (it == songs[0]) throw IOException("offline") else listOf(songs[3], songs[2]) }
         }
+    }
+
+    @Test
+    fun mixesRadiosFromSeveralSeedsAndSkipsASeedThatFails() {
+        val model = modelWithOneFailingRadio("bbbbbbbbbb1")
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value.picked() == listOf(songs[3], songs[2]) }
     }
@@ -89,11 +92,7 @@ class ViewModelRefreshTest {
 
     @Test
     fun mixFailsWithItsOwnSeedErrorWhenOnlyThatRadioFails() {
-        val other = Track("bbbbbbbbbb3", "Other", "Other artist", null, null, 100)
-        runBlocking { repeat(3) { app.dao.recordPlay(other) } }
-        val model = newModel().apply {
-            relatedTracks = { if (it == songs[0]) throw IOException("offline") else listOf(songs[3], songs[2]) }
-        }
+        val model = modelWithOneFailingRadio("bbbbbbbbbb3")
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value is Loadable.Ready }
         ShadowLog.reset()

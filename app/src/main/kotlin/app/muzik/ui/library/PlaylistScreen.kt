@@ -1,9 +1,6 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package app.muzik.ui.library
 
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +71,7 @@ internal fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackActio
             if (tracks.isEmpty()) full("empty") { Message("Add songs from search with the menu on each song.") }
             tracks(
                 model, tracks, liked, downloads, player.current?.id, !player.playing, actions, "playlist", PlaySource.LIBRARY,
-                onRemove = { model.removeFromPlaylist(id, it) }, removeLabel = "Remove from playlist",
+                onRemove = { model.removeFromPlaylist(id, it) },
             )
         }
     }

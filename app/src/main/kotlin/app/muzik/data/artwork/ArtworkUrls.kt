@@ -60,7 +60,7 @@ fun artworkCandidates(url: String?, px: Int): List<String> {
     return (variants.map { "https://i.ytimg.com/vi/$id/$it.jpg" } + url).distinct()
 }
 
-data class ArtworkCrop(val left: Float = 0f, val top: Float = 0f, val right: Float = 1f, val bottom: Float = 1f)
+data class ArtworkCrop(val top: Float = 0f, val bottom: Float = 1f)
 
 fun artworkCrop(url: String): ArtworkCrop {
     val parsed = trustedArtworkUrl(url)?.toHttpUrlOrNull() ?: return ArtworkCrop()

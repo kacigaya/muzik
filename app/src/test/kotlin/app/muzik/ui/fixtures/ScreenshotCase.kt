@@ -1,7 +1,6 @@
 package app.muzik.ui.fixtures
 
 import android.content.Context
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable

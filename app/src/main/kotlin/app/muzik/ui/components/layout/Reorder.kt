@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package app.muzik.ui.components.layout
 
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import kotlin.math.roundToInt
 
 fun queueShift(row: Int, from: Int, to: Int): Float = when (row) {

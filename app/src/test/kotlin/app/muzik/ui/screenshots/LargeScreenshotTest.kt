@@ -1,6 +1,5 @@
 package app.muzik.ui.screenshots
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction

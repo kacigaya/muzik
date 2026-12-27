@@ -125,12 +125,11 @@ internal fun HomeScreen(
                     full("empty") { FirstStart(onSearch, onImport, onRestore) }
                     return@LazyVerticalGrid
                 }
-                if (suggestions == Loadable.Idle || suggestions == Loadable.Loading) {
-                    homeSkeleton()
-                    return@LazyVerticalGrid
-                }
                 when (val state = suggestions) {
-                    Loadable.Idle, Loadable.Loading -> Unit
+                    Loadable.Idle, Loadable.Loading -> {
+                        homeSkeleton()
+                        return@LazyVerticalGrid
+                    }
                     is Loadable.Failed -> {
                         sectionTitle("Suggested for you", "title-suggestions-failed")
                         full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }

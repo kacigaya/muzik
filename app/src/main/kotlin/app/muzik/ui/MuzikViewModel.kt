@@ -162,7 +162,13 @@ internal suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
     Loadable.Failed("YouTube did not answer. Check your connection and try again.")
 }
 
-fun playbackMessage(error: Throwable): String = playbackFailure(error).message
+internal suspend fun <T> guarded(failure: String, block: suspend () -> Loadable<T>): Loadable<T> = try {
+    block()
+} catch (cause: CancellationException) {
+    throw cause
+} catch (_: Exception) {
+    Loadable.Failed(failure)
+}
 
 private const val MAX_LYRICS_OFFSET = 30_000L
 private const val APPEARANCE_PREFS = "appearance"
@@ -352,13 +358,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         if (_backup.value == Loadable.Loading) return
         _backup.value = Loadable.Loading
         viewModelScope.launch {
-            _backup.value = try {
+            _backup.value = guarded(error) {
                 require(uri.scheme == ContentResolver.SCHEME_CONTENT)
                 Loadable.Ready(withContext(Dispatchers.IO) { action() })
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (_: Exception) {
-                Loadable.Failed(error)
             }
         }
     }
@@ -927,13 +929,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private fun runExport(action: suspend () -> Loadable<String>) {
         _exportStatus.value = Loadable.Loading
         viewModelScope.launch {
-            _exportStatus.value = try {
-                action()
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (_: Exception) {
-                Loadable.Failed("Could not export this song.")
-            }
+            _exportStatus.value = guarded("Could not export this song.", action)
         }
     }
 
