@@ -462,7 +462,7 @@ const Time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Buzz = ms => navigator.vibrate?.(ms);
 
-// Same CIELAB tones as docs/mockups/player-motion (artworkScheme in the app).
+// Same CIELAB tones as docs/mockups/player/player-motion (artworkScheme in the app).
 const Lin = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
 const Gam = c => Math.round(255 * Clamp(c <= .0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - .055, 0, 1));
 const LabF = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;

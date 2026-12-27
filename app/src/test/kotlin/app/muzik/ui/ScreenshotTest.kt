@@ -278,7 +278,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         openSearch()
         assertTrue(compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty())
-        capture("search_idle")
+        capture("search/search_idle")
     }
 
     @Test
@@ -294,7 +294,7 @@ class ScreenshotTest : ScreenshotCase() {
         awaitRoom { model.playedArtists.value.size == 2 && model.suggestions.value is Loadable.Ready }
         compose.waitForIdle()
         openSearch()
-        capture("search_recent")
+        capture("search/search_recent")
     }
 
     @Test
@@ -341,9 +341,9 @@ class ScreenshotTest : ScreenshotCase() {
     fun searchTopArtistAndFilters() {
         show()
         search("The Harbor Lights")
-        capture("search_top_artist")
+        capture("search/search_top_artist")
         compose.onNode(chip("Albums")).performClick()
-        capture("search_albums")
+        capture("search/search_albums")
     }
 
     @Test
@@ -377,7 +377,7 @@ class ScreenshotTest : ScreenshotCase() {
         val artistPreview = compose.onNodeWithText("Artist")
         artistPreview.assertExists()
         assertEquals(before, term.fetchSemanticsNode().boundsInRoot)
-        capture("search_suggestions", wholeScreen = true)
+        capture("search/search_suggestions", wholeScreen = true)
         albumPreview.performClick()
         compose.waitUntil(5_000) { model.collection.value is Loadable.Ready }
         assertEquals("paper boats", model.search.query.value)
@@ -401,7 +401,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         search()
         openAlbum()
-        capture("mini_player")
+        capture("player/mini_player")
         compose.onNode(openPlayer).performClick()
         compose.onNodeWithContentDescription("Close player").assertExists()
         compose.onNodeWithContentDescription("Download all").assertDoesNotExist()
@@ -582,7 +582,7 @@ class ScreenshotTest : ScreenshotCase() {
         }
         awaitRoom { model.search.results.value is Loadable.Failed && model.search.downloadMatches.value.isNotEmpty() }
         assertEquals(listOf(tracks[1]), model.search.downloadMatches.value)
-        capture("search_failed")
+        capture("search/search_failed")
         runBlocking { dao.removeDownload(tracks[1].id) }
         awaitRoom { model.search.downloadMatches.value.isEmpty() }
         compose.onNodeWithText("Downloads that match").assertDoesNotExist()
@@ -602,7 +602,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitForIdle()
         assertTrue(model.search.results.value is Loadable.Idle)
         compose.onNodeWithText("Moods and genres").assertExists()
-        capture("search_browse")
+        capture("search/search_browse")
     }
 
     @Test
@@ -612,7 +612,7 @@ class ScreenshotTest : ScreenshotCase() {
         openAlbum()
         compose.mainClock.autoAdvance = false
         val cancelled = backGesture(0.4f)
-        capture("predictive_back")
+        capture("collection/predictive_back")
         compose.runOnUiThread { cancelled.backCancelled() }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithContentDescription("Download all").assertExists()
@@ -629,7 +629,7 @@ class ScreenshotTest : ScreenshotCase() {
     fun searchResults() {
         show()
         search()
-        capture("search_results")
+        capture("search/search_results")
         assertEquals(1, compose.onAllNodesWithText("Morning Light").fetchSemanticsNodes().size)
         compose.onNodeWithText("Play next").performClick()
         compose.waitForIdle()
@@ -650,7 +650,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         search()
         openAlbum()
-        capture("album")
+        capture("collection/album")
     }
 
     @Test
@@ -661,12 +661,12 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNode(hasText("The Harbor Lights") and hasText("Artist")).performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { model.artist.value is Loadable.Ready }
-        capture("artist")
+        capture("collection/artist")
         compose.onNodeWithContentDescription("Follow").assertIsOff()
         runBlocking { app.dao.follow(artist.toCollection()) }
         awaitRoom { model.follows.value.isNotEmpty() }
         compose.onNodeWithContentDescription("Follow").assertIsOn()
-        capture("artist_following")
+        capture("collection/artist_following")
     }
 
     @Test
@@ -689,7 +689,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNode(hasText("The Harbor Lights") and hasText("Artist")).performClick()
         compose.waitUntil(5_000) { model.artist.value == Loadable.Loading }
         assertTrue(compose.onAllNodesWithContentDescription("Loading").fetchSemanticsNodes().isNotEmpty())
-        capture("artist_loading")
+        capture("collection/artist_loading")
     }
 
     @Test
@@ -700,7 +700,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNode(chip("Albums")).performClick()
         compose.onNodeWithText("Harbor Nights").performClick()
         compose.waitUntil(5_000) { model.collection.value == Loadable.Loading }
-        capture("album_loading")
+        capture("collection/album_loading")
     }
 
     @Test
@@ -713,7 +713,7 @@ class ScreenshotTest : ScreenshotCase() {
         }
         show()
         awaitRoom { model.mostPlayed.value.isNotEmpty() && model.suggestions.value is Loadable.Ready }
-        capture("home")
+        capture("home/home")
     }
 
     @Test
@@ -742,10 +742,10 @@ class ScreenshotTest : ScreenshotCase() {
         seedMixes()
         show()
         awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
-        capture("home_mixes")
+        capture("home/home_mixes")
         compose.onNodeWithText("Mix · Your last song").performSemanticsAction(SemanticsActions.OnClick)
         awaitRoom { model.mix.value is Loadable.Ready }
-        capture("mix")
+        capture("home/mix")
     }
 
     @Test
@@ -763,7 +763,7 @@ class ScreenshotTest : ScreenshotCase() {
         assertEquals(8f, (mini.left - tab.right - toolbarPadding).value, 0.5f)
         assertEquals(DOCKED_MINI_WIDTH.value, (mini.right - mini.left).value, 0.5f)
         assertEquals((tab.left - toolbarPadding).value, (screen.right - mini.right).value, 1f)
-        capture("docked_bar")
+        capture("player/docked_bar")
     }
 
     @Test
@@ -775,7 +775,7 @@ class ScreenshotTest : ScreenshotCase() {
             moveBy(Offset(-viewConfiguration.touchSlop - 1f, 0f))
             moveBy(Offset(-width * 0.2f, 0f))
         }
-        capture("mini_swipe")
+        capture("player/mini_swipe")
         compose.onNode(openPlayer).performTouchInput { up() }
     }
 
@@ -786,11 +786,11 @@ class ScreenshotTest : ScreenshotCase() {
         awaitRoom { model.suggestions.value.picked()?.firstOrNull() == mixSongs[0] }
         compose.onNodeWithContentDescription("More for Cold Water").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Why you see this").fetchSemanticsNodes().isNotEmpty() }
-        capture("suggestion_menu", wholeScreen = true)
+        capture("home/suggestion_menu", wholeScreen = true)
         compose.onNodeWithText("Not interested").performClick()
         awaitRoom { model.suggestions.value.picked()?.contains(mixSongs[0]) == false }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
-        capture("suggestion_hidden")
+        capture("home/suggestion_hidden")
         compose.onNodeWithText("Undo").performClick()
         awaitRoom { model.suggestions.value.picked()?.firstOrNull() == mixSongs[0] && model.hidden.value.isEmpty() }
     }
@@ -806,7 +806,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitForIdle()
         compose.onNodeWithText("Mix in new artists").performClick()
         awaitRoom { !model.newArtists.value && model.hidden.value.size == 2 }
-        capture("suggestion_settings")
+        capture("settings/suggestion_settings")
         runBlocking {
             app.dao.recordShows(
                 listOf(
@@ -823,7 +823,7 @@ class ScreenshotTest : ScreenshotCase() {
         awaitRoom { model.stats.value?.reasons?.size == 2 }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("You liked it: 1 of 2 songs played (50%), shown 2 times").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Suggested for you: 1 play, 0 skipped").assertExists()
-        capture("suggestion_stats", wholeScreen = true)
+        capture("settings/suggestion_stats", wholeScreen = true)
     }
 
     @Test
@@ -834,7 +834,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         awaitRoom { model.recentlyPlayed.value.size == 2 && model.suggestions.value == Loadable.Loading }
         assertTrue(compose.onAllNodesWithContentDescription("Loading").fetchSemanticsNodes().isNotEmpty())
-        capture("home_loading")
+        capture("home/home_loading")
     }
 
     @Test
@@ -847,7 +847,7 @@ class ScreenshotTest : ScreenshotCase() {
         awaitRoom { model.recentlyPlayed.value.firstOrNull() == tracks[2] }
         assertEquals(tracks.drop(2), model.suggestions.value.picked())
         compose.waitForIdle()
-        capture("home_new_song")
+        capture("home/home_new_song")
     }
 
     @Test
@@ -861,9 +861,9 @@ class ScreenshotTest : ScreenshotCase() {
         var state by mutableStateOf<UpdateState>(UpdateState.Available(update))
         var visible by mutableStateOf(true)
         show { UpdateOffer(state, visible, onUpdate = {}, onCancel = { state = UpdateState.Available(update) }, onHide = { visible = false }) }
-        capture("update", wholeScreen = true)
+        capture("settings/update", wholeScreen = true)
         state = UpdateState.Downloading(update, 0.42f)
-        capture("update_downloading", wholeScreen = true)
+        capture("settings/update_downloading", wholeScreen = true)
         compose.onNodeWithText("Cancel download").performClick()
         compose.onNodeWithText("Later").performClick()
         compose.waitForIdle()
@@ -919,7 +919,7 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun homeEmpty() {
         show()
-        capture("home_empty")
+        capture("home/home_empty")
     }
 
     @Test
@@ -938,7 +938,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         openTab("Library")
         awaitRoom { model.follows.value.size == 2 && model.playlists.value.isNotEmpty() && model.downloadedTracks.value.isNotEmpty() }
-        capture("library")
+        capture("library/library")
     }
 
     @Test
@@ -949,7 +949,7 @@ class ScreenshotTest : ScreenshotCase() {
         openTab("Library")
         awaitRoom { model.likes.value.size == 3 }
         compose.onNodeWithText("Liked songs").performClick()
-        capture("liked")
+        capture("library/liked")
         compose.onNodeWithText("Title").performClick()
         compose.waitForIdle()
         val top = { title: String -> compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.top }
@@ -965,9 +965,9 @@ class ScreenshotTest : ScreenshotCase() {
         awaitRoom { compose.onAllNodes(hasText("4 songs · 14 min")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Road trip").performClick()
         awaitRoom { compose.onAllNodes(hasText("Lanterns")).fetchSemanticsNodes().isNotEmpty() }
-        capture("playlist")
+        capture("library/playlist")
         compose.onNodeWithContentDescription("More for Road trip").performClick()
-        capture("playlist_menu", wholeScreen = true)
+        capture("library/playlist_menu", wholeScreen = true)
     }
 
     @Test
@@ -982,7 +982,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithContentDescription("More for Road trip").performClick()
         compose.onNodeWithText("Edit playlist").performClick()
         compose.waitForIdle()
-        capture("playlist_edit")
+        capture("library/playlist_edit")
         compose.onNodeWithContentDescription("Rename playlist").assertExists()
         compose.onNodeWithContentDescription("Remove Slow Tide").performClick()
         val first = compose.onAllNodes(hasCustomAction("Move down"))[0].fetchSemanticsNode()
@@ -1021,7 +1021,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         openTab("Library")
         compose.onNodeWithText("No playlists yet").assertExists()
-        capture("library_empty")
+        capture("library/library_empty")
     }
 
     @Test
@@ -1032,7 +1032,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitForIdle()
         compose.onNodeWithText("Save backup").assertExists()
         compose.onNodeWithContentDescription("Check for updates").assertExists()
-        capture("settings")
+        capture("settings/settings")
     }
 
     private fun openAbout() {
@@ -1049,10 +1049,10 @@ class ScreenshotTest : ScreenshotCase() {
         openAbout()
         compose.onNodeWithText("Gaya KACI").assertExists()
         compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertExists()
-        capture("about")
+        capture("settings/about")
         compose.onNodeWithContentDescription("More version options").performClick()
         compose.onNodeWithText("Check for updates").assertExists()
-        capture("about_menu", wholeScreen = true)
+        capture("settings/about_menu", wholeScreen = true)
     }
 
     @Test
@@ -1061,9 +1061,9 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Open-source licenses").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Apache License 2.0", substring = true).assertExists()
-        capture("licenses")
+        capture("settings/licenses")
         compose.onNodeWithText("Accompanist Drawable Painter").performClick()
-        capture("licenses_details")
+        capture("settings/licenses_details")
         compose.onNodeWithText("Read license").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Apache License 2.0").assertExists()
@@ -1081,7 +1081,7 @@ class ScreenshotTest : ScreenshotCase() {
         }
         compose.waitForIdle()
         compose.onNodeWithText("3 of 53 components").assertExists()
-        capture("licenses_search")
+        capture("settings/licenses_search")
         compose.onNodeWithContentDescription("Search components").performTextReplacement("zzz")
         compose.onNodeWithText("No component found").assertExists()
         compose.onNode(hasText("Clear search") and hasClickAction()).performClick()
@@ -1103,13 +1103,13 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         openTab("Library")
         compose.onNodeWithContentDescription("Import playlist").performClick()
-        capture("import_playlist")
+        capture("library/import_playlist")
         model.imports.loadLink("https://www.youtube.com/playlist?list=PLplaylist000001")
         compose.waitUntil(5_000) { model.imports.review.value is Loadable.Ready }
-        capture("import_review")
+        capture("library/import_review")
         compose.onNodeWithContentDescription("Find After Dark").performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Lanterns")).fetchSemanticsNodes().isNotEmpty() }
-        capture("import_find", wholeScreen = true)
+        capture("library/import_find", wholeScreen = true)
         compose.onNodeWithText("Lanterns").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Save 2 songs").assertExists()
@@ -1129,7 +1129,7 @@ class ScreenshotTest : ScreenshotCase() {
         }
         compose.onNodeWithText("Downloads").performClick()
         compose.onNodeWithContentDescription("More for Morning Light").performClick()
-        capture("download_menu", wholeScreen = true)
+        capture("library/download_menu", wholeScreen = true)
     }
 
     @Test
@@ -1165,7 +1165,7 @@ class ScreenshotTest : ScreenshotCase() {
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true, shuffled = true))
         show()
         compose.onNodeWithText("Morning Light").performClick()
-        capture("now_playing", wholeScreen = true)
+        capture("player/now_playing", wholeScreen = true)
     }
 
     @Test
@@ -1174,10 +1174,10 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         compose.onNodeWithText("Morning Light").performClick()
         compose.onNodeWithContentDescription("More for Morning Light").performClick()
-        capture("player_menu", wholeScreen = true)
+        capture("player/player_menu", wholeScreen = true)
         compose.onNodeWithText("Sleep timer").performClick()
         compose.waitForIdle()
-        capture("sleep_menu", wholeScreen = true)
+        capture("player/sleep_menu", wholeScreen = true)
     }
 
     @Test
@@ -1186,7 +1186,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         compose.onNodeWithText("Morning Light").performClick()
         compose.onNodeWithContentDescription("Close player").assertExists()
-        capture("now_playing_loading", wholeScreen = true)
+        capture("player/now_playing_loading", wholeScreen = true)
     }
 
     @Test
@@ -1199,7 +1199,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitUntil(5_000) { model.lyrics.value is Loadable.Ready }
         compose.onNodeWithContentDescription("Lyric timing").performClick()
         repeat(3) { compose.onNodeWithContentDescription("Show lines earlier").performClick() }
-        capture("lyrics", wholeScreen = true)
+        capture("player/lyrics", wholeScreen = true)
     }
 
     @Test
@@ -1216,7 +1216,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Downloads").performClick()
         awaitRoom { model.downloadQueue.value.size == 3 }
         compose.onNodeWithText("Retry all").assertExists()
-        capture("download_manager")
+        capture("library/download_manager")
         app.setOnline(false)
         awaitRoom { !model.downloadInfo.value.online }
         assertTrue(model.downloadInfo.value.label == "Waiting for a connection · 0 of 2 done")
@@ -1233,10 +1233,10 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         awaitRoom { model.offlineCollections.value.isNotEmpty() && model.downloadedTracks.value.size == 2 }
         compose.onNodeWithText("2 of 4 downloaded").assertExists()
-        capture("offline_home")
+        capture("home/offline_home")
         compose.onNodeWithText(playlist.title).performClick()
         awaitRoom { model.collection.value is Loadable.Ready }
-        capture("offline_playlist")
+        capture("library/offline_playlist")
     }
 
     @Test
@@ -1251,7 +1251,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Morning Light").performClick()
         compose.onNodeWithContentDescription("Play downloads", substring = true).assertExists()
         compose.onNodeWithText("Retry").assertDoesNotExist()
-        capture("blocked", wholeScreen = true)
+        capture("player/blocked", wholeScreen = true)
     }
 
     @Test
@@ -1261,7 +1261,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         compose.onNodeWithText("Slow Tide").performClick()
         compose.onNodeWithText("Queue").performClick()
-        capture("queue", wholeScreen = true)
+        capture("player/queue", wholeScreen = true)
         compose.onNodeWithText("Cold Water").assertExists()
         compose.onNodeWithContentDescription("Autoplay").performClick()
         compose.onNodeWithText("Cold Water").assertDoesNotExist()
@@ -1311,7 +1311,7 @@ class LargeScreenshotTest : ScreenshotCase() {
         show()
         search()
         openAlbum()
-        capture("album_large")
+        capture("collection/album_large")
     }
 
     @Test
@@ -1321,7 +1321,7 @@ class LargeScreenshotTest : ScreenshotCase() {
         awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
         compose.onNodeWithText("Mix · Your last song").performSemanticsAction(SemanticsActions.OnClick)
         awaitRoom { model.mix.value is Loadable.Ready }
-        capture("mix_large")
+        capture("home/mix_large")
     }
 }
 
@@ -1333,7 +1333,7 @@ class LargeTextScreenshotTest : ScreenshotCase() {
     fun searchBrowse() {
         show()
         openSearch()
-        capture("large_text_search_browse")
+        capture("large-text/large_text_search_browse")
     }
 
     @Test
@@ -1341,9 +1341,9 @@ class LargeTextScreenshotTest : ScreenshotCase() {
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
         show()
         search()
-        capture("large_text_search_results")
+        capture("large-text/large_text_search_results")
         openAlbum()
-        capture("large_text_album")
+        capture("large-text/large_text_album")
     }
 
     @Test
@@ -1351,7 +1351,7 @@ class LargeTextScreenshotTest : ScreenshotCase() {
         seedMixes()
         show()
         awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
-        capture("large_text_home_mixes")
+        capture("large-text/large_text_home_mixes")
     }
 
     @Test
@@ -1359,6 +1359,6 @@ class LargeTextScreenshotTest : ScreenshotCase() {
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true))
         show()
         compose.onNodeWithText("Morning Light").performClick()
-        capture("large_text_now_playing", wholeScreen = true)
+        capture("large-text/large_text_now_playing", wholeScreen = true)
     }
 }
