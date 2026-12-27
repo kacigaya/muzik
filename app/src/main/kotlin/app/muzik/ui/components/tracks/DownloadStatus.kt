@@ -56,12 +56,9 @@ fun nextBatch(batch: DownloadBatch?, active: Set<String>): DownloadBatch? =
     if (active.isEmpty()) null else DownloadBatch(batch?.ids.orEmpty() + active, active)
 
 fun downloadInfo(infos: List<WorkInfo>, online: Boolean, batch: DownloadBatch?, rows: List<Download>): DownloadInfo {
-    val progress = mutableMapOf<String, Float>()
-    for (info in infos) {
-        if (info.state != WorkInfo.State.RUNNING) continue
-        val id = info.progress.getString(DOWNLOAD_ID) ?: continue
-        progress[id] = info.progress.getFloat(DOWNLOAD_PROGRESS, 0f)
-    }
+    val progress = infos.filter { it.state == WorkInfo.State.RUNNING }.mapNotNull { info ->
+        info.progress.getString(DOWNLOAD_ID)?.let { it to info.progress.getFloat(DOWNLOAD_PROGRESS, 0f) }
+    }.toMap()
     val reasons = rows.mapNotNull { row -> row.failure?.let { row.trackId to it } }.toMap()
     return DownloadInfo(progress, reasons, online, batch)
 }
@@ -69,11 +66,11 @@ fun downloadInfo(infos: List<WorkInfo>, online: Boolean, batch: DownloadBatch?, 
 val LocalDownloadInfo = compositionLocalOf<State<DownloadInfo>> { mutableStateOf(DownloadInfo()) }
 
 @Composable
-fun DownloadRing(progress: Float, modifier: Modifier = Modifier) {
+fun DownloadRing(progress: Float) {
     val shown by animateFloatAsState(progress, WavyProgressIndicatorDefaults.ProgressAnimationSpec, label = "download ring")
     CircularProgressIndicator(
         progress = { shown },
-        modifier = modifier.size(16.dp).semantics { contentDescription = "Downloading, ${(progress * 100).toInt()}%" },
+        modifier = Modifier.size(16.dp).semantics { contentDescription = "Downloading, ${(progress * 100).toInt()}%" },
         strokeWidth = 2.dp,
         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         gapSize = 0.dp,
@@ -81,11 +78,11 @@ fun DownloadRing(progress: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun DownloadBar(info: DownloadInfo, title: String, modifier: Modifier = Modifier) {
+fun DownloadBar(info: DownloadInfo, title: String) {
     val label = info.label ?: return
     val shown by animateFloatAsState(info.fraction, WavyProgressIndicatorDefaults.ProgressAnimationSpec, label = "download bar")
     Column(
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).clearAndSetSemantics {
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).clearAndSetSemantics {
             contentDescription = title
             stateDescription = label
             progressBarRangeInfo = ProgressBarRangeInfo(info.fraction, 0f..1f)

@@ -23,8 +23,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -67,6 +65,7 @@ import app.muzik.ui.player.transport.PlayGlyph
 import app.muzik.ui.player.transport.PlaybackFix
 import app.muzik.ui.player.transport.drawSongLine
 import app.muzik.ui.player.transport.positionOf
+import app.muzik.ui.player.transport.squareLayout
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -279,11 +278,9 @@ internal fun SheetMorphOverlay(morph: SheetMorph, state: PlayerState, fix: Playb
                 PlayGlyph(
                     state.playing,
                     fix,
-                    Modifier.layout { measurable, _ ->
+                    Modifier.squareLayout {
                         val end = if (playTo.height > 60.dp.toPx()) 40.dp.toPx() else 22.dp.toPx()
-                        val glyph = lerp(22.dp.toPx(), end, morph.progress()).roundToInt()
-                        val placeable = measurable.measure(Constraints.fixed(glyph, glyph))
-                        layout(glyph, glyph) { placeable.place(0, 0) }
+                        lerp(22.dp.toPx(), end, morph.progress()).roundToInt()
                     },
                 )
             }

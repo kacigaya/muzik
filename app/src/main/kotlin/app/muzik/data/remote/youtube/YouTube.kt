@@ -13,7 +13,6 @@ import app.muzik.data.model.MusicCollection
 import app.muzik.data.model.SongQuery
 import app.muzik.data.model.Track
 import app.muzik.data.model.VIDEO_ID
-import app.muzik.data.model.matches
 import app.muzik.data.model.toArtist
 import app.muzik.data.model.toCollection
 import kotlinx.coroutines.CancellationException
@@ -100,13 +99,7 @@ object YouTube {
         require(CHANNEL_ID.matches(artist.id)) { "Invalid artist." }
         val songs = async { searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
         val albums = async {
-            try {
-                releases(artist)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                emptyList()
-            }.ifEmpty {
+            emptyOnFailure { releases(artist) }.ifEmpty {
                 searchItems(artist.name, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).filterIsInstance<PlaylistInfoItem>()
                     .filter { channelId(it.uploaderUrl) == artist.id }.mapNotNull { it.toCollection(CollectionKind.ALBUM) }
             }
@@ -131,15 +124,7 @@ object YouTube {
     /** Song search hides premium-only songs, so take the songs named in the query from premium albums. */
     private suspend fun premiumSongs(query: String, hits: List<AlbumHit>): List<Track> = coroutineScope {
         hits.filter { it.premium }.take(MAX_PREMIUM_ALBUMS).map { hit ->
-            async {
-                try {
-                    tracks(hit.album)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    emptyList()
-                }
-            }
+            async { emptyOnFailure { tracks(hit.album) } }
         }.awaitAll().flatten().filter { namesSong(query, it) }
     }
 
@@ -313,6 +298,14 @@ internal suspend fun <P : Any> radioPages(seed: String, first: List<Track>, next
         page = following.takeIf { add(items) > 0 }
     }
     return tracks.values.take(MAX_RADIO_TRACKS)
+}
+
+private suspend fun <T> emptyOnFailure(load: suspend () -> List<T>): List<T> = try {
+    load()
+} catch (error: CancellationException) {
+    throw error
+} catch (_: Exception) {
+    emptyList()
 }
 
 fun channelId(url: String?): String? =

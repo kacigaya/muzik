@@ -51,14 +51,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import app.kit.theme.ThemeMode
 import app.kit.update.AppUpdate
 import app.kit.update.LastCheck
 import app.kit.update.UpdateState
 import app.muzik.BuildConfig
-import app.muzik.MuzikApp
 import app.muzik.controls.ControlState
 import app.muzik.controls.widgetViews
 import app.muzik.data.discovery.toHidden
@@ -138,7 +136,6 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun searchRecent() {
         seedRecentSearches("mira vale", "harbor nights", "paper boats")
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking {
             dao.recordPlay(tracks[0], 1)
             dao.recordPlay(tracks[2], 2)
@@ -208,7 +205,7 @@ class ScreenshotTest : ScreenshotCase() {
         model.searchAlbums = { albumResult.await() }
         model.findArtists = { artistResult.await() }
         model.suggestSearch = { listOf("harbor lights", "harbor nights live") }
-        runBlocking { ApplicationProvider.getApplicationContext<MuzikApp>().dao.like(tracks[0]) }
+        runBlocking { dao.like(tracks[0]) }
         show()
         search("paper boats")
         openSearch()
@@ -282,13 +279,7 @@ class ScreenshotTest : ScreenshotCase() {
         runBlocking { app.dao.addToPlaylist(app.dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000, hasNext = true))
         show()
-        openTab("Library")
-        awaitRoom { model.playlists.value.isNotEmpty() }
-        compose.onNodeWithText("Road trip").performClick()
-        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription("More for Road trip").performClick()
-        compose.onNodeWithText("Edit playlist").performClick()
-        compose.waitForIdle()
+        openPlaylistEditor()
         backClosesOnlyThePlayer()
         compose.onNodeWithContentDescription("Rename playlist").assertExists()
     }
@@ -418,7 +409,6 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun failedSearchOffersMatchingDownloads() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking {
             dao.upsertTracks(tracks)
             dao.setDownload(Download(tracks[1].id, DownloadState.DONE, 1))
@@ -559,7 +549,6 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun home() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking {
             dao.recordPlay(tracks[0], 1)
             dao.recordPlay(tracks[1], 2)
@@ -682,7 +671,6 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun homeLoading() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking { tracks.take(2).forEachIndexed { index, track -> dao.recordPlay(track, index.toLong()) } }
         model.relatedTracks = { awaitCancellation() }
         show()
@@ -693,7 +681,6 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun homeShowsTheNewSongAndKeepsSuggestions() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking { tracks.take(2).forEachIndexed { index, track -> dao.recordPlay(track, index.toLong()) } }
         show()
         awaitRoom { model.recentlyPlayed.value.size == 2 && model.suggestions.value.picked() == tracks.drop(2) }
@@ -778,7 +765,6 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun library() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking {
             tracks.take(3).forEach { dao.like(it) }
             val id = dao.createPlaylist(Playlist(name = "Road trip"))
@@ -797,7 +783,6 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun likedSongs() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking { dao.upsertTracks(tracks.take(3)); tracks.take(3).forEachIndexed { index, track -> dao.insertLike(Like(track.id, index.toLong())) } }
         show()
         openTab("Library")
@@ -812,7 +797,6 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun localPlaylist() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking { dao.addToPlaylist(dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
         show()
         openTab("Library")
@@ -826,16 +810,9 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun editsAPlaylist() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         val id = runBlocking { dao.createPlaylist(Playlist(name = "Road trip")).also { dao.addToPlaylist(it, tracks) } }
         show()
-        openTab("Library")
-        awaitRoom { model.playlists.value.isNotEmpty() }
-        compose.onNodeWithText("Road trip").performClick()
-        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription("More for Road trip").performClick()
-        compose.onNodeWithText("Edit playlist").performClick()
-        compose.waitForIdle()
+        openPlaylistEditor()
         capture("library/playlist_edit")
         compose.onNodeWithContentDescription("Rename playlist").assertExists()
         compose.onNodeWithContentDescription("Remove Slow Tide").performClick()
@@ -847,16 +824,9 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun editPlaylistAsksBeforeItDropsChanges() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking { dao.addToPlaylist(dao.createPlaylist(Playlist(name = "Road trip")), tracks) }
         show()
-        openTab("Library")
-        awaitRoom { model.playlists.value.isNotEmpty() }
-        compose.onNodeWithText("Road trip").performClick()
-        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription("More for Road trip").performClick()
-        compose.onNodeWithText("Edit playlist").performClick()
-        compose.waitForIdle()
+        openPlaylistEditor()
         compose.onNodeWithContentDescription("Remove Slow Tide").performClick()
         Espresso.pressBack()
         compose.waitForIdle()
@@ -887,6 +857,16 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Save backup").assertExists()
         compose.onNodeWithContentDescription("Check for updates").assertExists()
         capture("settings/settings")
+    }
+
+    private fun openPlaylistEditor() {
+        openTab("Library")
+        awaitRoom { model.playlists.value.isNotEmpty() }
+        compose.onNodeWithText("Road trip").performClick()
+        awaitRoom { compose.onAllNodes(hasText("4 songs", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("More for Road trip").performClick()
+        compose.onNodeWithText("Edit playlist").performClick()
+        compose.waitForIdle()
     }
 
     private fun openAbout() {
@@ -971,7 +951,6 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun downloadedSongMenu() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking {
             dao.upsertTracks(tracks.take(1))
             dao.setDownload(Download(tracks[0].id, DownloadState.DONE, 0))
@@ -988,7 +967,6 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun removeAllDownloadsAsksFirst() {
-        val dao = ApplicationProvider.getApplicationContext<MuzikApp>().dao
         runBlocking {
             dao.upsertTracks(tracks.take(2))
             tracks.take(2).forEach { dao.setDownload(Download(it.id, DownloadState.DONE, 0)) }
@@ -1015,7 +993,7 @@ class ScreenshotTest : ScreenshotCase() {
 
     @Test
     fun nowPlaying() {
-        ApplicationProvider.getApplicationContext<MuzikApp>().sleep.value = Sleep.EndOfTrack
+        app.sleep.value = Sleep.EndOfTrack
         model.showPlayer(PlayerState(queue = tracks, index = 0, playing = true, positionMs = 62_000, durationMs = 215_000, hasNext = true, shuffled = true))
         show()
         compose.onNodeWithText("Morning Light").performClick()

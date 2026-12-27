@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -16,7 +15,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -32,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,10 +40,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -223,11 +220,13 @@ internal fun Modifier.pressWidth(height: Dp, width: () -> Float) = layout { meas
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
-private fun Modifier.playIconSize(scale: Float = 1f) = layout { measurable, constraints ->
-    val side = ((constraints.maxHeight.toDp() * 0.375f + 4.dp) * scale).roundToPx()
-    val placeable = measurable.measure(Constraints.fixed(side, side))
-    layout(side, side) { placeable.place(0, 0) }
+internal fun Modifier.squareLayout(side: MeasureScope.(Constraints) -> Int) = layout { measurable, constraints ->
+    val px = side(constraints)
+    val placeable = measurable.measure(Constraints.fixed(px, px))
+    layout(px, px) { placeable.place(0, 0) }
 }
+
+private fun Modifier.playIconSize(scale: Float = 1f) = squareLayout { ((it.maxHeight.toDp() * 0.375f + 4.dp) * scale).roundToPx() }
 
 @Composable
 internal fun pressState(interaction: MutableInteractionSource): State<Float> {

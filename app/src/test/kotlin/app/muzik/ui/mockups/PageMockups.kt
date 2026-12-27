@@ -73,10 +73,10 @@ import app.muzik.ui.components.dialogs.SheetTitle
 import app.muzik.ui.components.dialogs.TrackSheetHeader
 import app.muzik.ui.components.layout.formatTime
 import app.muzik.ui.components.layout.segmentShape
-import app.muzik.ui.components.tracks.TrackActions
 import app.muzik.ui.components.tracks.TrackRow
 import app.muzik.ui.fixtures.MockupCase
 import app.muzik.ui.fixtures.coverUrl
+import app.muzik.ui.fixtures.noTrackActions
 import app.muzik.ui.theme.rememberArtworkScheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,8 +101,6 @@ private val mixed = listOf(
     Track("ffffffffff4", "Lanterns", "Mira Vale", null, coverUrl("lantern"), 199),
     Track("ffffffffff5", "Low Harbor", "Ada Quinn", null, coverUrl("tide"), 176),
 )
-
-private val noActions = TrackActions({}, {}, {}, {}, {}, {}, {})
 
 @Composable
 private fun TopBar(back: Boolean = true, actions: @Composable RowScope.() -> Unit = {}) {
@@ -171,7 +169,7 @@ private fun Page(content: @Composable ColumnScope.() -> Unit) {
 private fun Rows(tracks: List<Track>, playing: Int = -1) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         tracks.forEachIndexed { index, track ->
-            TrackRow(track, index == 0, if (index == 2) DownloadState.DONE else null, index == playing, noActions, {})
+            TrackRow(track, index == 0, if (index == 2) DownloadState.DONE else null, index == playing, noTrackActions, {})
         }
     }
 }

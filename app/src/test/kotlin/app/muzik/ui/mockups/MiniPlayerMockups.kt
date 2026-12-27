@@ -27,10 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,8 +37,10 @@ import app.muzik.ui.PlayerState
 import app.muzik.ui.components.artwork.Artwork
 import app.muzik.ui.fixtures.MockupCase
 import app.muzik.ui.fixtures.ScreenshotCase
+import app.muzik.ui.fixtures.captureFrame
 import app.muzik.ui.fixtures.coverUrl
 import app.muzik.ui.fixtures.openPlayer
+import app.muzik.ui.fixtures.writeFilmstrip
 import app.muzik.ui.theme.rememberArtworkScheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -187,10 +186,7 @@ class PlayerOpenMockups : ScreenshotCase() {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         val frames = mutableListOf<Pair<String, Bitmap>>()
-        fun frame(label: String) {
-            val image = compose.onRoot().captureToImage().asAndroidBitmap()
-            frames += label to Bitmap.createScaledBitmap(image, image.width / 2, image.height / 2, true)
-        }
+        fun frame(label: String) = compose.captureFrame(frames, label)
         frame("2:30 of 3:35")
         model.showPlayer(PlayerState(queue = songs, index = 1, playing = true, positionMs = 0, durationMs = 187_000, hasNext = false, step = 1))
         var time = 0
@@ -209,10 +205,7 @@ class PlayerOpenMockups : ScreenshotCase() {
         show()
         compose.mainClock.autoAdvance = false
         val frames = mutableListOf<Pair<String, Bitmap>>()
-        fun frame(label: String) {
-            val image = compose.onRoot().captureToImage().asAndroidBitmap()
-            frames += label to Bitmap.createScaledBitmap(image, image.width / 2, image.height / 2, true)
-        }
+        fun frame(label: String) = compose.captureFrame(frames, label)
         frame("Mini player")
         compose.onNode(openPlayer).performClick()
         var time = 0

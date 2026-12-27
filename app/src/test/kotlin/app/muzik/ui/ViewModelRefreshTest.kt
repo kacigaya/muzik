@@ -15,6 +15,7 @@ import app.muzik.data.model.Seed
 import app.muzik.data.model.SourceStat
 import app.muzik.data.model.Track
 import app.muzik.data.remote.youtube.SearchResults
+import app.muzik.ui.fixtures.await
 import app.muzik.ui.fixtures.keepFlowsActive
 import app.muzik.ui.search.SearchPreviewState
 import kotlinx.coroutines.CompletableDeferred
@@ -25,7 +26,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -53,15 +53,6 @@ class ViewModelRefreshTest {
     private fun reloadWithoutLastRadioSong(model: MuzikViewModel) {
         model.hide(radio.last(), HiddenKind.TRACK)
         await { (model.suggestions.value as? Loadable.Ready)?.value?.continuation?.contains(radio.last()) == false }
-    }
-
-    private fun await(condition: () -> Boolean) {
-        repeat(100) {
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        fail("Condition not met")
     }
 
     @Test

@@ -67,10 +67,10 @@ import app.muzik.data.model.DownloadState
 import app.muzik.data.model.Track
 import app.muzik.ui.components.artwork.Artwork
 import app.muzik.ui.components.layout.formatTime
-import app.muzik.ui.components.tracks.TrackActions
 import app.muzik.ui.components.tracks.TrackRow
 import app.muzik.ui.fixtures.MockupCase
 import app.muzik.ui.fixtures.coverUrl
+import app.muzik.ui.fixtures.noTrackActions
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -87,8 +87,6 @@ private val mockTracks = listOf(
     Track("aaaaaaaaaa7", "Low Harbor", "Ada Quinn", null, coverUrl("paper"), 176),
     Track("aaaaaaaaaa8", "Ferry Lights", "The Harbor Lights", null, coverUrl("lantern"), 258),
 )
-
-private val mockActions = TrackActions({}, {}, {}, {}, {}, {}, {})
 
 private class Mock(val label: String, val cover: String, val subtitle: String)
 
@@ -425,7 +423,7 @@ private fun SongsContent() {
                     liked = index == 0,
                     download = if (index == 3) DownloadState.DONE else null,
                     playing = index == 1,
-                    actions = mockActions,
+                    actions = noTrackActions,
                     onClick = {},
                 )
             }

@@ -15,7 +15,6 @@ import app.muzik.data.artwork.trustedArtworkUrl
 import app.muzik.data.model.DownloadState
 import app.muzik.data.model.Track
 import app.muzik.data.model.VIDEO_ID
-import app.muzik.data.model.matches
 import app.muzik.data.remote.youtube.YouTube
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

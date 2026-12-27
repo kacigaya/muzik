@@ -84,6 +84,7 @@ internal val openPlayer = SemanticsMatcher("opens the player") { it.config.getOr
 abstract class ScreenshotCase {
     @get:Rule val compose = createComposeRule()
     protected val app: MuzikApp get() = ApplicationProvider.getApplicationContext()
+    protected val dao get() = app.dao
     protected lateinit var model: MuzikViewModel
     protected var dark by mutableStateOf(false)
     private lateinit var navigation: NavigationEventDispatcher
@@ -145,7 +146,6 @@ abstract class ScreenshotCase {
     }
 
     protected fun seedMixes() {
-        val dao = app.dao
         val now = System.currentTimeMillis()
         runBlocking {
             dao.recordPlay(tracks[2], now - 3_000)

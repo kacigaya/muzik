@@ -29,10 +29,10 @@ import app.kit.theme.KitTheme
 import app.kit.theme.ThemeMode
 import app.muzik.MuzikBrand
 import app.muzik.data.model.Track
-import app.muzik.ui.components.tracks.TrackActions
 import app.muzik.ui.components.tracks.TrackRow
 import app.muzik.ui.fixtures.MockupCase
 import app.muzik.ui.fixtures.coverUrl
+import app.muzik.ui.fixtures.noTrackActions
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,14 +46,13 @@ private val nowTracks = listOf(
     Track("nnnnnnnnnn3", "Ferry Lights", "The Harbor Lights", "Harbor Nights", coverUrl("lantern"), 258),
 )
 
-private val nowActions = TrackActions({}, {}, {}, {}, {}, {}, {})
 private const val STEP = 32
 
 @Composable
 private fun Panel(current: Int, paused: Boolean, label: String) {
     Column(Modifier.width(411.dp).height(290.dp).background(MaterialTheme.colorScheme.surface).padding(vertical = 8.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        nowTracks.forEachIndexed { index, track -> TrackRow(track, false, null, index == current, nowActions, {}, paused = paused) }
+        nowTracks.forEachIndexed { index, track -> TrackRow(track, false, null, index == current, noTrackActions, {}, paused = paused) }
     }
 }
 

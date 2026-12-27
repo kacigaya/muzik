@@ -1,24 +1,19 @@
 package app.muzik.ui.mockups
 
 import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
-import android.graphics.Paint
-import android.graphics.Typeface
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onRoot
 import androidx.navigationevent.NavigationEvent
 import app.muzik.data.model.Track
 import app.muzik.ui.PlayerState
 import app.muzik.ui.fixtures.ScreenshotCase
+import app.muzik.ui.fixtures.captureFrame
 import app.muzik.ui.fixtures.coverUrl
+import app.muzik.ui.fixtures.writeFilmstrip
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -26,10 +21,7 @@ import java.io.File
 class BackMockups : ScreenshotCase() {
     private val frames = mutableListOf<Pair<String, Bitmap>>()
 
-    private fun frame(label: String) {
-        val image = compose.onRoot().captureToImage().asAndroidBitmap()
-        frames += label to Bitmap.createScaledBitmap(image, image.width / 2, image.height / 2, true)
-    }
+    private fun frame(label: String) = compose.captureFrame(frames, label)
 
     @Test fun light() = film("light")
 
@@ -61,22 +53,4 @@ class BackMockups : ScreenshotCase() {
         compose.onNodeWithContentDescription("Download all").assertDoesNotExist()
         writeFilmstrip(frames, "build/outputs/back-mockups/predictive_back_$theme.png")
     }
-}
-
-fun writeFilmstrip(frames: List<Pair<String, Bitmap>>, path: String) {
-    val label = 64
-    val gap = 16
-    val width = frames.first().second.width
-    val height = frames.first().second.height
-    val sheet = Bitmap.createBitmap(frames.size * (width + gap) - gap, height + label, Bitmap.Config.ARGB_8888)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 34f; typeface = Typeface.DEFAULT_BOLD; color = android.graphics.Color.WHITE }
-    AndroidCanvas(sheet).apply {
-        drawColor(android.graphics.Color.rgb(64, 64, 64))
-        frames.forEachIndexed { column, (text, image) ->
-            val x = column * (width + gap).toFloat()
-            drawText(text, x + 8f, label - 18f, paint)
-            drawBitmap(image, x, label.toFloat(), null)
-        }
-    }
-    File(path).apply { parentFile?.mkdirs() }.outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

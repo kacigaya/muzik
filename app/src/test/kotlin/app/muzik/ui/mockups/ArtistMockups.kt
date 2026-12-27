@@ -49,10 +49,10 @@ import app.muzik.data.model.DownloadState
 import app.muzik.data.model.Track
 import app.muzik.ui.components.artwork.Artwork
 import app.muzik.ui.components.layout.TrackSkeleton
-import app.muzik.ui.components.tracks.TrackActions
 import app.muzik.ui.components.tracks.TrackRow
 import app.muzik.ui.fixtures.MockupCase
 import app.muzik.ui.fixtures.coverUrl
+import app.muzik.ui.fixtures.noTrackActions
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -74,8 +74,6 @@ private val artistAlbums = listOf(
     Triple("Low Tide", "tide", "EP · 2023"),
     Triple("Ferry Lights", "lantern", "Single · 2022"),
 )
-
-private val artistActions = TrackActions({}, {}, {}, {}, {}, {}, {})
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -159,7 +157,7 @@ private fun TopSongs(from: Int = 0) {
                     liked = index == 0,
                     download = if (index == 2) DownloadState.DONE else null,
                     playing = false,
-                    actions = artistActions,
+                    actions = noTrackActions,
                     onClick = {},
                 )
             }
@@ -209,7 +207,7 @@ private fun ScrolledPage() {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 2.dp)) {
                 artistSongs.forEachIndexed { index, track ->
                     if (index >= 2) {
-                        TrackRow(track, false, if (index == 2) DownloadState.DONE else null, index == 3, artistActions, {})
+                        TrackRow(track, false, if (index == 2) DownloadState.DONE else null, index == 3, noTrackActions, {})
                     }
                 }
             }
@@ -217,7 +215,7 @@ private fun ScrolledPage() {
             SectionHeading("Singles")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 listOf(artistSongs[3], artistSongs[0]).forEachIndexed { index, track ->
-                    TrackRow(track.copy(id = "dddddddddd$index"), false, null, false, artistActions, {})
+                    TrackRow(track.copy(id = "dddddddddd$index"), false, null, false, noTrackActions, {})
                 }
             }
         }

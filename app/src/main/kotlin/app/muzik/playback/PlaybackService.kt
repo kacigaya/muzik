@@ -404,7 +404,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         session?.player?.let(::savePosition)
         val app = application as MuzikApp
-        (application as MuzikApp).playback.run {
+        app.playback.run {
             failure.value = null
             suggestions.value = null
         }

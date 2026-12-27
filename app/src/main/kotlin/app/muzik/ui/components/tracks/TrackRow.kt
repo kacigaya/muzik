@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -99,7 +98,6 @@ fun TrackRow(
     paused: Boolean = false,
     onRemove: (() -> Unit)? = null,
     removeLabel: String = "Remove",
-    modifier: Modifier = Modifier,
     pick: Pick? = null,
     mix: Track? = null,
     number: Int? = null,
@@ -137,7 +135,7 @@ fun TrackRow(
                 }
             }
         },
-        modifier = modifier
+        modifier = Modifier
             .clip(RectangleShape)
             .thresholdHaptics { swipe.targetValue != SwipeToDismissBoxValue.Settled },
         enableDismissFromEndToStart = false,
