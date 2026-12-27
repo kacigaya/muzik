@@ -7,7 +7,7 @@ app shows without dynamic color — with the Google Sans Flex variable font bund
 `app/release.test.ts` tests it with `node --test`. `public/logo.svg` is generated from
 `assets/logo.svg` by the `predev`/`prebuild` scripts.
 
-The page follows `docs/mockups/site/index.html` with every switch on. `app/theme.ts` holds the
+`app/theme.ts` holds the
 `MotionScheme.expressive()` springs as CSS `linear()` curves, the app's CIELAB `artworkScheme` tones,
 and the five demo songs; `rootStyle()` writes the springs and the first song's colors into a `<style>`
 on the page, so nothing changes color after load. `app/theme.test.ts` checks 4.5:1 contrast for every

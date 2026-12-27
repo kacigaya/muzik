@@ -2,20 +2,18 @@ package app.muzik.ui
 
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.MuzikApp
-import app.muzik.data.CollectionKind
-import app.muzik.data.MusicCollection
-import app.muzik.data.Track
+import app.muzik.data.model.CollectionKind
+import app.muzik.data.model.MusicCollection
+import app.muzik.data.model.Track
+import app.muzik.ui.fixtures.await
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowLooper
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -23,15 +21,6 @@ class OfflineTest {
     private val app get() = ApplicationProvider.getApplicationContext<MuzikApp>()
     private val songs = (1..4).map { Track("dddddddddd$it", "Song $it", "Artist", null, null, 100) }
     private val done = setOf(songs[1].id, songs[3].id)
-
-    private fun await(condition: () -> Boolean) {
-        repeat(100) {
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        fail("Condition not met")
-    }
 
     @Test
     fun playAllTakesOnlyDownloadedSongs() {
