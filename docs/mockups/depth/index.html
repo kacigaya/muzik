@@ -238,6 +238,9 @@ html { color-scheme: light dark; }
 .ly button { display: block; width: 100%; padding: 10px 0; font-size: 24px; line-height: 32px; font-weight: 700; font-variation-settings: "opsz" 32; transform-origin: 0 50%; scale: .86; opacity: .72; transition: scale var(--ds-ms) var(--ds), opacity .25s linear, filter .25s linear; }
 .ly button.past { opacity: .36; }
 .ly button[aria-current] { scale: 1; opacity: 1; background: linear-gradient(to right, var(--ap) var(--lf, 0%), currentColor calc(var(--lf, 0%) + 6%)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.focus .ly:not(.touch) button { filter: blur(calc(min(var(--d), 4) * .8px * var(--k))); }
+.focus .ly button[aria-current] { filter: none; }
+#cover .sheen { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .q-h { padding: 24px 24px 4px; font-weight: 500; }
 .side .row .main { padding-left: 24px; }
 .side .txt .sub { color: inherit; opacity: .75; }
@@ -338,7 +341,7 @@ html { color-scheme: light dark; }
       <div class="layer" id="dim"><div class="in"></div></div>
       <div id="playerl"><div id="player" role="group" aria-label="Player">
         <div class="plane pbg"><div class="blur art"></div><div class="veil"></div></div>
-        <div id="cover"><div class="art"></div></div>
+        <div id="cover"><div class="art"></div><div class="sheen"></div></div>
         <div class="plane minirow"></div>
         <div class="plane full"></div>
         <div id="morph" aria-hidden="true"><b class="clip1"></b><span class="clip1"></span><i></i><i></i><i></i></div>
@@ -416,6 +419,8 @@ const CHANGES = [
   ['high', 'The bars share one height', 'The tab bar and the mini player get the same neutral shadow. When they dock, both move closer to the page.'],
   ['pick', 'Only the cover lifts in the queue', 'Hold the handle of a song in the queue and drag. The cover rises, and the row stays flat.'],
   ['kit', 'Menus come from kit', 'Menus use the buttons and rows of ActionSheet from kit 0.5.0, with Play next as the main action. Song menus keep their cover and reason card, which kit cannot show yet. Rename and Delete open NameDialog and ConfirmDialog.'],
+  ['focus', 'Lyrics have depth of field', 'Lines far from the current line are out of focus. A touch makes all lines sharp. The blur needs Android 12.'],
+  ['tilt', 'The player cover reacts to tilt', 'Off by default, with a switch in Settings. The cover and the blurred background move in opposite directions. Pause to see the cover turn like a card.', 1],
 ];
 const $ = id => document.getElementById(id);
 const phone = $('phone'), page = $('page'), player = $('player'), cover = $('cover');
@@ -457,7 +462,7 @@ function Curve(z, k) {
 }
 for (const [n, z, k] of [['fs', .6, 800], ['ds', .8, 380]]) { const [c, ms] = Curve(z, k); phone.style.setProperty(`--${n}`, c); phone.style.setProperty(`--${n}-ms`, ms); }
 
-const S = { open: [0, 380, .8], bleed: [1, 380, .8], view: [0, 380, .8], dock: [0, 380, .8], menu: [0, 380, .8], dlg: [0, 380, .8], settle: [0, 500, .9], up: [0, 600, .85], qy: [0, 600, .85], e: [0, 120, .9] };
+const S = { open: [0, 380, .8], bleed: [1, 380, .8], view: [0, 380, .8], dock: [0, 380, .8], menu: [0, 380, .8], dlg: [0, 380, .8], tx: [0, 200, 1], ty: [0, 200, 1], settle: [0, 500, .9], up: [0, 600, .85], qy: [0, 600, .85], e: [0, 120, .9] };
 for (const k in S) S[k] = { x: S[k][0], to: S[k][0], v: 0, k: S[k][1], z: S[k][2] };
 let raf = 0, last = 0, phase = 0, W = 411, H = 860;
 function To(name, to, jump) {
@@ -521,6 +526,11 @@ function Render() {
   const bleed = B * P * (1 - V), solid = 1 - bleed;
   const mask = bleed > .01 ? `linear-gradient(#000 ${50 + 50 * solid}%, rgb(0 0 0 / ${solid}) 100%)` : 'none';
   cover.style.maskImage = cover.style.webkitMaskImage = mask;
+  const lean = on.tilt && !still && P === 1 ? (1 - V) * k : 0, tx = S.tx.x * lean, ty = S.ty.x * lean, flat = 1 - B;
+  cover.style.transform = lean && flat > .01 ? `perspective(900px) rotateY(${tx * 9 * flat}deg) rotateX(${-ty * 9 * flat}deg)` : '';
+  cover.firstChild.style.transform = lean ? `scale(${1 + .07 * lean}) translate(${-tx * 11}px, ${-ty * 11}px)` : '';
+  Q('.blur').style.transform = lean ? `translate(${tx * 26}px, ${ty * 26}px)` : '';
+  Object.assign(Q('.sheen').style, { opacity: lean * flat, background: `radial-gradient(circle at ${50 + tx * 45}% ${35 + ty * 45}%, rgb(255 255 255 / .32), transparent 60%)` });
   Morph(P, V, D, m);
   const held = Q('.qrow.held');
   if (held) { held.style.translate = `0 ${S.qy.x}px`; held.style.setProperty('--up', S.up.x); }
@@ -885,6 +895,12 @@ player.addEventListener('pointerdown', e => {
 });
 addEventListener('pointermove', e => {
   if (grab && e.pointerId === grab.id) { Drag(e.clientY); return; }
+  if (on.tilt && S.open.x > .9 && !st.held2) {
+    const b = phone.getBoundingClientRect(), inside = e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom;
+    S.tx.to = inside ? Clamp((e.clientX - b.left) / b.width * 2 - 1, -1, 1) : 0;
+    S.ty.to = inside ? Clamp((e.clientY - b.top) / 480 * 2 - 1, -1, 1) : 0;
+    Wake();
+  }
   if (!drag || e.pointerId !== drag.id) return;
   const dy = e.clientY - drag.y;
   if (!moved && Math.abs(dy) < 6) return;
@@ -914,6 +930,11 @@ player.addEventListener('keydown', e => {
   e.preventDefault();
   const to = Move(+el.dataset.q, +el.dataset.q + d);
   QA('.grip')[to].focus();
+});
+
+addEventListener('deviceorientation', e => {
+  if (e.gamma == null || !on.tilt || S.open.x < .9 || calm.matches) return;
+  S.tx.to = Clamp(e.gamma / 25, -1, 1); S.ty.to = Clamp((e.beta - 45) / 25, -1, 1); Wake();
 });
 
 const ACTS = {
@@ -960,31 +981,35 @@ const SHOW = {
   deep: () => { Reset('home'); Hold(.45); },
   high: () => { Reset('home'); $('scroll').scrollTop = $('recent').offsetTop - 440; lastY = $('scroll').scrollTop; Dock(false); setTimeout(() => Dock(false), 80); },
   kit: () => { st.cur = List(); Reset('playlist'); Menu(ListMenu()); },
+  focus: () => { if (st.menu != null) Menu(null); Open(true); if (st.view !== 'lyrics') View('lyrics'); },
+  tilt: () => { if (st.menu != null) Menu(null); if (st.view !== 'now') View('now'); Open(true); Play(false); Tilt(.8); },
   pick: () => { if (st.menu) Menu(null); Open(true); if (st.view !== 'queue') View('queue'); if (!grab) { Grab(1, 0); Drag(40); setTimeout(() => { if (grab?.id == null) Drop(); }, 1600); } },
 };
+function Tilt(v) { st.held2 = true; To('tx', v); To('ty', v * .4); $('lean').value = v * 100; }
 function Hold(v) { To('open', v, true); S.open.to = v; $('hold').value = v * 100; Paint(); }
-const OPTS = { deep: '<label for="hold">Open the player</label><input type="range" id="hold" min="0" max="100" value="0">' };
+const OPTS = { deep: '<label for="hold">Open the player</label><input type="range" id="hold" min="0" max="100" value="0">', tilt: '<label for="lean">Tilt the phone</label><input type="range" id="lean" min="-100" max="100" value="0">' };
 const Item = ([k, t, d]) => `<div class="chg"><div><label class="t"><input type="checkbox" data-change="${k}"><span><b>${t}</b><span class="muted">${d}</span></span></label><button data-show="${k}" aria-label="Show: ${t}">Show</button></div>${OPTS[k] ? `<div class="opts">${OPTS[k]}</div>` : ''}</div>`;
 $('changes').innerHTML = CHANGES.map(Item).join('');
 
 function Sync() {
   for (const x of document.querySelectorAll('[data-change]')) x.checked = !!on[x.dataset.change];
-  const n = CHANGES.filter(c => on[c[0]]).length, now = n === 0 ? 'today' : n === CHANGES.length ? 'rec' : '';
+  const n = CHANGES.filter(c => on[c[0]]).length, now = n === 0 ? 'today' : CHANGES.every(c => !!on[c[0]] === !c[3]) ? 'rec' : '';
   for (const x of document.getElementsByName('set')) x.checked = x.value === now;
 }
 function SetTo(f) { for (const c of CHANGES) on[c[0]] = !!f(c); if (page.firstChild) { Page(true); if (st.menu) Menu(st.menu); } Sync(); }
-const Preset = v => SetTo(() => v === 'rec');
+const Preset = v => SetTo(c => v === 'rec' && !c[3]);
 function Set1(k, v) { SetTo(c => c[0] === k ? v : on[c[0]]); }
 const panel = document.querySelector('.panel');
 panel.addEventListener('input', e => {
   const x = e.target;
   if (x.id === 'hold') { if (st.menu != null) Menu(null); Hold(x.value / 100); }
+  else if (x.id === 'lean') { if (S.open.to !== 1) Open(true); if (!on.tilt) Set1('tilt', true); Tilt(x.value / 100); }
   else if (x.dataset.change) Set1(x.dataset.change, x.checked);
   else if (x.name === 'set') Preset(x.value);
   else if (x.name === 'theme') { phone.dataset.theme = x.value; Render(); }
   else if (x.name === 'k') { st.k = +x.value; Page(true); }
 });
-panel.addEventListener('change', e => { if (e.target.id === 'hold') Open(e.target.value > 50); });
+panel.addEventListener('change', e => { if (e.target.id === 'lean') st.held2 = false; if (e.target.id === 'hold') Open(e.target.value > 50); });
 panel.addEventListener('click', e => {
   const k = e.target.dataset.show;
   if (k) { if (!on[k]) Set1(k, true); SHOW[k](); phone.scrollIntoView({ block: 'nearest' }); }
@@ -1033,7 +1058,9 @@ function SelfTest() {
     [...$('morph').children].forEach((el, i) => Check(i < 2 ? Math.abs(el.getBoundingClientRect().top - mini[i].getBoundingClientRect().top) < 3 : Near(el, mini[i]), 'player: moving part ' + i + ' starts at the mini player'));
   }
   To('open', 1, true); Check(!phone.classList.contains('morphing'), 'player: the real controls return');
-  View('lyrics'); Check(cover.offsetWidth === 48 && Q('.ly [aria-current]') && QA('.ly button').every(b => getComputedStyle(b).filter === 'none'), 'lyrics stay sharp');
+  Set1('tilt', true); Tilt(1); Check(calm.matches || cover.style.transform.includes('rotateY(9deg)'), 'tilt'); Set1('tilt', false); Check(!cover.style.transform, 'tilt off');
+  View('lyrics'); Set1('focus', true); Check(cover.offsetWidth === 48 && Css('.ly [aria-current]', 'filter') === 'none' && QA('.ly button').some(b => getComputedStyle(b).filter.startsWith('blur')), 'focus');
+  Q('.ly').classList.add('touch'); Check(QA('.ly button').every(b => /none|blur\(0px\)/.test(getComputedStyle(b).filter)), 'focus: a touch clears the blur');
   View('queue'); Set1('pick', true); const q0 = [...st.queue];
   Grab(0, 0); Drag(150); Check(Css('.qrow.held .art', 'boxShadow') !== 'none' && Css('.qrow.held', 'boxShadow') === 'none' && (calm.matches || Css('.qrow.held .art', 'scale') === '1.06'), 'queue: only the cover lifts');
   Set1('pick', false); Check(Css('.qrow.held', 'boxShadow') !== 'none', 'today: the row lifts'); Set1('pick', true);
@@ -1074,6 +1101,7 @@ if (Has('paused')) Play(false);
 if (Has('player') || Has('lyrics') || Has('queue')) Open(true);
 for (const v of ['lyrics', 'queue']) if (Has(v)) View(v);
 if (Has('hold')) Hold(args.hold / 100);
+if (Has('lean')) Tilt(args.lean / 100);
 if (Has('menu')) Menu(st.scene === 'playlist' ? ListMenu() : SongMenu(+(args.menu ?? st.song)));
 if (Has('drag')) { Open(true); View('queue'); Grab(1, 0); Drag(+(args.drag ?? 40)); }
 for (const d of ['rename', 'delete']) if (Has(d)) { Go('playlist'); Dialog(d); }
