@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Muzik depth</title>
 <style>
-@font-face { font-family: Allo; src: url("../../../app/src/main/res/font/allo_variable.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
+@font-face { font-family: Allo; src: url("allo.woff2") format("woff2"), url("../../../app/src/main/res/font/allo_variable.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
 html { color-scheme: light dark; }
 .pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: center; max-width: 1040px; margin-inline: auto; overflow: clip; overflow-clip-margin: 40px; font: 14px/20px Allo, var(--font-sans, system-ui), sans-serif; font-optical-sizing: none; font-variation-settings: "opsz" 14; color: var(--foreground, CanvasText); }
 .pm * { box-sizing: border-box; }
@@ -328,6 +328,11 @@ html { color-scheme: light dark; }
 @media (max-width: 710px) { .panel { flex-basis: 100%; } }
 @media (prefers-reduced-motion: reduce) { .pal, .pal * { transition: none !important; } }
 .boot, .boot * { transition: none !important; }
+.embed, .embed body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+.embed .panel { display: none; }
+.embed .pm { display: block; max-width: none; height: 100%; overflow: hidden; }
+.embed .stage, .embed .pal { height: 100%; }
+.embed .pal { border-radius: 0; box-shadow: none; }
 </style>
 
 <div class="pm">
@@ -430,6 +435,8 @@ const Svg = (name, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" dat
 const Mixv = (a, b, t) => a + (b - a) * t;
 const Clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const embed = /(^#|&)embed(&|$)/.test(location.hash);
+document.documentElement.classList.toggle('embed', embed);
 const on = {}, st = { scene: 'home', tab: 'home', song: 0, playing: true, f: .29, view: 'now', side: 'lyrics', docked: false, menu: null, dlg: null, queue: [1, 2, 3, 4, 5], held: null, lists: [{ name: 'Road trip', sub: '7 songs · 25 min' }, { name: 'Kitchen', sub: '12 songs · 43 min' }], cur: null, k: 1, liked: false, x: false };
 
 const Lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4, Gam = c => c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055;
@@ -471,7 +478,8 @@ function To(name, to, jump) {
   if (jump || calm.matches || phone.classList.contains('boot')) { s.x = to; s.v = 0; Render(); }
   Wake();
 }
-function Wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(Frame); } }
+let seen = true;
+function Wake() { if (!raf && seen) { last = performance.now(); raf = requestAnimationFrame(Frame); } }
 function Frame(now) {
   raf = 0;
   const dt = Math.min(.05, Math.max(0, now - last) / 1000);
@@ -486,9 +494,9 @@ function Frame(now) {
   if (run && !calm.matches) phase += dt * 32;
   if (st.playing) { st.f += dt / 215; if (st.f >= 1) { st.f = 0; Next(); } }
   Render();
-  if (live || run) Wake();
+  if ((live || run) && seen) raf = requestAnimationFrame(Frame);
 }
-setInterval(() => { if (st.playing && !raf) { st.f += .5 / 215; if (st.f >= 1) { st.f = 0; Next(); } Render(); } }, 500);
+setInterval(() => { if (st.playing && !raf && seen) { st.f += .5 / 215; if (st.f >= 1) { st.f = 0; Next(); } Render(); } }, 500);
 
 function Render() {
   const P = Clamp(S.open.x), N = Clamp(S.dlg.x), M = Math.max(Clamp(S.menu.x), N), D = S.dock.x, V = Clamp(S.view.x), B = Clamp(S.bleed.x), E = S.e.x, k = st.k, set = (el, n, v) => el.style.setProperty(n, v);
@@ -766,6 +774,24 @@ function Paint() {
   phone.classList.toggle('menuon', modal);
   Legend();
   Render();
+  Report();
+}
+let reported = '';
+function Report() {
+  const now = st.menu ? 'menu' : S.open.to === 1 ? st.view === 'now' ? 'player' : st.view : st.scene;
+  if (!embed || parent === window || now === reported) return;
+  reported = now;
+  parent.postMessage({ screen: now }, location.origin);
+}
+function Show(screen) {
+  if (['player', 'lyrics', 'queue'].includes(screen)) {
+    if (st.dlg) Dialog(null);
+    if (st.menu) Menu(null);
+    Open(true);
+    const view = screen === 'player' ? 'now' : screen;
+    if (st.view !== view) View(view);
+  } else if (screen === 'menu') { Reset('home'); Menu(SongMenu(5)); }
+  else if (['home', 'library', 'album', 'artist'].includes(screen)) Reset(screen);
 }
 function Legend() {
   const open = S.open.to === 1, rows = [];
@@ -832,7 +858,7 @@ const SongMenu = i => {
   const [title, artist] = SONGS[i], Done = text => () => Snack(text);
   return { title, summary: `${artist} · ${SONGS[i][3]}`, art: SONGS[i][2], why: st.scene === 'home' && S.open.to !== 1 ? WHY[i] : null,
     primary: [['Play next', 'queue_play_next', Done(`${title} plays next.`)], ['Queue', 'add_to_queue', Done(`${title} is in the queue.`)]],
-    actions: [['Start radio', 'radio', () => { Pick(i); Play(true); }], ['Add to liked songs', 'favorite_outline', Done('Added to liked songs.')], ['Add to playlist', 'playlist_add', Done('This part is not in the mockup.')], ['Download', 'download', Done(`Downloading ${title}.`)], ...st.scene === 'home' && S.open.to !== 1 && WHY[i] ? [['Not interested', 'remove', Done(`${title} is hidden from suggestions.`), true], [`Suggest less from ${artist}`, 'close', Done(`You see less from ${artist}.`), true]] : []] };
+    actions: [['Start radio', 'radio', () => { Pick(i); Play(true); }], ['Add to liked songs', 'favorite_outline', Done('Added to liked songs.')], ['Add to playlist', 'playlist_add', Done(NOT_HERE)], ['Download', 'download', Done(`Downloading ${title}.`)], ...st.scene === 'home' && S.open.to !== 1 && WHY[i] ? [['Not interested', 'remove', Done(`${title} is hidden from suggestions.`), true], [`Suggest less from ${artist}`, 'close', Done(`You see less from ${artist}.`), true]] : []] };
 };
 const ListMenu = () => ({ title: st.cur.name, summary: st.cur.sub, icon: 'queue_music',
   primary: [['Play next', 'queue_play_next', () => Snack(`${st.cur.name} plays next.`)]],
@@ -850,7 +876,7 @@ function Menu(m) {
   st.menu = m;
   To('menu', m ? 1 : 0);
   Paint();
-  if (m) Q('#sheet button').focus({ preventScroll: true }); else if (opener?.isConnected) opener.focus({ preventScroll: true });
+  if (m) { if (!embed || document.hasFocus()) Q('#sheet button').focus({ preventScroll: true }); } else if (opener?.isConnected) opener.focus({ preventScroll: true });
 }
 function Dialog(kind) {
   st.dlg = kind;
@@ -884,6 +910,7 @@ $('dlg').addEventListener('submit', e => {
   Page(true);
 });
 function Explode(v) { st.x = v; To('e', v ? 1 : 0); $('layers').setAttribute('aria-pressed', v); $('layers').textContent = v ? 'Put the layers together' : 'Pull the layers apart'; $('legend').hidden = !v; Scrolled(); }
+const NOT_HERE = `This part is not in the ${embed ? 'demo' : 'mockup'}.`;
 let snackT = 0;
 function Snack(text) { $('snack').textContent = text; $('snack').classList.add('on'); clearTimeout(snackT); snackT = setTimeout(() => $('snack').classList.remove('on'), 2500); }
 
@@ -961,7 +988,7 @@ const ACTS = {
   new: () => Dialog('new'),
   clear: () => { $('name').value = ''; NameState(); $('name').focus({ preventScroll: true }); },
   canceldlg: () => Dialog(null),
-  none: () => Snack('This part is not in the mockup.'),
+  none: () => Snack(NOT_HERE),
 };
 phone.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !moved) ACTS[el.dataset.act](el.dataset); });
 phone.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (st.dlg) Dialog(null); else if (st.menu != null) Menu(null); else if (st.view !== 'now') View('now'); else if (S.open.to === 1) Open(false); });
@@ -1106,6 +1133,13 @@ if (Has('menu')) Menu(st.scene === 'playlist' ? ListMenu() : SongMenu(+(args.men
 if (Has('drag')) { Open(true); View('queue'); Grab(1, 0); Drag(+(args.drag ?? 40)); }
 for (const d of ['rename', 'delete']) if (Has(d)) { Go('playlist'); Dialog(d); }
 if (Has('layers')) Explode(true);
+if (embed) {
+  const dark = matchMedia('(prefers-color-scheme: dark)'), Follow = () => { phone.dataset.theme = dark.matches ? 'dark' : 'light'; Render(); };
+  Follow();
+  dark.addEventListener('change', Follow);
+  addEventListener('message', e => { if (e.origin === location.origin && e.source === parent) Show(e.data?.show); });
+  new IntersectionObserver(entries => { seen = entries.at(-1).isIntersecting; if (seen) Wake(); }).observe(phone);
+}
 if (Has('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
 requestAnimationFrame(() => requestAnimationFrame(() => { phone.classList.remove('boot'); Render(); Wake(); }));
 })();
