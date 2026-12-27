@@ -324,10 +324,12 @@ interface MusicDao {
     fun mostPlayed(): Flow<List<Track>>
 
     @Query(
-        "SELECT t.artist AS name, (SELECT t2.thumbnail FROM plays p2 JOIN tracks t2 ON t2.id = p2.trackId " +
-            "WHERE t2.artist = t.artist AND t2.thumbnail IS NOT NULL ORDER BY p2.playedAt DESC, p2.id DESC LIMIT 1) AS thumbnail " +
-            "FROM plays p JOIN tracks t ON t.id = p.trackId WHERE trim(t.artist) != '' " +
-            "GROUP BY t.artist ORDER BY COUNT(*) DESC, MAX(p.playedAt) DESC, t.artist LIMIT 10",
+        "SELECT a.name, (SELECT t2.thumbnail FROM tracks t2 JOIN plays p2 ON p2.trackId = t2.id " +
+            "WHERE t2.artist = a.name AND t2.thumbnail IS NOT NULL ORDER BY p2.playedAt DESC, p2.id DESC LIMIT 1) AS thumbnail " +
+            "FROM (SELECT t.artist AS name, SUM(p.n) AS n, MAX(p.lastPlayed) AS lastPlayed " +
+            "FROM (SELECT trackId, COUNT(*) AS n, MAX(playedAt) AS lastPlayed FROM plays GROUP BY trackId) AS p " +
+            "JOIN tracks t ON t.id = p.trackId WHERE trim(t.artist) != '' " +
+            "GROUP BY t.artist ORDER BY n DESC, lastPlayed DESC, name LIMIT 10) AS a ORDER BY a.n DESC, a.lastPlayed DESC, a.name",
     )
     fun playedArtists(): Flow<List<PlayedArtist>>
 
