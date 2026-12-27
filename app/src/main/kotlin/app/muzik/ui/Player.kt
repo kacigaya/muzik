@@ -2,6 +2,9 @@
 
 package app.muzik.ui
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.AnimationVector1D
+import app.kit.ui.ActionSheet
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.rememberTransition
@@ -248,12 +251,21 @@ private fun positionOf(model: MuzikViewModel, state: PlayerState): Long {
 }
 
 @Composable
-fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: State<Float>, open: Boolean, openArtist: (Track) -> Unit, onOpenChange: (Boolean) -> Unit) {
+fun PlayerSheet(
+    model: MuzikViewModel,
+    actions: TrackActions,
+    slot: Rect,
+    dock: State<Float>,
+    progress: Animatable<Float, AnimationVector1D>,
+    behindModal: () -> Float,
+    open: Boolean,
+    openArtist: (Track) -> Unit,
+    onOpenChange: (Boolean) -> Unit,
+) {
     val state by model.player.collectAsStateWithLifecycle()
     if (state.current == null) return
     val scope = rememberCoroutineScope()
     val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val progress = remember { Animatable(if (open) 1f else 0f) }
     val range = slot.top.coerceAtLeast(1f)
     val haptics = LocalHapticFeedback.current
     fun moveBy(delta: Float) {
@@ -344,7 +356,7 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
     LaunchedEffect(slot) { morph.mini["seek"] = Rect(0f, 0f, slot.width, slot.height) }
     val rest = animateFloatAsState(if (state.playing || state.buffering) 1f else 0.86f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "cover rest")
     MaterialTheme(colorScheme = scheme) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { stepBack(behindModal()) }) {
             val full = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
             Box(
                 Modifier
@@ -356,9 +368,9 @@ fun PlayerSheet(model: MuzikViewModel, actions: TrackActions, slot: Rect, dock: 
                         layout(width, height) { placeable.place(bounds.left.roundToInt(), bounds.top.roundToInt()) }
                     }
                     .graphicsLayer {
-                        shape = RoundedCornerShape(lerp(lerp(20.dp, 32.dp, morph.docked), 0.dp, progress.value.coerceIn(0f, 1f)))
+                        shape = RoundedCornerShape(lerp(lerp(20.dp, 32.dp, morph.docked), RECEDE_CORNER * behindModal(), progress.value.coerceIn(0f, 1f)))
                         clip = true
-                        shadowElevation = (1f - progress.value.coerceIn(0f, 1f)) * 6.dp.toPx()
+                        shadowElevation = (1f - progress.value.coerceIn(0f, 1f)) * barElevation(dock.value).toPx()
                     }
                     .drawBehind { drawRect(tinted.primaryContainer) }
                     .thresholdHaptics { sheetTarget(progress.value, 0f) == 1f }
@@ -1511,18 +1523,18 @@ private fun Playing(
     if (menu) {
         val download = downloads[track.id]
         val haptics = LocalHapticFeedback.current
-        ActionSheet(
+        SongSheet(
             onDismiss = { menu = false },
             header = { TrackSheetHeader(track) },
             actions = buildList {
                 add(actions.radioAction(track))
-                add(SheetAction("Go to artist", R.drawable.ic_music_note) { openArtist(track) })
-                add(SheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
-                if (download == null || download == DownloadState.FAILED) add(SheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
-                if (download == DownloadState.DONE) add(SheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
-                add(SheetAction("Sleep timer", R.drawable.ic_bedtime) { sleeping = true })
+                add(sheetAction("Go to artist", R.drawable.ic_music_note) { openArtist(track) })
+                add(sheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
+                if (download == null || download == DownloadState.FAILED) add(sheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
+                if (download == DownloadState.DONE) add(sheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
+                add(sheetAction("Sleep timer", R.drawable.ic_bedtime) { sleeping = true })
                 if (download == DownloadState.DONE || download == DownloadState.QUEUED) {
-                    add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) {
+                    add(sheetAction("Remove download", R.drawable.ic_delete, destructive = true) {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         actions.onRemoveDownload(track)
                     })
@@ -1607,17 +1619,19 @@ private fun SleepSheet(model: MuzikViewModel, onDismiss: () -> Unit) {
         haptics.performHapticFeedback(if (value == Sleep.Off) HapticFeedbackType.ToggleOff else HapticFeedbackType.Confirm)
         model.setSleep(value)
     }
+    RecedePage()
     ActionSheet(
+        "Sleep timer",
+        icon = painterResource(R.drawable.ic_bedtime),
         onDismiss = onDismiss,
-        header = { SheetTitle("Sleep timer") },
         actions = buildList {
             for (minutes in SLEEP_MINUTES) {
-                add(SheetAction(if (minutes == 60) "1 hour" else "$minutes minutes", R.drawable.ic_timer) {
+                add(sheetAction(if (minutes == 60) "1 hour" else "$minutes minutes", R.drawable.ic_timer) {
                     pick(Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L))
                 })
             }
-            add(SheetAction("End of song", R.drawable.ic_music_note) { pick(Sleep.EndOfTrack) })
-            if (sleep != Sleep.Off) add(SheetAction("Turn off timer", R.drawable.ic_close) { pick(Sleep.Off) })
+            add(sheetAction("End of song", R.drawable.ic_music_note) { pick(Sleep.EndOfTrack) })
+            if (sleep != Sleep.Off) add(sheetAction("Turn off timer", R.drawable.ic_close) { pick(Sleep.Off) })
         },
     )
 }
@@ -1874,8 +1888,10 @@ private fun LyricsCredit() {
 
 @Composable
 private fun QueueView(model: MuzikViewModel, state: PlayerState) {
-    var dragged by remember { mutableStateOf<Int?>(null) }
-    var offset by remember { mutableFloatStateOf(0f) }
+    var dragged by remember(state.queue) { mutableStateOf<Int?>(null) }
+    var offset by remember(state.queue) { mutableFloatStateOf(0f) }
+    var target by remember(state.queue) { mutableIntStateOf(0) }
+    var rowHeight by remember { mutableIntStateOf(0) }
     var history by rememberSaveable { mutableStateOf(false) }
     val current = state.index
     val enabled by model.playback.autoplay.collectAsStateWithLifecycle()
@@ -1914,32 +1930,39 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
         itemsIndexed(upNext, key = { local, track -> "${first + local}-${track.id}" }) { local, track ->
             val index = first + local
             val moving = dragged == index
+            val shift = animateFloatAsState(
+                dragged?.let { queueShift(local, it - first, target) * rowHeight } ?: 0f,
+                MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "queue shift",
+            )
             QueueRow(
                 model, track, index, played = false, moving = moving,
                 modifier = Modifier
-                    .pointerInput(index, upNext.size) {
-                        var slot = local
+                    .pointerInput(index, state.queue) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                dragged = index
+                                rowHeight = size.height
+                                target = local
                                 offset = 0f
-                                slot = local
+                                dragged = index
                             },
                             onDrag = { change, amount ->
                                 change.consume()
                                 offset += amount.y
                                 val next = queueTarget(local, offset, size.height, upNext.size)
-                                if (next != slot) {
-                                    slot = next
+                                if (next != target) {
+                                    target = next
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                                 }
                             },
                             onDragEnd = {
                                 haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                model.moveInQueue(index, first + queueTarget(local, offset, size.height, upNext.size))
-                                dragged = null
-                                offset = 0f
+                                val moved = upNext.toMutableList().apply { add(target, removeAt(local)) }
+                                if (moved == upNext || model.moveInQueue(index, first + target) == null) {
+                                    dragged = null
+                                    offset = 0f
+                                }
                             },
                             onDragCancel = {
                                 dragged = null
@@ -1949,9 +1972,7 @@ private fun QueueView(model: MuzikViewModel, state: PlayerState) {
                     }
                     .zIndex(if (moving) 1f else 0f)
                     .graphicsLayer {
-                        translationY = if (moving) offset else 0f
-                        shadowElevation = if (moving) 6.dp.toPx() else 0f
-                        shape = RoundedCornerShape(24.dp)
+                        translationY = if (moving) offset else shift.value
                     }
                     .semantics {
                         customActions = listOfNotNull(
@@ -2048,17 +2069,29 @@ private fun QueueRow(
     moving: Boolean = false,
 ) {
     val content = MaterialTheme.colorScheme.onPrimaryContainer.let { if (played) it.copy(alpha = 0.5f) else it }
+    val lift = animateFloatAsState(if (moving) 1f else 0f, spring(0.85f, 600f), label = "cover lift")
     val row: @Composable (Boolean) -> Unit = { lifted ->
         ListItem(
             headlineContent = {
                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.rowTitle)
             },
             supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingContent = { Artwork(track.thumbnail, 48.dp, Modifier.alpha(if (played) 0.5f else 1f)) },
+            leadingContent = {
+                Artwork(
+                    track.thumbnail,
+                    48.dp,
+                    Modifier.alpha(if (played) 0.5f else 1f).graphicsLayer {
+                        scaleX = 1f + 0.06f * lift.value
+                        scaleY = scaleX
+                        shape = artworkShape(48.dp)
+                        shadowElevation = 8.dp.toPx() * lift.value.coerceAtLeast(0f)
+                    },
+                )
+            },
             trailingContent = { if (!played) Icon(painterResource(R.drawable.ic_drag_handle), null, Modifier.padding(12.dp)) },
             colors = ListItemDefaults.colors(
                 containerColor = when {
-                    moving || lifted -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    lifted -> MaterialTheme.colorScheme.surfaceContainerHighest
                     else -> Color.Transparent
                 },
                 headlineColor = content,
@@ -2094,6 +2127,12 @@ private const val MINI_SWIPE_COMMIT = 0.3f
 private fun skipWith(haptics: HapticFeedback, skip: () -> Unit) {
     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
     skip()
+}
+
+fun queueShift(row: Int, from: Int, to: Int): Float = when (row) {
+    in (from + 1)..to -> -1f
+    in to until from -> 1f
+    else -> 0f
 }
 
 fun queueTarget(from: Int, offset: Float, itemSize: Int, count: Int): Int =

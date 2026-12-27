@@ -12,7 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -141,19 +141,10 @@ internal fun SuggestionSettings(model: MuzikViewModel, onBack: () -> Unit) {
     }
     if (stats) SuggestionStatsSheet(model) { stats = false }
     if (clearing) {
-        AlertDialog(
-            onDismissRequest = { clearing = false },
-            title = { Text("Clear skip history?") },
-            text = { Text("Songs you skipped can show up in your suggestions again.") },
-            confirmButton = {
-                TextButton({
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    clearing = false
-                    model.clearSkips()
-                }) { Text("Clear") }
-            },
-            dismissButton = { TextButton({ clearing = false }) { Text("Cancel") } },
-        )
+        ConfirmDialog("Clear skip history?", "Songs you skipped can show up in your suggestions again.", "Clear", { clearing = false }) {
+            clearing = false
+            model.clearSkips()
+        }
     }
 }
 
@@ -164,7 +155,9 @@ private fun SuggestionStatsSheet(model: MuzikViewModel, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { model.loadStats() }
     val fusion by model.fusion.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    if (sheet.targetValue != SheetValue.Hidden) RecedePage()
+    ModalBottomSheet(onDismiss, sheetState = sheet) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             SheetTitle("Suggestion stats")
             Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {

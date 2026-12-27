@@ -772,10 +772,12 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         player.play()
     }
 
-    fun playNext(track: Track, source: PlaySource = PlaySource.QUEUE) {
+    fun playNext(track: Track, source: PlaySource = PlaySource.QUEUE) = playNext(listOf(track), source)
+
+    fun playNext(tracks: List<Track>, source: PlaySource = PlaySource.QUEUE) {
         val player = controller ?: return
-        if (player.mediaItemCount == 0) return play(listOf(track), source = source)
-        player.addMediaItem(player.currentMediaItemIndex + 1, track.toMediaItem(source))
+        if (player.mediaItemCount == 0) return play(tracks, source = source)
+        player.addMediaItems(player.currentMediaItemIndex + 1, tracks.map { it.toMediaItem(source) })
     }
 
     fun enqueue(tracks: List<Track>) {
@@ -854,6 +856,10 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     fun createPlaylist(name: String, tracks: List<Track> = emptyList()) = viewModelScope.launch {
         val id = dao.createPlaylist(Playlist(name = name.trim().take(100)))
         if (tracks.isNotEmpty()) dao.addToPlaylist(id, tracks)
+    }
+
+    fun renamePlaylist(id: Long, name: String) = viewModelScope.launch {
+        if (name.isNotBlank()) dao.renamePlaylist(id, name.trim().take(100))
     }
 
     fun deletePlaylist(id: Long) = viewModelScope.launch { dao.deletePlaylist(id) }
