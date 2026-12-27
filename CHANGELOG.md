@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.8.0
+
+- On album and artist pages, the songs slide over a large picture.
+- Each mix on Home shows the cover of another song behind its own. Pictures move a little inside their cards when you scroll.
+- The page moves back and gets darker behind the player, menus, and dialogs.
+- The tab bar and the mini player float above the page with the same shadow.
+- Menus have a new design with Play next at the top. You can also rename a playlist from its menu.
+- When you move a song in the queue, its cover lifts and the other songs make room.
+- On Android 12 or later, lyrics far from the current line are blurred.
+- A new switch in Settings, "Tilt the cover", moves the player cover with your phone. It is off by default.
+
+Requires Android 8.0 or later. Install `muzik-2.8.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.7.1
 
 - When you play a song again from Recently played, its card no longer slides over the other cards.
