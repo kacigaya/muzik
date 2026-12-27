@@ -6,7 +6,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.R
-import app.muzik.data.Track
+import app.muzik.data.model.Track
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith

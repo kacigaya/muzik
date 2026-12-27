@@ -2,9 +2,9 @@ package app.muzik.ui
 
 import androidx.test.core.app.ApplicationProvider
 import app.muzik.MuzikApp
-import app.muzik.data.CollectionKind
-import app.muzik.data.MusicCollection
-import app.muzik.data.Track
+import app.muzik.data.model.CollectionKind
+import app.muzik.data.model.MusicCollection
+import app.muzik.data.model.Track
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
