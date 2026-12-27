@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muzik depth</title>
+<style>
+@font-face { font-family: Allo; src: url("../../../app/src/main/res/font/allo_variable.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
+html { color-scheme: light dark; }
+.pm { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: center; max-width: 1040px; margin-inline: auto; overflow: clip; overflow-clip-margin: 40px; font: 14px/20px Allo, var(--font-sans, system-ui), sans-serif; font-optical-sizing: none; font-variation-settings: "opsz" 14; color: var(--foreground, CanvasText); }
+.pm * { box-sizing: border-box; }
+.stage { flex: 0 1 411px; width: 100%; min-width: 0; perspective: 2400px; }
+.panel { flex: 1 1 260px; min-width: 0; position: relative; z-index: 1; }
+.pm h1, .pm h2, .pm h3, .pm p { margin: 0; }
+.pm [hidden] { display: none !important; }
+
+.pal[data-theme="dark"] { --surface: #141218; --lowest: #0F0D13; --low: #1D1B20; --cont: #211F24; --high: #2B292F; --highest: #36343A; --on: #E6E0E9; --onv: #CAC4CF; --ov: #49454E; --p: #CFBDFE; --onp: #36275D; --pc: #4D3D75; --onpc: #E9DDFF; --s: #CBC2DB; --ons: #332D41; --sc: #4A4458; --onsc: #E8DEF8; --t: #EFB8C8; --ont: #4A2532; --tc: #633B48; --ontc: #FFD9E3; --err: #FFB4AB; --onerr: #690005; --isurf: #E6E0E9; --ion: #322F35; --deep: #000; --edge: rgb(255 255 255 / .08); --shade: rgb(0 0 0 / .5); --bar: var(--highest); --pon: #FFF; }
+.pal[data-theme="light"] { --surface: #FDF7FF; --lowest: #FFFFFF; --low: #F8F2FA; --cont: #F2ECF4; --high: #ECE6EE; --highest: #E6E0E9; --on: #1D1B20; --onv: #49454E; --ov: #CAC4CF; --p: #65558F; --onp: #FFFFFF; --pc: #E9DDFF; --onpc: #4D3D75; --s: #625B71; --ons: #FFFFFF; --sc: #E8DEF8; --onsc: #4A4458; --t: #7E5260; --ont: #FFFFFF; --tc: #FFD9E3; --ontc: #633B48; --err: #BA1A1A; --onerr: #FFFFFF; --isurf: #322F35; --ion: #F5EFF7; --deep: #DED8E0; --edge: rgb(255 255 255 / .9); --shade: rgb(29 27 32 / .2); --bar: var(--lowest); --pon: #1D1B20; }
+
+.pal { position: relative; overflow: hidden; width: 100%; height: 860px; border-radius: 36px; background: var(--deep); color: var(--on); user-select: none; -webkit-user-select: none; box-shadow: 0 0 0 1px var(--border, #8886); }
+:where(.pal) button { font: inherit; font-variation-settings: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; text-align: start; -webkit-tap-highlight-color: transparent; }
+.pal :focus-visible { outline: 2px solid var(--on); outline-offset: -2px; }
+.pal svg { display: block; fill: currentColor; width: 24px; height: 24px; flex: none; }
+.clip1 { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.disp { font-variation-settings: "opsz" 32; font-weight: 700; }
+.art { flex: none; display: block; background: var(--img) center / cover; }
+
+.layer { position: absolute; inset: 0; pointer-events: none; transform: translateZ(calc(var(--e, 0) * var(--z, 0) * 1px)) scale(var(--sc1, 1)); }
+.layer > .in { position: absolute; inset: 0; overflow: hidden; border-radius: var(--br, 0px); }
+.pal.x { overflow: visible; background: none; box-shadow: none; transform-style: preserve-3d; }
+.pal.x .layer > .in, .pal.x #player { border-radius: 36px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ln) 60%, transparent); }
+.pal.x .layer.glass > .in { background: color-mix(in srgb, color-mix(in srgb, var(--surface), var(--ln) 10%) 58%, transparent); }
+.pal.x { --ln: #9A7BFF; }
+.pal.x .cap { display: none; }
+.num { position: absolute; z-index: 9; top: -14px; left: 28px; width: 28px; height: 28px; border-radius: 14px; display: none; place-items: center; background: #6750A4; color: #FFF; font-weight: 700; }
+.pal.x .num { display: grid; }
+#base { --z: 0; } #behind { --z: 50; } #pagel { --z: 120; } #topl { --z: 190; } #bars { --z: 250; } #dim, #menul { --sc1: 1 !important; --br: 0px !important; } #dim { --z: 290; } #menul { --z: 420; } .open #menul { --z: 640; }
+#base > .in { background: var(--surface); }
+#dim > .in { background: #000; opacity: var(--dim, 0); }
+.pal:not(.albumsheet) #behind { display: none; }
+.pal:not(.detail) #topl { display: none; }
+
+.statusbar { position: absolute; z-index: 8; left: 0; right: 0; top: 0; height: 40px; padding: 12px 24px 0; font-weight: 600; pointer-events: none; transition: color .15s linear; }
+.gesture { position: absolute; z-index: 8; left: 50%; bottom: 10px; width: 108px; height: 4px; margin-left: -54px; border-radius: 2px; background: var(--on); opacity: .85; pointer-events: none; }
+.pal.x > .statusbar, .pal.x > .gesture { display: none; }
+.pal.lightbar .statusbar { color: #FFF; }
+.scroll { position: absolute; inset: 0; overflow: hidden auto; padding: 40px 0 208px; scrollbar-width: none; pointer-events: auto; }
+.scroll::-webkit-scrollbar, .car::-webkit-scrollbar, .cards::-webkit-scrollbar { display: none; }
+.detail .scroll { padding-top: 0; }
+.cap { position: absolute; top: 0; left: 0; right: 0; height: 40px; background: var(--surface); }
+.detail .cap { display: none; }
+.bar { display: flex; align-items: center; height: 64px; padding: 0 4px 0 16px; }
+.bar.large { height: 88px; }
+.bar h2 { flex: 1; font-size: 36px; line-height: 44px; }
+.logo { width: 36px !important; height: 36px !important; fill: none !important; stroke: var(--p); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; }
+.h { display: flex; align-items: center; gap: 8px; padding: 24px 16px 8px; }
+.h h3 { flex: 1; min-width: 0; font-size: 28px; line-height: 36px; }
+.btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--sc); color: var(--onsc); font-weight: 500; white-space: nowrap; transition: border-radius var(--fs-ms) var(--fs), opacity .15s linear; }
+.btn:active { border-radius: 8px; }
+.btn.fill { background: var(--p); color: var(--onp); }
+.btn.xs { height: 32px; padding: 0 12px; gap: 4px; }
+.btn svg { width: 20px; height: 20px; }
+
+.car { overflow: auto hidden; height: 252px; margin-bottom: -32px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.stack .car { height: 260px; padding-top: 8px; }
+.car .track { position: relative; height: 220px; }
+.car .track::before, .car .track::after { content: ""; position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; left: 0; }
+.car .track::after { left: auto; right: 0; scroll-snap-align: end; }
+.car .view { position: sticky; left: 0; height: 220px; }
+.mix { position: absolute; top: 0; height: 220px; color: #FFF; }
+.mix > .win { position: absolute; inset: 0; overflow: hidden; border-radius: 28px; }
+.mix .win .art { position: absolute; inset: 0 auto 0 50%; }
+.mix .lab { position: absolute; top: 0; bottom: 0; left: 50%; translate: -50% 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; background: linear-gradient(to bottom, transparent 45%, rgb(0 0 0 / .75)); }
+.mix b { font-size: 22px; line-height: 28px; font-weight: 700; text-wrap: pretty; }
+.mix small { font-size: 12px; line-height: 16px; opacity: .85; }
+
+.edge { position: absolute; z-index: -1; display: none; border-radius: 24px; }
+.stack .edge { display: block; inset: -6px 4% auto; height: 60px; background: linear-gradient(color-mix(in srgb, var(--surface) 40%, transparent) 0 0), var(--img) center / cover; }
+
+
+.row { display: flex; align-items: center; min-height: 72px; }
+.row.tall { align-items: flex-start; padding: 12px 0; }
+.main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; padding: 8px 0 8px 16px; width: 100%; }
+.row.tall .main { align-items: flex-start; padding-block: 0; }
+.main .art, .main .quad { width: 56px; height: 56px; border-radius: 12px; position: relative; }
+.main .no { width: 24px; text-align: center; color: var(--onv); position: relative; height: 24px; }
+.txt { flex: 1; min-width: 0; display: block; }
+.txt b { font-size: 16px; line-height: 24px; font-weight: 600; }
+.txt .sub { color: var(--onv); }
+.row.now b { font-weight: 700; color: var(--p); }
+.eq { position: absolute; inset: 0; border-radius: inherit; display: flex; align-items: center; justify-content: center; gap: 3px; background: rgb(0 0 0 / .5); color: #FFF; }
+.no .eq { background: none; color: var(--p); }
+.eq i { width: 4px; height: 6px; border-radius: 2px; background: currentColor; transition: height var(--fs-ms) var(--fs); }
+.playing .eq i { height: 14px; }
+.playing .eq i:nth-child(2) { height: 20px; }
+.chip { display: inline-flex; align-items: center; height: 24px; margin-top: 6px; padding: 0 10px; border-radius: 12px; background: var(--tc); color: var(--ontc); font-size: 12px; font-weight: 500; }
+.chip.two { background: var(--sc); color: var(--onsc); }
+.more { margin-right: 6px; color: var(--onv); }
+.row.tall .more { margin-top: 4px; }
+.cards { display: flex; gap: 16px; padding: 0 16px 32px; margin-bottom: -16px; overflow-x: auto; scrollbar-width: none; }
+.cards > button { flex: none; width: 144px; }
+.cards .win { display: block; width: 144px; height: 144px; border-radius: 24px; margin-bottom: 12px; overflow: hidden; }
+.cards .win .art { width: 100%; height: 100%; }
+.cards b { font-weight: 600; }
+.cards small { font-size: 12px; line-height: 16px; color: var(--onv); }
+.cards.people > button { width: 112px; text-align: center; }
+.cards.people .win { width: 112px; height: 112px; border-radius: 56px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 16px; }
+.tile { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 16px 8px 16px 14px; border-radius: 28px; background: var(--sc); color: var(--onsc); }
+.tile.liked { background: var(--tc); color: var(--ontc); }
+.tile > span:last-child { min-width: 0; }
+.tile .blob { width: 48px; height: 48px; flex: none; display: grid; place-items: center; background: var(--s); color: var(--ons); }
+.tile.liked .blob { background: var(--t); color: var(--ont); }
+.tile b { font-size: 18px; line-height: 24px; }
+.quad { flex: none; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
+.quad .art { width: auto; height: auto; border-radius: 0; }
+.field { display: flex; align-items: center; gap: 12px; height: 56px; margin: 8px 16px; padding: 0 16px; border-radius: 28px; background: var(--high); color: var(--onv); font-size: 16px; }
+
+.head { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 104px 24px 0; }
+.head .hero { width: 240px; height: 240px; position: relative; z-index: 0; will-change: transform; }
+.head .hero > .art:not(.edge), .head .hero > .quad { width: 240px; height: 240px; border-radius: 28px; }
+.head .hero .edge { border-radius: 26px; }
+.head .hero .quad .art { width: auto; height: auto; border-radius: 0; }
+.head h2, .songs h2 { margin-top: 24px; font-size: 36px; line-height: 44px; }
+.head p, .songs p { margin-top: 4px; font-size: 16px; line-height: 24px; color: var(--onv); }
+.album { --p: var(--ap); --onp: var(--aonp); }
+.washed { position: relative; background: linear-gradient(var(--apc), transparent 400px); }
+.songs { position: relative; border-radius: 28px 28px 0 0; background: var(--surface); padding-bottom: 8px; box-shadow: 0 0 16px rgb(0 0 0 / .16), inset 0 1px 0 var(--edge); }
+.songs > .top { text-align: center; padding: 1px 24px 0; }
+.songs h2.name { margin-top: 20px; }
+.name { font-size: 45px !important; line-height: 52px !important; }
+.photo { position: relative; height: 400px; }
+.photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, color-mix(in srgb, var(--surface) 60%, transparent) 75%, var(--surface)); }
+.photo h2 { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: 0; text-align: center; }
+.behind { position: absolute; top: 0; left: 0; right: 0; will-change: transform; }
+.behind::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .4), transparent 110px); }
+.behind + i { position: absolute; inset: 0; background: #000; opacity: var(--bd, 0); }
+.play { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 16px; }
+.play .slot, .ib56 { width: 56px; height: 56px; flex: none; }
+.ib56 { display: grid; place-items: center; border-radius: 28px; }
+.big { min-width: 132px; height: 56px; padding: 0 24px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--p); color: var(--onp); font-size: 16px; font-weight: 500; transition: border-radius var(--fs-ms) var(--fs); }
+.big:active { border-radius: 12px; }
+.topbar { position: absolute; left: 0; right: 0; top: 0; height: 104px; padding: 40px 12px 0 4px; display: flex; align-items: center; }
+.topbar::before { content: ""; position: absolute; inset: 0; opacity: var(--tb, 0); background: var(--surface); }
+.album .topbar::before { background: var(--apc); }
+.topbar > * { position: relative; pointer-events: auto; }
+.topbar h2 { flex: 1; min-width: 0; padding: 0 8px; font-size: 22px; line-height: 28px; font-weight: 700; opacity: var(--tb, 0); pointer-events: none; }
+.album .topbar .btn, .album .topbar .rp { background: var(--ap); color: var(--aonp); }
+.topbar .rp { position: absolute; right: 12px; bottom: 8px; background: var(--p); color: var(--onp); }
+.topbar .swap { transition: opacity .15s linear, scale var(--fs-ms) var(--fs); }
+.topbar .off { opacity: 0; scale: .7; pointer-events: none; visibility: hidden; }
+.topbar.plain :is(h2, .rp) { display: none; }
+.topbar.plain .back, .albumsheet .topbar .back { margin-left: 8px; width: 40px; height: 40px; background: color-mix(in srgb, var(--surface) 72%, transparent); }
+
+.fadebar { position: absolute; left: 0; right: 0; bottom: 0; height: 184px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 45%, transparent) 60%, color-mix(in srgb, var(--surface) 75%, transparent)); }
+.docked .fadebar { height: 144px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 80%, transparent) 45%, var(--surface) 80%); }
+.nav { position: absolute; left: 50%; bottom: 40px; translate: -50% 0; height: 64px; border-radius: 32px; display: flex; align-items: center; padding: 0 8px; pointer-events: auto; background: var(--cont); box-shadow: 0 2px 6px rgb(0 0 0 / .25); transition: left var(--ds-ms) var(--ds), translate var(--ds-ms) var(--ds), background-color .2s linear, box-shadow .2s linear; }
+.high .nav, .high #player { box-shadow: 0 1px 2px var(--shade), 0 calc(var(--lv, 6) * .5px * var(--k)) calc(var(--lv, 6) * 2px * var(--k)) var(--shade), inset 0 1px 0 var(--edge); }
+.high .nav { background: var(--bar); }
+.tab { height: 48px; max-width: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; padding: 0 12px; overflow: hidden; color: var(--onv); transition: max-width var(--fs-ms) var(--fs), padding var(--fs-ms) var(--fs), opacity .15s linear, background-color .15s linear, color .15s linear; }
+.tab span { max-width: 0; overflow: hidden; white-space: nowrap; font-weight: 700; transition: max-width var(--fs-ms) var(--fs), padding var(--fs-ms) var(--fs); }
+.tab[aria-current] { background: var(--pc); color: var(--onpc); padding: 0 20px; max-width: 160px; }
+.tab[aria-current] span { max-width: 80px; padding-left: 8px; }
+.docked .nav { left: calc(50% - 144px); translate: 0 0; }
+.docked .tab:not([aria-current]) { max-width: 0; padding: 0; opacity: 0; }
+.docked .tab[aria-current] { max-width: 48px; padding: 0 12px; }
+.docked .tab[aria-current] span { max-width: 0; padding-left: 0; }
+
+#playerl { position: absolute; inset: 0; pointer-events: none; transform-style: preserve-3d; transform: translateZ(calc(var(--e, 0) * var(--z, 250) * 1px)) scale(var(--sc2, 1)); }
+#player { position: absolute; overflow: hidden; pointer-events: auto; color: var(--aonpc); box-shadow: 0 4px 12px rgb(0 0 0 / .3); touch-action: pan-x; }
+.pal.x #player { overflow: visible; transform-style: preserve-3d; }
+#player .plane { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.pal.x.open #player .pbg { transform: translateZ(0); }
+.pal.x.open #cover { translate: 0 0 calc(var(--e) * 90px); }
+.pal.x.open #player .full { transform: translateZ(calc(var(--e) * 180px)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ln) 60%, transparent); border-radius: 36px; background: color-mix(in srgb, var(--apc) 45%, transparent); }
+.pbg { background: var(--apc); }
+.blur { position: absolute; inset: -60px; filter: blur(42px); opacity: var(--bo, 0); }
+.veil { position: absolute; inset: 0; background: rgb(0 0 0 / .55); opacity: var(--bo, 0); }
+.pal[data-theme="light"] .veil { background: color-mix(in srgb, color-mix(in srgb, #FFF, var(--apc)) 85%, transparent); }
+#cover { position: absolute; overflow: hidden; will-change: transform; }
+#cover .art { position: absolute; inset: 0; }
+.minirow { position: absolute; left: 0; right: 0; top: 0; height: 64px; display: flex; align-items: center; padding: 0 4px 0 68px; gap: 4px; }
+.minirow .txt { opacity: var(--mt, 1); }
+.minirow .txt b { font-size: 14px; line-height: 20px; font-weight: 700; }
+.minirow .txt span { opacity: .75; }
+.openb { position: absolute; inset: 0; border-radius: inherit; }
+.minirow .ib { position: relative; }
+.playb { background: var(--ap); color: var(--aonp); transition: border-radius var(--ds-ms) var(--ds); }
+.playing .playb { border-radius: 14px; }
+.line { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: color-mix(in srgb, currentColor 16%, transparent); }
+.line i { display: block; height: 100%; width: var(--f, 20%); background: var(--ap); border-radius: 2px; }
+
+.full { color: var(--pon); font-weight: 400; }
+.full .handle { position: absolute; z-index: 2; left: 50%; top: 8px; width: 96px; height: 48px; margin-left: -48px; display: grid; place-items: center; }
+.full .handle::before { content: ""; width: 32px; height: 4px; border-radius: 2px; background: currentColor; opacity: .6; }
+.now1 { position: absolute; left: 24px; right: 24px; bottom: 96px; }
+.ttl { display: flex; align-items: center; gap: 8px; }
+.ttl .txt b { font-size: 28px; line-height: 36px; font-weight: 700; font-variation-settings: "opsz" 32; }
+.ttl .txt span { font-size: 16px; line-height: 24px; opacity: .8; }
+.soft { background: color-mix(in srgb, currentColor 14%, transparent); }
+.like[aria-pressed="true"] { color: var(--ap); }
+.seek { position: relative; height: 48px; margin-top: 16px; }
+.seek svg { width: 100%; height: 48px; overflow: visible; fill: none; stroke: var(--ap); stroke-width: 8; stroke-linecap: round; }
+.seek input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seek:focus-within { outline: 2px solid currentColor; border-radius: 12px; }
+.times { display: flex; justify-content: space-between; font-size: 12px; font-weight: 500; }
+.trans { display: flex; justify-content: center; gap: 8px; margin-top: 20px; height: 96px; }
+.trans button { display: grid; place-items: center; width: 72px; border-radius: 36px; background: var(--side); transition: flex-basis var(--fs-ms) var(--fs), border-radius var(--ds-ms) var(--ds); }
+.trans .pp { width: 144px; background: var(--ap); color: var(--aonp); border-radius: 48px; }
+.playing .trans .pp { border-radius: 28px; }
+.trans button svg { width: 28px; height: 28px; }
+.trans .pp svg { width: 40px; height: 40px; }
+.low3 { position: absolute; z-index: 2; left: 16px; right: 16px; bottom: 32px; display: flex; align-items: center; justify-content: space-between; }
+.low3 .pair { display: flex; gap: 8px; }
+.low3 .pair button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 20px; opacity: .72; }
+.low3 .pair svg { width: 20px; height: 20px; }
+.low3 .pair button[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
+#morph { position: absolute; inset: 0; display: none; pointer-events: none; }
+.morphing #morph { display: block; }
+.morphing .minirow :is(.txt, .ib), .morphing .ttl .txt, .morphing .trans { visibility: hidden; }
+#morph > * { position: absolute; }
+#morph b { font-weight: 700; }
+#morph i { display: grid; place-items: center; }
+.qrow { position: relative; }
+.qrow .main { pointer-events: none; }
+.qrow .grip { margin-right: 14px; touch-action: none; cursor: grab; }
+.qrow.held { z-index: 2; }
+.dragging .qrow:not(.held) { transition: translate var(--ds-ms) var(--ds); }
+.qrow.held .art { scale: calc(1 + .06 * var(--up, 0)); box-shadow: 0 calc(4px * var(--up, 0)) calc(16px * var(--up, 0)) rgb(0 0 0 / .5); }
+.pal:not(.pick) .qrow.held { border-radius: 24px; box-shadow: 0 calc(3px * var(--up, 0)) calc(12px * var(--up, 0)) rgb(0 0 0 / .5); }
+.pal:not(.pick) .qrow.held .art { scale: 1; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .qrow.held .art { scale: 1; } }
+.side { position: absolute; left: 0; right: 0; top: 0; bottom: 88px; }
+.side header { position: absolute; top: 60px; left: 88px; right: 16px; height: 48px; display: flex; align-items: center; }
+.side header b { font-size: 14px; font-weight: 700; }
+.side .body { position: absolute; top: 128px; bottom: 0; left: 0; right: 0; overflow: hidden auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 40px), transparent); }
+.ly { padding: 40px 24px 260px; }
+.ly button { display: block; width: 100%; padding: 10px 0; font-size: 24px; line-height: 32px; font-weight: 700; font-variation-settings: "opsz" 32; transform-origin: 0 50%; scale: .86; opacity: .72; transition: scale var(--ds-ms) var(--ds), opacity .25s linear, filter .25s linear; }
+.ly button.past { opacity: .36; }
+.ly button[aria-current] { scale: 1; opacity: 1; background: linear-gradient(to right, var(--ap) var(--lf, 0%), currentColor calc(var(--lf, 0%) + 6%)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.q-h { padding: 24px 24px 4px; font-weight: 500; }
+.side .row .main { padding-left: 24px; }
+.side .txt .sub { color: inherit; opacity: .75; }
+
+#menul .in { pointer-events: none; }
+#menul .scrim { position: absolute; inset: 0; background: #000; opacity: var(--ms, 0); }
+#sheet { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 0 32px; border-radius: 28px 28px 0 0; background: var(--low); }
+.deep #sheet { box-shadow: 0 -8px 40px var(--shade), inset 0 1px 0 var(--edge); }
+#sheet::before { content: ""; display: block; width: 32px; height: 4px; margin: 4px auto 16px; border-radius: 2px; background: var(--onv); }
+#sheet { max-height: 92%; overflow-y: auto; scrollbar-width: none; }
+#sheet .hd { padding: 0 24px 16px; border-bottom: 1px solid var(--ov); margin-bottom: 8px; }
+#sheet .hd h2 { font-size: 22px; line-height: 28px; font-weight: 700; }
+#sheet .hd p { color: var(--onv); }
+#sheet .hd svg { display: none; }
+#sheet button { display: flex; align-items: center; gap: 24px; width: 100%; min-height: 56px; padding: 0 24px; font-size: 16px; }
+#sheet .hd.song { display: flex; align-items: center; gap: 16px; padding: 4px 24px 12px; border: 0; margin: 0; }
+#sheet .hd.song .art { width: 48px; height: 48px; border-radius: 12px; }
+#sheet .hd.song h2 { font-size: 16px; line-height: 24px; }
+.why { margin: 0 16px 12px; padding: 16px; border-radius: 24px; background: var(--sc); color: var(--onsc); display: grid; gap: 10px; }
+.why > span { display: flex; align-items: center; gap: 12px; }
+.pal .why svg { width: 20px; height: 20px; }
+.kit .why { margin-inline: 0; }
+#sheet .bad { color: var(--err); }
+#sheet .rows + .rows { border-top: 1px solid var(--ov); margin-top: 8px; padding-top: 8px; }
+.kit #sheet { padding: 12px 16px 32px; }
+.kit #sheet .hd.song { padding: 4px 8px 12px; }
+.kit #sheet .hd:not(.song) { display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; margin: 0 0 12px; }
+.kit #sheet .hd:not(.song) svg { display: block; color: var(--onv); }
+.kit #sheet svg { width: 20px; height: 20px; }
+.pri { display: flex; gap: 8px; margin-bottom: 12px; }
+.kit #sheet .pri button { flex: 1 1 0; min-width: 0; justify-content: center; gap: 8px; border-radius: 28px; background: var(--sc); color: var(--onsc); font-weight: 500; transition: flex-grow var(--fs-ms) var(--fs), border-radius var(--fs-ms) var(--fs); }
+.kit #sheet .pri button:first-child { background: var(--p); color: var(--onp); }
+.kit #sheet .pri button:active { flex-grow: 1.18; border-radius: 12px; }
+.kit #sheet .rows { display: grid; gap: 2px; }
+.kit #sheet .rows + .rows { border: 0; margin-top: 8px; padding: 0; }
+.kit #sheet .rows button { gap: 12px; padding: 0 16px; background: var(--cont); border-radius: 4px; }
+.kit #sheet .rows button:not(.bad) svg { color: var(--onv); }
+.kit #sheet .rows button:first-child { border-start-start-radius: 20px; border-start-end-radius: 20px; }
+.kit #sheet .rows button:last-child { border-end-start-radius: 20px; border-end-end-radius: 20px; }
+#dlg { position: absolute; left: 24px; right: 24px; top: 50%; max-width: 560px; margin-inline: auto; padding: 24px; border-radius: 28px; background: var(--high); }
+.deep #dlg { box-shadow: 0 12px 48px var(--shade), inset 0 1px 0 var(--edge); }
+#dlg h2 { margin-bottom: 16px; font-size: 24px; line-height: 32px; font-weight: 700; font-variation-settings: "opsz" 32; overflow-wrap: anywhere; }
+#dlg p { color: var(--onv); }
+#dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+#dlg .btn.text { background: none; color: var(--p); }
+#dlg .btn.bad { background: var(--err); color: var(--onerr); }
+.pal:not(.kit) #dlg .btn.bad { background: none; color: var(--p); }
+#dlg .btn:disabled { background: color-mix(in srgb, var(--on) 10%, transparent); color: color-mix(in srgb, var(--on) 38%, transparent); cursor: default; }
+.inp { position: relative; height: 56px; border-radius: 12px; background: var(--lowest); }
+.inp input { width: 100%; height: 56px; padding: 20px 52px 0 16px; border: 0; border-radius: 12px; background: none; color: var(--on); caret-color: var(--p); font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; }
+.inp input:focus { outline: none; }
+.inp input::selection { background: color-mix(in srgb, var(--p) 40%, transparent); }
+.inp label { position: absolute; left: 16px; top: 16px; font-size: 16px; line-height: 24px; color: var(--onv); pointer-events: none; transition: top .15s var(--fs), font-size .15s linear; }
+.inp input:focus + label, .inp input:not(:placeholder-shown) + label { top: 8px; font-size: 12px; line-height: 16px; }
+.inp .ib { position: absolute; right: 4px; top: 4px; color: var(--onv); }
+.inp input:placeholder-shown ~ .ib { display: none; }
+#dlg .count { display: flex; justify-content: space-between; gap: 16px; padding: 4px 16px 0; font-size: 12px; line-height: 16px; color: var(--onv); }
+#dlg.over .count, #dlg.over .inp label { color: var(--err); }
+.pal.x #menul .scrim { opacity: calc(var(--ms, 0) * .4); }
+.menuon #menul .in { pointer-events: auto; }
+.snack { position: absolute; z-index: 7; left: 16px; right: 16px; bottom: 188px; padding: 14px 16px; border-radius: 12px; background: var(--isurf); color: var(--ion); opacity: 0; translate: 0 12px; pointer-events: none; transition: opacity .15s linear, translate var(--ds-ms) var(--ds); }
+.snack.on { opacity: 1; translate: 0 0; }
+
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg label { position: relative; }
+.seg span { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, #8886); border-radius: 8px; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--secondary, #8883); border-color: var(--foreground, CanvasText); font-weight: 600; }
+.seg input:focus-visible + span, .panel button:focus-visible, .panel input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+.muted { color: var(--muted-foreground, GrayText); }
+.chg { padding: 12px 0; border-top: 1px solid var(--border, #8886); }
+.chg > div:first-child { display: flex; gap: 12px; align-items: flex-start; }
+.chg label.t { flex: 1; min-width: 0; display: flex; gap: 12px; cursor: pointer; }
+.chg input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--primary, #6750A4); }
+.chg b { display: block; font-weight: 600; }
+.panel button { flex: none; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, #8886); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.panel button[aria-pressed="true"] { background: #6750A4; border-color: #6750A4; color: #FFF; }
+.opts { display: flex; align-items: center; gap: 12px; padding: 8px 0 0 30px; }
+.opts input { flex: 1; min-width: 0; accent-color: var(--primary, #6750A4); }
+#legend { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 4px; }
+#legend li { display: flex; gap: 8px; align-items: baseline; }
+#legend i { flex: none; width: 20px; border-radius: 10px; background: #6750A4; color: #FFF; text-align: center; font-style: normal; font-size: 12px; font-weight: 700; }
+@media (min-width: 711px) { .panel { max-height: 860px; overflow-y: auto; padding: 2px 8px 2px 2px; scrollbar-width: thin; } }
+@media (max-width: 710px) { .panel { flex-basis: 100%; } }
+@media (prefers-reduced-motion: reduce) { .pal, .pal * { transition: none !important; } }
+.boot, .boot * { transition: none !important; }
+</style>
+
+<div class="pm">
+  <div class="stage">
+    <section id="phone" class="pal boot" data-theme="dark" aria-label="Muzik phone mockup">
+      <div class="layer" id="base"><div class="in"></div><span class="num"></span></div>
+      <div class="layer" id="behind"><div class="in"><div class="behind art"></div><i></i></div><span class="num"></span></div>
+      <div class="layer glass" id="pagel"><div class="in" id="page"></div><span class="num"></span></div>
+      <div class="layer glass" id="topl"><div class="in" id="top"></div><span class="num"></span></div>
+      <div class="layer glass" id="bars"><div class="in"><div class="cap"></div><div class="fadebar"></div><nav class="nav" aria-label="Main"></nav></div><span class="num"></span></div>
+      <div class="layer" id="dim"><div class="in"></div></div>
+      <div id="playerl"><div id="player" role="group" aria-label="Player">
+        <div class="plane pbg"><div class="blur art"></div><div class="veil"></div></div>
+        <div id="cover"><div class="art"></div></div>
+        <div class="plane minirow"></div>
+        <div class="plane full"></div>
+        <div id="morph" aria-hidden="true"><b class="clip1"></b><span class="clip1"></span><i></i><i></i><i></i></div>
+        <span class="num"></span>
+      </div></div>
+      <div class="layer" id="menul"><div class="in"><div class="scrim" data-act="scrim"></div><div id="sheet" role="dialog" aria-modal="true"></div><form id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt"></form></div><span class="num"></span></div>
+      <div class="statusbar" aria-hidden="true">14:38</div>
+      <div class="snack" id="snack" role="status"></div>
+      <div class="gesture"></div>
+    </section>
+  </div>
+  <div class="panel">
+    <p class="muted">Tap, scroll, and drag in the phone. Each switch adds one kind of depth, and Show opens the screen where you can see it. Song rows stay flat in every version.</p>
+    <div class="tools">
+      <div class="seg" role="radiogroup" aria-label="Version"><label><input type="radio" name="set" value="today"><span>Today</span></label><label><input type="radio" name="set" value="rec" checked><span>With depth</span></label></div>
+      <div class="seg" role="radiogroup" aria-label="Theme"><label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label></div>
+      <div class="seg" role="radiogroup" aria-label="Strength"><label><input type="radio" name="k" value="0.6"><span>Soft</span></label><label><input type="radio" name="k" value="1" checked><span>Medium</span></label><label><input type="radio" name="k" value="1.4"><span>Strong</span></label></div>
+      <button id="layers" aria-pressed="false">Pull the layers apart</button>
+    </div>
+    <ol id="legend" hidden></ol>
+    <div id="changes"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+const ICONS = {
+  "add": "M12 3.8c0.66 0 1.2 0.54 1.2 1.2v5.8h5.8c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-5.8v5.8c0 0.66-0.54 1.2-1.2 1.2-0.66 0-1.2-0.54-1.2-1.2v-5.8h-5.8c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h5.8v-5.8c0-0.66 0.54-1.2 1.2-1.2z",
+  "add_to_queue": "M2.8 6c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2zM17.5 13.8c0.66 0 1.2 0.54 1.2 1.2v1.8h1.8c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-1.8v1.8c0 0.66-0.54 1.2-1.2 1.2-0.66 0-1.2-0.54-1.2-1.2v-1.8h-1.8c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h1.8v-1.8c0-0.66 0.54-1.2 1.2-1.2z",
+  "arrow_back": "M20.7 12c0 0.66-0.54 1.2-1.2 1.2h-12.1l4.45 4.45c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-6.5-6.5c-0.47-0.47-0.47-1.23 0-1.7l6.5-6.5c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.45 4.45h12.1c0.66 0 1.2 0.54 1.2 1.2z",
+  "close": "M5.65 5.65c0.47-0.47 1.23-0.47 1.7 0l4.65 4.65 4.65-4.65c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.65 4.65 4.65 4.65c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-4.65-4.65-4.65 4.65c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4.65-4.65-4.65-4.65c-0.47-0.47-0.47-1.23 0-1.7z",
+  "delete": "M7.33 8l9.34 0c0.39 0 0.77 0.17 1.03 0.46 0.27 0.29 0.4 0.68 0.36 1.07l-0.81 8.97c-0.03 0.33-0.17 0.63-0.41 0.86l-1.23 1.23c-0.26 0.26-0.62 0.41-0.99 0.41l-5.24 0c-0.37 0-0.73-0.15-0.99-0.41l-1.23-1.23c-0.23-0.23-0.37-0.54-0.41-0.86l-0.81-8.97c-0.04-0.39 0.1-0.78 0.36-1.07 0.27-0.29 0.64-0.46 1.03-0.46zM2.8 5c0-0.66 0.54-1.2 1.2-1.2h5.5v-0.1c0-0.66 0.54-1.2 1.2-1.2h2.6c0.66 0 1.2 0.54 1.2 1.2v0.1h5.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM11.1 11.2c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v6.4c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9zM14.7 11.2c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v6.4c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9z",
+  "download": "M12 2.3c0.66 0 1.2 0.54 1.2 1.2v7.6l2.45-2.45c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-4.5 4.5c-0.47 0.47-1.23 0.47-1.7 0l-4.5-4.5c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.45 2.45v-7.6c0-0.66 0.54-1.2 1.2-1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z",
+  "download_done": "M6.15 9.15c0.47-0.47 1.23-0.47 1.7 0l2.65 2.65 6.15-6.15c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-7 7c-0.47 0.47-1.23 0.47-1.7 0l-3.5-3.5c-0.47-0.47-0.47-1.23 0-1.7zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z",
+  "drag_handle": "M3.8 9.5c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM3.8 14.5c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2z",
+  "edit": "M10.53 18.31c-0.3 0.3-0.68 0.48-1.07 0.53-0.08 0.14-0.21 0.26-0.37 0.32l-5.28 2.18c-0.27 0.11-0.59 0.05-0.8-0.15-0.21-0.21-0.27-0.52-0.15-0.8l2.18-5.28c0.06-0.16 0.18-0.28 0.32-0.37 0.05-0.39 0.22-0.78 0.53-1.07l6.88-6.89 4.65 4.65zM14.32 5.23l1.9-1.9c0.71-0.71 1.87-0.71 2.58 0l2.07 2.07c0.71 0.71 0.71 1.87 0 2.58l-1.9 1.9z",
+  "favorite": "M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92z",
+  "favorite_outline": "M19.83 12.95l-7.36 7.36c-0.26 0.26-0.68 0.26-0.94 0l-7.34-7.35c-1.01-1.02-1.64-2.41-1.64-3.93 0-1.53 0.62-2.91 1.62-3.91 1-1 2.38-1.62 3.92-1.62 1.52 0 2.49 0.45 3.49 1.25 0.16 0.11 0.31 0.16 0.45 0.15 0.13-0.01 0.31-0.09 0.47-0.21 0.98-0.96 1.87-1.19 3.41-1.19 1.53 0 2.91 0.62 3.92 1.62 1 1 1.62 2.38 1.62 3.91 0 1.52-0.61 2.9-1.62 3.92zM17.21 5.97l-0.62-0.19-0.73-0.07-0.72 0.03-0.44 0.09-0.3 0.14-0.49 0.4c-0.04 0.03-0.07 0.06-0.12 0.09-0.04 0.03-0.08 0.06-0.12 0.08l-0.17 0.12c-0.11 0.07-0.22 0.14-0.34 0.19-0.12 0.05-0.24 0.1-0.37 0.13l-0.12 0.03c-0.16 0.05-0.32 0.08-0.49 0.09-0.17 0.01-0.33 0-0.5-0.02l-0.12-0.02c-0.14-0.02-0.27-0.04-0.4-0.09-0.13-0.04-0.26-0.1-0.38-0.16l-0.16-0.07c-0.06-0.03-0.12-0.06-0.17-0.1-0.06-0.03-0.11-0.07-0.17-0.11l-0.58-0.41-0.45-0.23-0.5-0.13-0.64-0.05-0.7 0.07-0.62 0.19-0.56 0.31-0.49 0.4-0.41 0.5-0.31 0.56-0.19 0.62-0.07 0.67 0.07 0.67 0.2 0.63 0.31 0.57 0.48 0.58 6.18 6.18 6.2-6.19 0.47-0.58 0.31-0.57 0.19-0.61 0.07-0.67-0.07-0.68-0.19-0.62-0.31-0.56-0.41-0.5-0.49-0.4z",
+  "history": "M4.4 12.02c0.65-0.11 1.27 0.33 1.38 0.98 0.22 1.52 0.9 2.66 1.98 3.65 1.07 0.99 2.27 1.54 3.8 1.67 1.53 0.13 2.8-0.21 4.02-1.01 1.22-0.8 2.06-1.82 2.56-3.27 0.5-1.45 0.49-2.76 0.02-4.15-0.47-1.38-1.25-2.44-2.53-3.28-1.28-0.85-2.56-1.16-4.01-1.05-0.72 0.05-1.34 0.2-2.02 0.49-0.34 0.14-0.62 0.29-0.94 0.49-0.31 0.2-1.02 0.78-1.02 0.77-0.38 0.2-0.84 0.18-1.19-0.04-0.36-0.23-0.57-0.63-0.56-1.06 0.02-0.43 0.26-0.81 0.64-1.01 0 0 0 0 0-0.01 0 0 1.28-1 2.13-1.36 0.86-0.36 1.86-0.6 2.78-0.67 1.82-0.14 3.9 0.37 5.52 1.44 1.62 1.07 2.89 2.79 3.47 4.53 0.58 1.73 0.61 3.87-0.02 5.7-0.64 1.83-1.98 3.49-3.52 4.49-1.53 1-3.6 1.55-5.53 1.39-1.93-0.16-3.88-1.06-5.23-2.3-1.35-1.24-2.36-3.11-2.71-5.01-0.11-0.65 0.33-1.27 0.98-1.38zM4.4 3.4c0.66 0 1.2 0.54 1.2 1.2v3.2h3.2c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-4.4c-0.66 0-1.2-0.54-1.2-1.2v-4.4c0-0.66 0.54-1.2 1.2-1.2zM12.2 7c0.66 0 1.2 0.54 1.2 1.2v3.54l2.25 1.45c0.56 0.36 0.72 1.1 0.36 1.66-0.36 0.56-1.1 0.72-1.66 0.36l-2.8-1.8c-0.34-0.22-0.55-0.6-0.55-1.01v-4.2c0-0.66 0.54-1.2 1.2-1.2z",
+  "home": "M3.84 10.3l7.5-6.53c0.38-0.33 0.94-0.33 1.32 0l7.5 6.53c0.22 0.19 0.34 0.46 0.34 0.76l0 7.32c-0.03 0.82-0.33 1.49-0.73 1.89-0.38 0.38-0.91 0.68-1.77 0.73l-3.8 0 0-4.6c0-1.22-0.98-2.2-2.2-2.2-1.22 0-2.2 0.98-2.2 2.2l0 4.6-3.68 0c-0.82-0.03-1.49-0.33-1.89-0.73-0.38-0.38-0.68-0.91-0.73-1.77v-7.44c0-0.29 0.13-0.56 0.34-0.76z",
+  "info": "M2.5 12c0-5.25 4.25-9.5 9.5-9.5 5.25 0 9.5 4.25 9.5 9.5 0 5.25-4.25 9.5-9.5 9.5-5.25 0-9.5-4.25-9.5-9.5zM12 6.2c-0.77 0-1.4 0.63-1.4 1.4 0 0.77 0.63 1.4 1.4 1.4 0.77 0 1.4-0.63 1.4-1.4 0-0.77-0.63-1.4-1.4-1.4zM12.9 11c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v5.4c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9z",
+  "library_music": "M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM12.6 10.04c-1.36 0-2.46 1.1-2.46 2.46 0 1.36 1.1 2.46 2.46 2.47 1.05 0 1.95-0.66 2.3-1.59 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.12z",
+  "logo": "M4,18a4,4 0,1 0,8 0a4,4 0,1 0,-8 0M12,18V2l7,4",
+  "lyrics": "M5 17.86c-1.45-0.43-2.5-1.77-2.5-3.36v-8.5c0-1.93 1.57-3.5 3.5-3.5h12c1.93 0 3.5 1.57 3.5 3.5v8.5c0 1.93-1.57 3.5-3.5 3.5h-9.18l-2.48 2.27c-0.23 0.21-0.57 0.27-0.86 0.14-0.29-0.13-0.48-0.42-0.48-0.73zM10.6 11.13c-1.36 0-2.46 1.1-2.46 2.47 0 1.36 1.1 2.46 2.46 2.46 1.05 0 1.95-0.66 2.3-1.58 0.3-0.18 0.5-0.5 0.51-0.88l0-5.64 1.31 0.68c0.5 0.26 1.12 0.06 1.38-0.44 0.26-0.5 0.06-1.12-0.44-1.37l-2.81-1.45c-0.32-0.16-0.69-0.15-1 0.04-0.3 0.19-0.49 0.52-0.49 0.87v4.97c-0.24-0.08-0.5-0.12-0.76-0.13z",
+  "more_vert": "M9.9 5c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 12c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1zM9.9 19c0-1.16 0.94-2.1 2.1-2.1 1.16 0 2.1 0.94 2.1 2.1 0 1.16-0.94 2.1-2.1 2.1-1.16 0-2.1-0.94-2.1-2.1z",
+  "music_note": "M4.5 17c0-2.21 1.79-4 4-4 0.73 0 1.41 0.19 2 0.54v-9.54c0-0.42 0.22-0.8 0.57-1.02 0.36-0.22 0.8-0.24 1.17-0.05l6.3 3.2c0.59 0.3 0.83 1.02 0.53 1.61-0.3 0.59-1.02 0.83-1.61 0.53l-4.56-2.31v11.04c0 0.41-0.21 0.78-0.52 0.99-0.44 1.73-2.01 3.01-3.88 3.01-2.21 0-4-1.79-4-4z",
+  "notifications_outline": "M6.39 15.4c0.07-0.12 0.11-0.24 0.11-0.4v-3.7c0-0.08 0.01-0.15 0.03-0.22-0.02-0.19-0.03-0.38-0.03-0.58 0-2.59 1.8-4.77 4.21-5.35-0.07-0.17-0.11-0.36-0.11-0.55v-0.2c0-0.77 0.63-1.4 1.4-1.4 0.77 0 1.4 0.63 1.4 1.4v0.2c0 0.2-0.04 0.38-0.11 0.55 2.42 0.58 4.21 2.75 4.21 5.35 0 0.2-0.01 0.39-0.03 0.58 0.02 0.07 0.03 0.14 0.03 0.22l0 3.7c0.01 0.16 0.03 0.28 0.11 0.4h0.29c0.61 0 1.1 0.49 1.1 1.1 0 0.61-0.49 1.1-1.1 1.1h-11.8c-0.61 0-1.1-0.49-1.1-1.1 0-0.61 0.49-1.1 1.1-1.1zM8.7 11.45v3.35l6.61 0-0.01-3.35c-0.03-0.2-0.04-0.4-0.02-0.6 0.02-0.13 0.02-0.21 0.02-0.35 0-0.91-0.18-1.38-0.72-2.06-0.54-0.67-0.94-1.01-1.81-1.15-0.28-0.07-0.54-0.19-0.77-0.35-0.23 0.17-0.49 0.29-0.77 0.35-0.86 0.14-1.27 0.48-1.81 1.15-0.54 0.68-0.72 1.15-0.72 2.06 0 0.14 0 0.22 0.02 0.35 0.02 0.2 0.01 0.4-0.02 0.6zM10.7 21.7c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h2.6c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2z",
+  "pause": "M7.6 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6zM15.2 19c-0.88 0-1.6-0.72-1.6-1.6v-10.8c0-0.88 0.72-1.6 1.6-1.6h1.2c0.88 0 1.6 0.72 1.6 1.6v10.8c0 0.88-0.72 1.6-1.6 1.6z",
+  "play_arrow": "M7 16.67l0-9.34c0-0.58 0.31-1.11 0.81-1.4 0.5-0.28 1.12-0.28 1.61 0.02l7.79 4.68c0.48 0.29 0.78 0.81 0.78 1.37 0 0.56-0.29 1.08-0.78 1.37l-7.79 4.68c-0.49 0.3-1.11 0.3-1.61 0.02-0.5-0.28-0.81-0.82-0.81-1.4z",
+  "playlist_add": "M10.7 16.5c-1.77 0-3.2-1.43-3.2-3.2v-7.6c0-1.77 1.43-3.2 3.2-3.2h7.6c1.77 0 3.2 1.43 3.2 3.2v7.6c0 1.77-1.43 3.2-3.2 3.2zM3 6.3c0.66 0 1.2 0.54 1.2 1.2v10.5c-0.05 0.58 0.14 0.88 0.53 1.27 0.39 0.39 0.69 0.58 1.27 0.53h10.5c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-10.5c-1.07-0.05-2.28-0.54-2.97-1.23-0.69-0.69-1.18-1.9-1.23-2.97v-10.5c0-0.66 0.54-1.2 1.2-1.2zM15.4 6c0-0.5-0.4-0.9-0.9-0.9-0.5 0-0.9 0.4-0.9 0.9v2.6l-2.6 0c-0.5 0-0.9 0.4-0.9 0.9 0 0.5 0.4 0.9 0.9 0.9h2.6v2.6c0 0.5 0.4 0.9 0.9 0.9 0.5 0 0.9-0.4 0.9-0.9v-2.6l2.6 0c0.5 0 0.9-0.4 0.9-0.9 0-0.5-0.4-0.9-0.9-0.9h-2.6z",
+  "queue_music": "M12.5 18.6c0-1.6 1.3-2.9 2.9-2.9 0.31 0 0.62 0.05 0.9 0.14v-5.84c0-0.42 0.22-0.81 0.58-1.02 0.36-0.22 0.8-0.23 1.17-0.05l3.3 1.7c0.59 0.3 0.82 1.03 0.52 1.62-0.3 0.59-1.03 0.82-1.62 0.52l-1.55-0.8v6.63c0 0.44-0.24 0.82-0.59 1.03-0.42 1.09-1.47 1.87-2.71 1.87-1.6 0-2.9-1.3-2.9-2.9zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h16c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-16c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h9c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-9c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z",
+  "queue_play_next": "M14.5 19.93v-3.86c0-0.43 0.23-0.82 0.6-1.04 0.37-0.21 0.83-0.22 1.2 0l3.38 1.93c0.37 0.21 0.6 0.61 0.6 1.04 0 0.43-0.23 0.83-0.6 1.04l-3.38 1.93c-0.37 0.21-0.83 0.21-1.2 0-0.37-0.21-0.6-0.61-0.6-1.04zM2.8 6c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM2.8 10.5c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2zM2.8 15c0-0.66 0.54-1.2 1.2-1.2h7c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-7c-0.66 0-1.2-0.54-1.2-1.2z",
+  "radio": "M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M7.76 7.76a6 6 0 0 0 0 8.48a1.2 1.2 0 0 0 1.7 -1.7a3.6 3.6 0 0 1 0 -5.08a1.2 1.2 0 0 0 -1.7 -1.7z M16.24 7.76a6 6 0 0 1 0 8.48a1.2 1.2 0 0 1 -1.7 -1.7a3.6 3.6 0 0 0 0 -5.08a1.2 1.2 0 0 1 1.7 -1.7z M4.93 4.93a10 10 0 0 0 0 14.14a1.2 1.2 0 0 0 1.7 -1.7a7.6 7.6 0 0 1 0 -10.74a1.2 1.2 0 0 0 -1.7 -1.7z M19.07 4.93a10 10 0 0 1 0 14.14a1.2 1.2 0 0 1 -1.7 -1.7a7.6 7.6 0 0 0 0 -10.74a1.2 1.2 0 0 1 1.7 -1.7z",
+  "remove": "M3.8 12c0-0.66 0.54-1.2 1.2-1.2h14c0.66 0 1.2 0.54 1.2 1.2 0 0.66-0.54 1.2-1.2 1.2h-14c-0.66 0-1.2-0.54-1.2-1.2z",
+  "repeat": "M4.5 13.7c-0.66 0-1.2-0.54-1.2-1.2v-2.5c0.05-1.07 0.54-2.28 1.23-2.97 0.69-0.69 1.9-1.18 2.97-1.23h9.1l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-9.1c-0.58-0.05-0.88 0.14-1.27 0.53-0.39 0.39-0.58 0.69-0.53 1.27v2.5c0 0.66-0.54 1.2-1.2 1.2zM19.5 10.3c0.66 0 1.2 0.54 1.2 1.2v2.5c-0.05 1.07-0.54 2.28-1.23 2.97-0.69 0.69-1.9 1.18-2.97 1.23h-9.1l0.75 0.75c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.8-2.8c-0.12-0.12-0.2-0.25-0.26-0.39-0.06-0.14-0.09-0.3-0.09-0.46 0-0.16 0.03-0.32 0.09-0.46 0.06-0.14 0.15-0.27 0.26-0.39l2.8-2.8c0.47-0.47 1.23-0.47 1.7 0 0.47 0.47 0.47 1.23 0 1.7l-0.75 0.75h9.1c0.58 0.05 0.88-0.14 1.27-0.53 0.39-0.39 0.58-0.69 0.53-1.27v-2.5c0-0.66 0.54-1.2 1.2-1.2z",
+  "search": "M2.65 10.5c0-4.34 3.51-7.85 7.85-7.85 4.34 0 7.85 3.51 7.85 7.85 0 1.63-0.49 3.14-1.34 4.39l4.55 4.55c0.59 0.59 0.59 1.54 0 2.12-0.59 0.59-1.54 0.59-2.12 0l-4.55-4.55c-1.25 0.85-2.76 1.34-4.39 1.34-4.34 0-7.85-3.51-7.85-7.85zM10.5 5.15c-2.95 0-5.35 2.4-5.35 5.35 0 2.95 2.4 5.35 5.35 5.35 2.95 0 5.35-2.4 5.35-5.35 0-2.95-2.4-5.35-5.35-5.35z",
+  "settings": "M4.04 10.98l-0.6-0.25c-0.56-0.23-0.83-0.88-0.6-1.44l0.77-1.85c0.23-0.56 0.88-0.83 1.43-0.59l0.61 0.25c0.24 0.09 0.46 0.1 0.65 0.07 0.21-0.04 0.41-0.14 0.56-0.31 0.16-0.16 0.26-0.35 0.31-0.56 0.04-0.19 0.02-0.41-0.07-0.65l-0.25-0.61c-0.23-0.56 0.03-1.2 0.59-1.43l1.85-0.77c0.56-0.23 1.2 0.03 1.44 0.6l0.25 0.61c0.11 0.23 0.25 0.4 0.41 0.5 0.18 0.12 0.39 0.19 0.61 0.19 0.22 0 0.43-0.07 0.61-0.19 0.16-0.11 0.3-0.28 0.41-0.51l0.25-0.6c0.23-0.56 0.88-0.83 1.44-0.6l1.85 0.77c0.56 0.23 0.83 0.88 0.59 1.43l-0.25 0.61c-0.09 0.24-0.1 0.46-0.07 0.65 0.04 0.21 0.14 0.41 0.31 0.56 0.16 0.16 0.35 0.26 0.56 0.31 0.19 0.04 0.41 0.02 0.65-0.07l0.61-0.25c0.56-0.23 1.2 0.03 1.43 0.59l0.77 1.85c0.23 0.56-0.03 1.2-0.6 1.44l-0.61 0.25c-0.23 0.11-0.4 0.25-0.5 0.41-0.12 0.18-0.19 0.39-0.19 0.61 0 0.22 0.07 0.43 0.19 0.61 0.11 0.16 0.28 0.3 0.51 0.41l0.6 0.25c0.56 0.23 0.83 0.88 0.6 1.44l-0.77 1.85c-0.23 0.56-0.88 0.83-1.43 0.59l-0.61-0.25c-0.24-0.09-0.46-0.1-0.65-0.07-0.21 0.04-0.41 0.14-0.56 0.31-0.16 0.16-0.26 0.35-0.31 0.56-0.04 0.19-0.02 0.41 0.07 0.65l0.25 0.61c0.23 0.56-0.03 1.2-0.59 1.43l-1.85 0.77c-0.56 0.23-1.2-0.03-1.44-0.6l-0.25-0.61c-0.11-0.23-0.25-0.4-0.41-0.5-0.18-0.12-0.39-0.19-0.61-0.19-0.22 0-0.43 0.07-0.61 0.19-0.16 0.11-0.3 0.28-0.41 0.51l-0.25 0.6c-0.23 0.56-0.88 0.83-1.44 0.6l-1.85-0.77c-0.56-0.23-0.83-0.88-0.59-1.43l0.25-0.61c0.09-0.24 0.1-0.46 0.07-0.65-0.04-0.21-0.14-0.41-0.31-0.56-0.16-0.16-0.35-0.26-0.56-0.31-0.19-0.04-0.41-0.02-0.65 0.07l-0.61 0.25c-0.56 0.23-1.2-0.03-1.43-0.59l-0.77-1.85c-0.23-0.56 0.03-1.2 0.6-1.44l0.61-0.25c0.23-0.11 0.4-0.25 0.5-0.41 0.12-0.18 0.19-0.39 0.19-0.61 0-0.22-0.07-0.43-0.19-0.61-0.11-0.16-0.28-0.3-0.51-0.41zM12 9.2c-1.55 0-2.8 1.25-2.8 2.8 0 1.55 1.25 2.8 2.8 2.8 1.55 0 2.8-1.25 2.8-2.8 0-1.55-1.25-2.8-2.8-2.8z",
+  "shuffle": "M2.3 7c0-0.66 0.54-1.2 1.2-1.2h3c1.35 0.11 2.69 0.93 3.59 1.98 0.88 1.02 1.68 2.36 2.44 3.6 0.75 1.25 1.45 2.41 2.19 3.27 0.72 0.83 1.13 1.26 1.78 1.15h0.6l-0.75-0.75c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.75h-0.6c-1.35-0.11-2.69-0.93-3.59-1.98-0.56-0.65-1.09-1.42-1.6-2.22 0 0.26-0.09 0.52-0.26 0.74-0.01 0.01-0.02 0.03-0.03 0.04 0 0-0.84 1.53-1.55 2.18-0.72 0.68-1.85 1.17-2.97 1.24h-3c-0.66 0-1.2-0.54-1.2-1.2 0-0.66 0.54-1.2 1.2-1.2h3c0.58 0.06 0.85-0.14 1.33-0.59 0.24-0.23 0.44-0.46 0.66-0.79 0.23-0.33 0.72-1.2 0.72-1.2 0.28-0.33 0.71-0.48 1.13-0.4 0.11 0.02 0.22 0.06 0.32 0.1-0.06-0.1-0.12-0.2-0.19-0.3-0.75-1.25-1.45-2.41-2.19-3.27-0.72-0.83-1.13-1.26-1.78-1.15h-3c-0.66 0-1.2-0.54-1.2-1.2zM13.24 11.16c-0.59-0.31-0.81-1.04-0.5-1.62 0.48-0.89 1.08-1.84 1.79-2.5 0.65-0.61 1.61-1.06 2.61-1.2l-0.79-0.79c-0.47-0.47-0.47-1.23 0-1.7 0.47-0.47 1.23-0.47 1.7 0l2.8 2.8c0.12 0.12 0.2 0.25 0.26 0.39 0.06 0.14 0.09 0.3 0.09 0.46 0 0.16-0.03 0.32-0.09 0.46-0.06 0.14-0.15 0.27-0.26 0.39l-2.8 2.8c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l0.75-0.74c-0.34 0.06-0.58 0.25-0.93 0.58-0.49 0.46-0.89 1.07-1.31 1.87-0.31 0.59-1.04 0.81-1.62 0.5z",
+  "skip_next": "M4.5 15.99l0-7.98c0-0.51 0.28-0.98 0.72-1.22 0.44-0.25 0.99-0.23 1.42 0.03l6.44 3.99c0.41 0.26 0.66 0.71 0.66 1.19 0 0.48-0.25 0.94-0.66 1.19l-6.44 3.99c-0.43 0.27-0.97 0.28-1.42 0.03-0.44-0.25-0.72-0.72-0.72-1.22zM16.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z",
+  "skip_previous": "M19.5 8.01v7.98c0 0.51-0.28 0.98-0.72 1.22-0.44 0.25-0.99 0.23-1.42-0.03l-6.44-3.99c-0.41-0.26-0.66-0.71-0.66-1.19 0-0.48 0.25-0.94 0.66-1.19l6.44-3.99c0.43-0.27 0.97-0.28 1.42-0.03 0.44 0.25 0.72 0.72 0.72 1.22zM4.5 17v-10c0-0.83 0.67-1.5 1.5-1.5 0.83 0 1.5 0.67 1.5 1.5v10c0 0.83-0.67 1.5-1.5 1.5-0.83 0-1.5-0.67-1.5-1.5z",
+  "upload": "M12 15.2c-0.66 0-1.2-0.54-1.2-1.2v-7.6l-2.45 2.45c-0.47 0.47-1.23 0.47-1.7 0-0.47-0.47-0.47-1.23 0-1.7l4.5-4.5c0.47-0.47 1.23-0.47 1.7 0l4.5 4.5c0.47 0.47 0.47 1.23 0 1.7-0.47 0.47-1.23 0.47-1.7 0l-2.45-2.45v7.6c0 0.66-0.54 1.2-1.2 1.2zM4.5 14.3c0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.45 0.08 0.62 0.38 0.92 0.3 0.3 0.47 0.43 0.92 0.38h10c0.45 0.05 0.62-0.08 0.92-0.38 0.3-0.3 0.43-0.47 0.38-0.92v-2c0-0.66 0.54-1.2 1.2-1.2 0.66 0 1.2 0.54 1.2 1.2v2c-0.05 0.94-0.48 2.01-1.08 2.62-0.6 0.6-1.68 1.03-2.62 1.08h-10c-0.94-0.05-2.01-0.48-2.62-1.08-0.6-0.6-1.03-1.68-1.08-2.62v-2c0-0.66 0.54-1.2 1.2-1.2z"
+};
+const COVERS = [['#F5A04A', '#B5384A', '#FFE29A', '#D96A45'], ['#1C7A92', '#0E2A4E', '#8DE4EC', '#1F7E9E'], ['#E9D9A0', '#8FA851', '#2F4B26', '#A9B05A'], ['#4A1D6E', '#150527', '#FF7A59', '#7A3FB0'], ['#F3C9C0', '#B0506E', '#FFF3E0', '#C9607A'], ['#63747C', '#26353B', '#E0E0E0', '#5B7480']];
+const SONGS = [['Morning Light', 'The Harbor Lights', 0, '3:35'], ['Slow Tide', 'The Harbor Lights', 1, '3:07'], ['Paper Boats', 'Mira Vale', 2, '4:02'], ['Lanterns', 'Mira Vale', 3, '3:19'], ['Rose Window', 'Ada Quinn', 4, '3:48'], ['Cold Water', 'Ada Quinn', 1, '2:56'], ['Signal Fires', 'Northbound', 3, '4:11']];
+const MIXES = [['Morning Light', 'Your last song', 0, 4], ['Lanterns', 'You liked it', 3, 1], ['Slow Tide', 'You play it at this time of day', 1, 2], ['Rose Window', 'You used to play it', 4, 0]];
+const WHY = { 5: ['From your Slow Tide mix', 'You haven\'t played Ada Quinn yet'], 3: ['On 2 of your mixes: Morning Light, Slow Tide', 'You played Mira Vale 6 times this month'], 6: ['From your Lanterns mix', 'You haven\'t played Northbound yet'] };
+const TRACKS = ['Morning Light', 'Slow Tide', 'Breakwater', 'Salt on the Glass', 'North Pier', 'Undertow', 'Low Lamps', 'The Ferry Home', 'Harbor Nights', 'Last Bell'];
+const LYRICS = ['First light on the water', 'Boats leave the harbor', 'We sing the slow tide home', 'Lanterns on the shore', 'Count the bells at midnight', 'Leave the window open', 'Salt on every letter', 'The morning knows the way'];
+const TABS = [['Home', 'home', 'home'], ['Search', 'search', 'search'], ['Library', 'library', 'library_music']];
+const CHANGES = [
+  ['sheet', 'Songs slide over the cover or the photo', 'This is the main effect, on Album and Artist pages. The picture takes the top third of the page. The songs are a sheet that slides over it and leaves a soft shadow on the picture.'],
+  ['stack', 'A mix looks like a stack', 'One more cover shows behind each mix. Albums and playlists keep one cover.'],
+  ['slide', 'Pictures move behind their frame', 'When you swipe the mixes, Recently played, or the albums of an artist, each picture moves up to 5dp inside its card.'],
+  ['deep', 'The page steps back', 'When the player, a menu, or a dialog opens, the page behind gets 3% smaller and a little darker. It follows your finger.'],
+  ['high', 'The bars share one height', 'The tab bar and the mini player get the same neutral shadow. When they dock, both move closer to the page.'],
+  ['pick', 'Only the cover lifts in the queue', 'Hold the handle of a song in the queue and drag. The cover rises, and the row stays flat.'],
+  ['kit', 'Menus come from kit', 'Menus use the buttons and rows of ActionSheet from kit 0.5.0, with Play next as the main action. Song menus keep their cover and reason card, which kit cannot show yet. Rename and Delete open NameDialog and ConfirmDialog.'],
+];
+const $ = id => document.getElementById(id);
+const phone = $('phone'), page = $('page'), player = $('player'), cover = $('cover');
+const Q = (sel, el = phone) => el.querySelector(sel);
+const QA = (sel, el = phone) => [...el.querySelectorAll(sel)];
+const Svg = (name, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" data-icon="${name}" class="${cls}"><path fill-rule="evenodd" d="${ICONS[name]}"/></svg>`;
+const Mixv = (a, b, t) => a + (b - a) * t;
+const Clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const on = {}, st = { scene: 'home', tab: 'home', song: 0, playing: true, f: .29, view: 'now', side: 'lyrics', docked: false, menu: null, dlg: null, queue: [1, 2, 3, 4, 5], held: null, lists: [{ name: 'Road trip', sub: '7 songs · 25 min' }, { name: 'Kitchen', sub: '12 songs · 43 min' }], cur: null, k: 1, liked: false, x: false };
+
+const Lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4, Gam = c => c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055;
+const F = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116, G = t => t ** 3 > .008856 ? t ** 3 : (t - 16 / 116) / 7.787;
+function Tone(hex, L, max) {
+  const [r, g, b] = [1, 3, 5].map(i => Lin(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const x = F((.4124 * r + .3576 * g + .1805 * b) / .9505), y = F(.2126 * r + .7152 * g + .0722 * b), z = F((.0193 * r + .1192 * g + .9505 * b) / 1.089);
+  let A = 500 * (x - y), B = 200 * (y - z);
+  const s = Math.min(1, max / Math.hypot(A, B)); A *= s; B *= s;
+  const fy = (L + 16) / 116, X = .9505 * G(fy + A / 500), Y = G(fy), Z = 1.089 * G(fy - B / 200);
+  return '#' + [3.2406 * X - 1.5372 * Y - .4986 * Z, -.9689 * X + 1.8758 * Y + .0415 * Z, .0557 * X - .204 * Y + 1.057 * Z].map(c => Math.round(Clamp(Gam(Clamp(c))) * 255).toString(16).padStart(2, '0')).join('');
+}
+const Scheme = (c, dark) => dark
+  ? { ap: Tone(c, 82, 48), aonp: Tone(c, 18, 40), apc: Tone(c, 26, 36), aonpc: Tone(c, 94, 12), side: Tone(c, 26, 36) }
+  : { ap: Tone(c, 38, 48), aonp: '#ffffff', apc: Tone(c, 90, 24), aonpc: Tone(c, 12, 24), side: Tone(c, 80, 20) };
+const css = document.createElement('style');
+css.textContent = COVERS.map(([a, b, sun, seed], i) => {
+  const lines = [64, 69, 74, 79, 84, 89].map(y => `<path d="M0 ${y}h100v1.8H0z" fill="#fff" opacity=".28"/>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><path d="M0 0h100v100H0z" fill="url(#g)"/><circle cx="68" cy="35" r="20" fill="${sun}"/>${lines}</svg>`;
+  const Vars = dark => Object.entries(Scheme(seed, dark)).map(([k, v]) => `--${k}:${v}`).join(';');
+  return `.a${i}{--img:url("data:image/svg+xml,${encodeURIComponent(svg)}");--g:${seed}}.pal[data-theme="dark"] .c${i}{--g:${seed};${Vars(true)}}.pal[data-theme="light"] .c${i}{--g:${seed};${Vars(false)}}`;
+}).join('\n');
+document.head.append(css);
+
+function Curve(z, k) {
+  const w = Math.sqrt(k), wd = w * Math.sqrt(1 - z * z), X = t => 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t));
+  let end = .02;
+  for (let t = 0; t < 3; t += .004) if (Math.abs(1 - X(t)) > .002) end = t + .004;
+  return [`linear(${Array.from({ length: 41 }, (_, i) => i === 40 ? 1 : X(end * i / 40).toFixed(4)).join(', ')})`, `${Math.round(end * 1000)}ms`];
+}
+for (const [n, z, k] of [['fs', .6, 800], ['ds', .8, 380]]) { const [c, ms] = Curve(z, k); phone.style.setProperty(`--${n}`, c); phone.style.setProperty(`--${n}-ms`, ms); }
+
+const S = { open: [0, 380, .8], bleed: [1, 380, .8], view: [0, 380, .8], dock: [0, 380, .8], menu: [0, 380, .8], dlg: [0, 380, .8], settle: [0, 500, .9], up: [0, 600, .85], qy: [0, 600, .85], e: [0, 120, .9] };
+for (const k in S) S[k] = { x: S[k][0], to: S[k][0], v: 0, k: S[k][1], z: S[k][2] };
+let raf = 0, last = 0, phase = 0, W = 411, H = 860;
+function To(name, to, jump) {
+  const s = S[name];
+  s.to = to;
+  if (jump || calm.matches || phone.classList.contains('boot')) { s.x = to; s.v = 0; Render(); }
+  Wake();
+}
+function Wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(Frame); } }
+function Frame(now) {
+  raf = 0;
+  const dt = Math.min(.05, Math.max(0, now - last) / 1000);
+  last = now;
+  let live = false;
+  for (const s of Object.values(S)) {
+    if (s.x === s.to && !s.v) continue;
+    for (let t = 0; t < dt; t += .004) { s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * .004; s.x += s.v * .004; }
+    if (Math.abs(s.to - s.x) < .0008 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; } else live = true;
+  }
+  const run = st.playing && S.open.x > .3;
+  if (run && !calm.matches) phase += dt * 32;
+  if (st.playing) { st.f += dt / 215; if (st.f >= 1) { st.f = 0; Next(); } }
+  Render();
+  if (live || run) Wake();
+}
+setInterval(() => { if (st.playing && !raf) { st.f += .5 / 215; if (st.f >= 1) { st.f = 0; Next(); } Render(); } }, 500);
+
+function Render() {
+  const P = Clamp(S.open.x), N = Clamp(S.dlg.x), M = Math.max(Clamp(S.menu.x), N), D = S.dock.x, V = Clamp(S.view.x), B = Clamp(S.bleed.x), E = S.e.x, k = st.k, set = (el, n, v) => el.style.setProperty(n, v);
+  const still = calm.matches, deep = on.deep;
+  const back = Math.max(P, M), amount = deep && !still ? .03 * k : 0;
+  set(phone, '--sc1', 1 - amount * back);
+  set(phone, '--sc2', 1 - amount * M);
+  set(phone, '--br', `${amount ? 36 * back : 0}px`);
+  set(phone, '--dim', deep ? .24 * P : 0);
+  set(phone, '--lv', 6 - 3 * S.settle.x);
+  set(phone, '--ms', 0.32 * M);
+  set(phone, '--e', E);
+  $('dim').style.visibility = E > .01 || !(deep && P > .001) ? 'hidden' : '';
+  $('menul').style.visibility = M > .001 ? '' : 'hidden';
+  $('sheet').style.transform = `translateY(${(1 - S.menu.x) * 100}%)`;
+  $('sheet').style.visibility = S.menu.x > .001 ? '' : 'hidden';
+  Object.assign($('dlg').style, { visibility: N > .001 ? '' : 'hidden', opacity: Clamp(N * 1.6), transform: `translateY(-50%) scale(${.88 + .12 * S.dlg.x})` });
+  set($('playerl'), '--z', Mixv(250, 340, P));
+  const far = Math.max(250, 520 * P, M ? Mixv(420, 640, P) : 0);
+  phone.style.transform = E ? `scale(${Mixv(1, W / (W * .79 + .7 * far), E)}) rotateX(${12 * E}deg) rotateY(${-38 * E}deg) translateZ(${-far / 2 * E}px)` : '';
+
+  const m = { x: Mixv(8, W / 2 - 72, D), w: Mixv(W - 16, 216, D), y: H - 64 - Mixv(112, 40, D), r: Mixv(20, 32, Clamp(D)) };
+  const box = { x: Mixv(m.x, 0, P), y: Mixv(m.y, 0, P), w: Mixv(m.w, W, P), h: Mixv(64, H, P) };
+  Object.assign(player.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px`, borderRadius: `${Mixv(m.r, 0, Clamp(P * 1.2 - .2)) + 28 * Math.sin(P * Math.PI) * .6 + (M && P === 1 && amount ? 28 * M : 0)}px` });
+  set(player, '--bo', Clamp(P * 2));
+  set(player, '--mt', 1 - Clamp(D * 2));
+  set(player, '--f', `${st.f * 100}%`);
+
+  const card = { x: 16, y: 72, w: W - 32, h: W - 32, r: 28 }, shrink = .07 * (1 - B) * card.w;
+  const big = { x: Mixv(card.x + shrink, 0, B), y: Mixv(card.y + shrink, 0, B), w: Mixv(card.w - 2 * shrink, W, B), h: Mixv(card.h - 2 * shrink, W + 56, B), r: Mixv(card.r, 0, B) };
+  const small = { x: 24, y: 60, w: 48, h: 48, r: 12 }, mini = { x: 8, y: 8, w: 48, h: 48, r: Mixv(12, 24, Clamp(D)) };
+  const c = {};
+  for (const n in big) c[n] = Mixv(mini[n], Mixv(big[n], small[n], V), P);
+  Object.assign(cover.style, { left: `${c.x}px`, top: `${c.y}px`, width: `${c.w}px`, height: `${c.h}px`, borderRadius: `${c.r}px` });
+  const bleed = B * P * (1 - V), solid = 1 - bleed;
+  const mask = bleed > .01 ? `linear-gradient(#000 ${50 + 50 * solid}%, rgb(0 0 0 / ${solid}) 100%)` : 'none';
+  cover.style.maskImage = cover.style.webkitMaskImage = mask;
+  Morph(P, V, D, m);
+  const held = Q('.qrow.held');
+  if (held) { held.style.translate = `0 ${S.qy.x}px`; held.style.setProperty('--up', S.up.x); }
+
+  const row = Q('.minirow'), full = Q('.full'), isOpen = S.open.to === 1;
+  row.style.opacity = 1 - Clamp(P * 4);
+  row.style.visibility = P < .3 ? '' : 'hidden';
+  full.style.opacity = Clamp((P - .8) / .2);
+  full.style.visibility = P > .4 ? '' : 'hidden';
+  Object.assign(Q('.now1').style, { opacity: 1 - Clamp(V * 2), visibility: V < .5 ? '' : 'hidden' });
+  Object.assign(Q('.side').style, { opacity: Clamp(V * 2 - 1), visibility: V > .5 ? '' : 'hidden' });
+  phone.classList.toggle('open', isOpen);
+  phone.classList.toggle('x', E > .002);
+
+  const sy = $('scroll')?.scrollTop ?? 0;
+  phone.classList.toggle('lightbar', P > .5 ? st.view === 'now' && B > .5 || phone.dataset.theme === 'dark' : AlbumSheet() && sy < Top() - 40);
+  if (P > .4 && V < .5) Seek();
+  if (P > .4 && V > .5 && st.view === 'lyrics') Lyric();
+}
+function Morph(P, V, D, m) {
+  const run = P > .001 && P < .999 && V < .01;
+  phone.classList.toggle('morphing', run);
+  if (!run) return;
+  const [b, s, prev, pp, next] = $('morph').children, L = (a, z) => Mixv(a, z, P), y = H - 356, x = (W - 304) / 2, play = Clamp(1 - S.bleed.x);
+  const Put = (el, a, z) => Object.assign(el.style, { left: `${L(a[0], z[0])}px`, top: `${L(a[1], z[1])}px`, width: `${L(a[2], z[2])}px`, height: `${L(a[3], z[3])}px` });
+  const tw = Math.max(0, m.w - 228), ink = `color-mix(in srgb, var(--pon) ${P * 100}%, var(--aonpc))`, show = Mixv(1 - Clamp(D * 2), 1, P);
+  Put(b, [68, 12, tw, 20], [24, y, W - 160, 36]);
+  Put(s, [68, 32, tw, 20], [24, y + 36, W - 160, 24]);
+  Object.assign(b.style, { fontSize: `${L(14, 28)}px`, lineHeight: `${L(20, 36)}px`, fontVariationSettings: `"opsz" ${L(14, 32)}`, color: ink, opacity: show });
+  Object.assign(s.style, { fontSize: `${L(14, 16)}px`, lineHeight: `${L(20, 24)}px`, color: ink, opacity: show * L(.75, .8) });
+  for (const [el, mx, fx, fw, big] of [[prev, m.w - 156, x, 72, 28], [pp, m.w - 104, x + 80, 144, 40], [next, m.w - 52, x + 232, 72, 28]]) {
+    Put(el, [mx, 8, 48, 48], [fx, H - 192, fw, 96]);
+    const main = el === pp, svg = el.firstChild;
+    Object.assign(el.style, { borderRadius: `${main ? L(Mixv(14, 24, play), Mixv(28, 48, play)) : L(24, 36)}px`, background: main ? 'var(--ap)' : `color-mix(in srgb, var(--side) ${P * 100}%, transparent)`, color: main ? 'var(--aonp)' : ink });
+    svg.style.width = svg.style.height = `${L(24, big)}px`;
+  }
+}
+let seekP = '';
+function Seek() {
+  const w = W - 48, x = st.f * w, amp = 3.2 * Clamp(S.bleed.x);
+  let d = 'M4 24';
+  for (let i = 4; i <= x - 12; i += 3) d += `L${i} ${(24 + amp * Math.sin((i - 4) / 40 * 2 * Math.PI - phase / 10) * Clamp((i - 4) / 12)).toFixed(1)}`;
+  const s = Q('.seek svg');
+  if (!s.firstChild) s.innerHTML = '<path/><path opacity=".3" style="stroke:currentColor"/><path stroke-width="4"/>';
+  s.setAttribute('viewBox', `0 0 ${w} 48`);
+  const [a, b, h] = s.children;
+  a.setAttribute('d', x > 16 ? d : 'M0 0');
+  a.style.visibility = x > 16 ? '' : 'hidden';
+  b.setAttribute('d', x < w - 16 ? `M${x + 12} 24H${w - 4}` : `M${w - 4} 24h0`);
+  h.setAttribute('d', `M${x} 6V42`);
+  const sec = Math.round(st.f * 215), text = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  if (text !== seekP) { seekP = text; Q('.times span').textContent = text; Q('.seek input').value = st.f * 1000; Q('.seek input').setAttribute('aria-valuetext', text); }
+}
+const LineAt = () => { const n = LYRICS.length, p = Clamp((st.f - .04) / .9, 0, .9999) * n; return [Math.floor(p), p % 1]; };
+let lineNow = -1;
+function Lyric() {
+  const [i, t] = LineAt(), lines = QA('.ly button');
+  if (!lines.length) return;
+  lines[i].style.setProperty('--lf', `${t * 106 - 6}%`);
+  if (lineNow === i) return;
+  lineNow = i;
+  lines.forEach((el, j) => {
+    el.classList.toggle('past', j < i);
+    if (j === i) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
+    el.style.setProperty('--d', Math.abs(j - i));
+  });
+  const body = Q('.side .body');
+  if (!Q('.ly').classList.contains('touch')) body.scrollTo({ top: lines[i].offsetTop - 130, behavior: calm.matches || phone.classList.contains('boot') ? 'auto' : 'smooth' });
+}
+
+const Bars = '<span class="eq"><i></i><i></i><i></i></span>';
+const More = i => `<button class="ib more" data-act="menu" data-i="${i}" aria-label="More for ${SONGS[i][0]}">${Svg('more_vert')}</button>`;
+function Row(i, chip) {
+  const [title, artist, art, time] = SONGS[i], now = i === st.song;
+  return `<div class="row${chip ? ' tall' : ''}${now ? ' now' : ''}"><button class="main" data-act="song" data-i="${i}"><span class="art a${art}">${now ? Bars : ''}</span><span class="txt"><b class="clip1">${title}</b><span class="sub clip1">${artist}${chip ? '' : ` · ${time}`}</span>${chip ? `<span class="chip${chip === 'New artist' ? '' : ' two'}">${chip}</span>` : ''}</span></button>${More(i)}</div>`;
+}
+const Edge = a => `<i class="edge art a${a}"></i>`;
+const Quad = '<span class="quad">' + [0, 1, 2, 3].map(a => `<i class="art a${a}"></i>`).join('') + '</span>';
+const Esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const PlayRow = name => `<div class="play"><button class="ib56" data-act="shuffle" aria-label="Shuffle">${Svg('shuffle')}</button><button class="big" data-act="playall">${Svg('play_arrow')}Play</button>${name ? `<button class="ib56" data-act="listmenu" aria-label="More for ${Esc(name)}">${Svg('more_vert')}</button>` : `<button class="ib56" data-act="none" aria-label="Download all">${Svg('download')}</button>`}</div>`;
+const Lobes = (n, depth, turn = 0) => `clip-path: polygon(${Array.from({ length: 120 }, (_, i) => {
+  const a = i / 120 * 2 * Math.PI, r = 50 * (1 - depth + depth * Math.cos(n * (a - turn)));
+  return `${(50 + r * Math.sin(a)).toFixed(2)}% ${(50 - r * Math.cos(a)).toFixed(2)}%`;
+}).join(', ')})`;
+const Tracks = () => TRACKS.map((t, i) => `<div class="row${i === st.song && i < 2 ? ' now' : ''}"><button class="main" data-act="song" data-i="${i % 2}"><span class="no">${i === st.song && i < 2 ? Bars : i + 1}</span><span class="txt"><b class="clip1">${t}</b><span class="sub">${3 + i % 2}:${10 + i * 4}</span></span></button><button class="ib more" data-act="menu" data-i="${i % 2}" aria-label="More for ${t}">${Svg('more_vert')}</button></div>`).join('');
+const Top = () => Math.round(H * .36);
+const Hero = () => ['album', 'artist'].includes(st.scene);
+const AlbumSheet = () => Hero() && !!on.sheet;
+const PAGES = {
+  home: () => `<div class="bar">${Svg('logo', 'logo')}</div><div class="h"><h3 class="disp">Your mixes</h3></div>
+    <div class="car" tabindex="-1"><div class="track"><div class="view">${MIXES.map(([t, why, a, b], i) => `<button class="mix" data-act="playlist" data-i="${i}" aria-label="${t} mix. ${why}">${Edge(b)}<span class="win a${a}"><span class="art a${a}"></span><span class="lab"><b>${t}</b><small>Mix · ${why}</small></span></span></button>`).join('')}</div></div></div>
+    <div class="h"><h3 class="disp">Suggested for you</h3><button class="btn fill" data-act="playall">${Svg('play_arrow')}Play all</button></div>${Row(5, 'New artist')}${Row(3, 'On 2 of your mixes')}${Row(6, 'New artist')}
+    <div class="h" id="recent"><h3 class="disp">Recently played</h3></div><div class="cards">${[0, 2, 4, 1, 3].map(i => `<button data-act="album" data-i="${i}"><span class="win a${SONGS[i][2]}"><span class="art a${SONGS[i][2]}"></span></span><b class="clip1">${SONGS[i][0]}</b><small class="clip1">${SONGS[i][1]}</small></button>`).join('')}</div>
+    <div class="h"><h3 class="disp">Most played</h3></div>${[0, 1, 4, 2].map(i => Row(i)).join('')}`,
+  search: () => `<div class="bar large"><h2 class="disp">Search</h2></div><div class="field">${Svg('search')}Songs, artists, albums</div><div class="h"><h3 class="disp">Artists you play</h3></div><div class="cards people">${[['The Harbor Lights', 0], ['Mira Vale', 2], ['Ada Quinn', 4]].map(([n, a]) => `<button data-act="artist"><span class="win a${a}"><span class="art a${a}"></span></span><b class="clip1">${n}</b></button>`).join('')}</div>`,
+  library: () => `<div class="bar large"><h2 class="disp">Library</h2><button class="ib" data-act="none" aria-label="Settings">${Svg('settings')}</button></div>
+    <div class="tiles"><button class="tile liked" data-act="none"><span class="blob" style="${Lobes(8, .07)}">${Svg('favorite')}</span><span><b class="clip1 disp">Liked songs</b>24 songs</span></button><button class="tile" data-act="none"><span class="blob" style="${Lobes(4, .1, Math.PI / 4)}">${Svg('download_done')}</span><span><b class="clip1 disp">Downloads</b>30 songs</span></button></div>
+    <div class="h"><h3 class="disp">Playlists</h3><button class="btn xs" data-act="none" aria-label="Import playlist">${Svg('upload')}Import</button><button class="btn xs fill" data-act="new" aria-label="New playlist">${Svg('add')}New</button></div>
+    ${st.lists.map(({ name, sub }, i) => `<div class="row"><button class="main" data-act="playlist" data-list="${i}">${Quad}<span class="txt"><b class="clip1">${Esc(name)}</b><span class="sub">${sub}</span></span></button></div>`).join('')}
+    <div class="h"><h3 class="disp">Following</h3></div><div class="row"><button class="main" data-act="album" data-i="0"><span class="art a0"></span><span class="txt"><b class="clip1">Harbor Nights</b><span class="sub">Album · The Harbor Lights</span></span></button></div>`,
+  album: () => on.sheet ? `<div style="height: ${Top()}px"></div><div class="songs"><div class="top"><h2 class="disp">Harbor Nights</h2><p>The Harbor Lights · 10 songs · 37 min</p></div>${PlayRow()}${Tracks()}</div>`
+    : `<div class="washed"><div class="head"><div class="hero"><span class="art a0"></span></div><h2 class="disp">Harbor Nights</h2><p>The Harbor Lights · 10 songs · 37 min</p></div>${PlayRow()}</div>${Tracks()}`,
+  artist: () => {
+    const play = PlayRow().replace('data-act="none" aria-label="Download all"', 'data-act="none" aria-label="Follow The Harbor Lights"').replace(Svg('download'), Svg('notifications_outline'));
+    const body = `${play}<div class="h" style="padding-top: 8px"><h3 style="font-size: 22px; line-height: 28px; font-weight: 700">Top songs</h3></div>${[0, 1, 4, 5, 2].map(i => Row(i)).join('')}<div class="h"><h3 style="font-size: 22px; line-height: 28px; font-weight: 700">Albums</h3></div><div class="cards">${[['Harbor Nights', 0], ['Breakwater', 1], ['Low Lamps', 3], ['North Pier', 4]].map(([n, a]) => `<button data-act="album"><span class="win a${a}"><span class="art a${a}"></span></span><b class="clip1">${n}</b><small class="clip1">The Harbor Lights</small></button>`).join('')}</div>`;
+    return on.sheet ? `<div style="height: ${Top()}px"></div><div class="songs"><div class="top"><h2 class="disp name">The Harbor Lights</h2></div>${body}</div>`
+      : `<div class="photo art a5"><h2 class="disp name">The Harbor Lights</h2></div>${body}`;
+  },
+  playlist: () => {
+    const { name, sub, b, art } = st.cur;
+    const pic = art == null ? `<span class="quad a3">${[0, 1, 2, 3].map(x => `<i class="art a${x}"></i>`).join('')}</span>` : `<span class="art a${art}"></span>`;
+    return `<div class="head"><div class="hero">${art == null ? '' : Edge(b)}${pic}</div><h2 class="disp">${Esc(name)}</h2><p>${sub}</p></div>${PlayRow(art == null ? name : '')}${[0, 1, 2, 3, 4, 5, 6].map(i => Row(i)).join('')}`;
+  },
+};
+let lastY = 0;
+function Page(keep) {
+  const y = keep ? $('scroll')?.scrollTop ?? 0 : 0, cx = keep ? Q('.car')?.scrollLeft ?? 0 : 0;
+  const detail = Hero() || st.scene === 'playlist';
+  phone.classList.toggle('detail', detail);
+  phone.classList.toggle('albumsheet', AlbumSheet());
+  for (const el of [page, $('top')]) el.classList.toggle('album', st.scene === 'album');
+  for (const el of [page, $('top'), $('behind')]) el.classList.toggle('c0', st.scene === 'album');
+  Q('.behind').className = `behind art a${st.scene === 'artist' ? 5 : 0}`;
+  Q('.behind').style.height = `${Top() + 28}px`;
+  page.innerHTML = `<div class="scroll" id="scroll" tabindex="-1">${PAGES[st.scene]()}</div>`;
+  $('top').innerHTML = detail ? `<div class="topbar${st.scene === 'artist' ? ' plain' : ''}"><button class="ib back" data-act="back" aria-label="Back">${Svg('arrow_back')}</button><h2 class="clip1">${st.scene === 'album' ? 'Harbor Nights' : st.scene === 'artist' ? 'The Harbor Lights' : Esc(st.cur.name)}</h2>${st.scene === 'album' ? `<button class="btn fill swap" data-act="none">${Svg('notifications_outline')}Follow</button>` : ''}<button class="ib rp swap off" data-act="playall" aria-label="Play">${Svg('play_arrow')}</button></div>` : '';
+  const sc = $('scroll');
+  sc.scrollTop = y;
+  lastY = sc.scrollTop;
+  sc.addEventListener('scroll', () => {
+    Scrolled();
+    const d = sc.scrollTop - lastY;
+    if (Math.abs(d) < 4 && sc.scrollTop > 0) return;
+    lastY = sc.scrollTop;
+    Dock(d > 0 && sc.scrollTop > 0);
+  }, { passive: true });
+  const car = Q('.car'), cards = Q('.cards');
+  if (car) { Carousel(); car.scrollLeft = cx; Carousel(); car.addEventListener('scroll', Carousel, { passive: true }); }
+  if (cards) { cards.addEventListener('scroll', Cards, { passive: true }); Cards(); }
+  Scrolled();
+  Paint();
+}
+function Scrolled() {
+  const y = $('scroll').scrollTop, top = $('top');
+  if (AlbumSheet()) {
+    Q('.behind').style.transform = `translateY(${-y * (calm.matches ? 1 : .5)}px)`;
+    $('behind').style.setProperty('--bd', Clamp(y / Top()) * .24);
+  }
+  const hero = Q('.hero');
+  if (hero) { const t = Clamp(y / 240); hero.style.transform = `translateY(${y * .3}px) scale(${1 - .35 * t})`; hero.style.opacity = 1 - t; }
+  const h2 = Q('.head h2, .songs h2'), btn = Q('.big');
+  if (h2 && phone.classList.contains('detail')) {
+    const line = El => El.getBoundingClientRect().bottom, base = page.getBoundingClientRect().top, scale = page.getBoundingClientRect().height / H || 1;
+    top.style.setProperty('--tb', st.x ? 0 : Clamp((124 - (line(h2) - base) / scale) / 24));
+    const gone = !st.x && (line(btn) - base) / scale < 100;
+    Q('.rp').classList.toggle('off', !gone);
+    Q('.topbar .btn')?.classList.toggle('off', gone);
+  }
+  Render();
+}
+function Carousel() {
+  const car = Q('.car'), w = car.clientWidth, m = 130, s = 35, large = w - 32 - m - s, from = [large, m, s, 0], to = [0, s, m, large];
+  Q('.track').style.width = `${w + large}px`;
+  Q('.view').style.width = `${w}px`;
+  const t = Clamp(car.scrollLeft / large), move = on.slide && !calm.matches ? st.k : 0;
+  let x = 16 * (1 - t);
+  QA('.mix').forEach((el, i) => {
+    const width = Mixv(from[i], to[i], t), art = Q('.win .art', el), grow = 1 + .08 * move, shift = -Clamp((x + width / 2 - w / 2) / (w / 2), -1, 1) * 5 * move;
+    el.style.left = `${x}px`;
+    el.style.width = `${width}px`;
+    el.style.visibility = width < 4 ? 'hidden' : '';
+    Q('.lab', el).style.width = art.style.width = `${large}px`;
+    art.style.transform = `translateX(calc(-50% + ${shift}px)) scale(${grow})`;
+    x += width + 8 * Math.min(1, width / s);
+  });
+}
+function Cards() {
+  const el = Q('.cards'), move = on.slide && !calm.matches ? st.k : 0;
+  for (const c of el.children) {
+    const p = (c.offsetLeft + 72 - el.scrollLeft - W / 2) / (W / 2);
+    Q('.win .art', c).style.transform = move ? `translateX(${Clamp(-p, -1, 1) * 5 * move}px) scale(${1 + .08 * move})` : '';
+  }
+}
+
+function Shell() {
+  Q('.nav').innerHTML = TABS.map(([label, id, icon]) => `<button class="tab" data-act="tab" data-tab="${id}">${Svg(icon)}<span>${label}</span></button>`).join('');
+  Q('.minirow').innerHTML = `<button class="openb" data-act="open"></button><span class="txt" style="pointer-events: none"><b class="clip1"></b><span class="clip1"></span></span><button class="ib" data-act="prev" aria-label="Previous track">${Svg('skip_previous')}</button><button class="ib playb pp" data-act="toggle"></button><button class="ib" data-act="next" aria-label="Next track">${Svg('skip_next')}</button><div class="line"><i></i></div>`;
+  Q('.full').innerHTML = `<button class="handle" data-act="close" aria-label="Close player"></button>
+    <div class="now1"><div class="ttl"><span class="txt"><b class="clip1"></b><span class="clip1"></span></span><button class="ib soft like" data-act="like" aria-label="Like"></button><button class="ib soft" data-act="menu" data-i="now" aria-label="More for this song">${Svg('more_vert')}</button></div>
+    <div class="seek"><svg preserveAspectRatio="none" aria-hidden="true"></svg><input type="range" min="0" max="1000" aria-label="Seek"></div><div class="times"><span></span><span>3:35</span></div>
+    <div class="trans"><button data-act="prev" aria-label="Previous track">${Svg('skip_previous')}</button><button class="pp" data-act="toggle"></button><button data-act="next" aria-label="Next track">${Svg('skip_next')}</button></div></div>
+    <div class="side"><header><span class="txt"><b class="clip1"></b><span class="clip1"></span></span><button class="ib playb pp" data-act="toggle"></button></header><div class="body"></div></div>
+    <div class="low3"><button class="ib" data-act="shuffle" aria-label="Shuffle">${Svg('shuffle')}</button><div class="pair"><button data-act="view" data-v="lyrics">${Svg('lyrics')}Lyrics</button><button data-act="view" data-v="queue">${Svg('queue_music')}Queue</button></div><button class="ib" data-act="none" aria-label="Repeat">${Svg('repeat')}</button></div>`;
+  Q('.seek input').addEventListener('input', e => { st.f = e.target.value / 1000; Render(); });
+  const body = Q('.side .body');
+  let timer;
+  for (const type of ['wheel', 'touchmove', 'pointerdown']) body.addEventListener(type, () => { const l = Q('.ly'); if (!l) return; l.classList.add('touch'); clearTimeout(timer); timer = setTimeout(() => { l.classList.remove('touch'); lineNow = -1; Render(); }, 2500); }, { passive: true });
+}
+function Side() {
+  Q('.side .body').innerHTML = st.side === 'lyrics' ? `<div class="ly">${LYRICS.map((l, i) => `<button data-act="line" data-i="${i}">${l}</button>`).join('')}</div>`
+    : `<div class="q-h">Up next · 5 songs · 18 min</div>${st.queue.map((i, n) => `<div class="row qrow${st.held === i ? ' held' : ''}"><div class="main"><span class="art a${SONGS[i][2]}"></span><span class="txt"><b class="clip1">${SONGS[i][0]}</b><span class="sub clip1">${SONGS[i][1]}</span></span></div><button class="ib grip" data-q="${n}" aria-label="Move ${SONGS[i][0]}. Use the arrow keys">${Svg('drag_handle')}</button></div>`).join('')}`;
+  lineNow = -1;
+}
+function Paint() {
+  for (const [k] of CHANGES) phone.classList.toggle(k, !!on[k]);
+  phone.style.setProperty('--k', st.k);
+  phone.classList.toggle('docked', st.docked);
+  phone.classList.toggle('playing', st.playing);
+  const [title, artist, art] = SONGS[st.song];
+  $('playerl').className = `c${art}`;
+  for (const el of [Q('.blur'), cover.firstChild]) for (let i = 0; i < 5; i++) el.classList.toggle(`a${i}`, i === art);
+  for (const el of [...QA('.minirow .txt, .ttl .txt, .side header .txt'), $('morph')]) { el.children[0].textContent = title; el.children[1].textContent = artist; }
+  Q('.openb').setAttribute('aria-label', `${title} by ${artist}. Open player`);
+  for (const b of QA('.pp')) { b.innerHTML = Svg(st.playing ? 'pause' : 'play_arrow'); b.setAttribute('aria-label', st.playing ? 'Pause' : 'Play'); }
+  ['skip_previous', st.playing ? 'pause' : 'play_arrow', 'skip_next'].forEach((ic, i) => { $('morph').children[i + 2].innerHTML = Svg(ic); });
+  Q('.like').innerHTML = Svg(st.liked ? 'favorite' : 'favorite_outline');
+  Q('.like').setAttribute('aria-pressed', st.liked);
+  for (const b of QA('.low3 [data-v]')) b.setAttribute('aria-pressed', st.view === b.dataset.v);
+  for (const b of QA('.tab')) {
+    const cur = b.dataset.tab === st.tab, label = TABS.find(t => t[1] === b.dataset.tab)[0];
+    if (cur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    b.inert = st.docked && !cur;
+    b.setAttribute('aria-label', st.docked && cur ? `${label}. Show all tabs` : label);
+  }
+  const open = S.open.to === 1, modal = st.menu != null || st.dlg != null;
+  for (const id of ['pagel', 'topl', 'bars']) $(id).inert = open || modal;
+  $('playerl').inert = modal;
+  Q('.minirow').inert = open;
+  Q('.full').inert = !open;
+  $('menul').inert = !modal;
+  $('sheet').inert = st.menu == null;
+  $('dlg').inert = st.dlg == null;
+  phone.classList.toggle('menuon', modal);
+  Legend();
+  Render();
+}
+function Legend() {
+  const open = S.open.to === 1, rows = [];
+  const Add = (id, text) => { rows.push(text); (id === 'player' ? Q('#player > .num') : Q(`#${id} > .num`)).textContent = rows.length; };
+  if (!open) {
+    Add('base', 'Page color: surface');
+    if (AlbumSheet()) Add('behind', 'Album cover: moves at half speed');
+    Add('pagel', AlbumSheet() ? 'Song sheet: slides over the cover' : 'Content: flat rows and covers');
+    if (phone.classList.contains('detail')) Add('topl', 'Top bar');
+    Add('bars', 'Tab bar and mini player');
+  } else Add('player', 'Player: blurred cover, sharp cover, then controls');
+  if (st.menu != null || st.dlg != null) Add('menul', st.dlg ? 'Dialog with its scrim' : 'Menu with its scrim');
+  $('legend').innerHTML = rows.map((t, i) => `<li><i>${i + 1}</i>${t}</li>`).join('');
+  for (const el of QA('.layer > .num')) el.style.visibility = open && el.parentNode.id !== 'menul' ? 'hidden' : '';
+  Q('#player > .num').style.display = open ? '' : 'none';
+}
+function Dock(v) { if (st.docked !== v && !st.x) { st.docked = v; To('dock', v ? 1 : 0); To('settle', v ? 1 : 0); Paint(); } }
+function Go(scene, extra = {}) {
+  if (TABS.some(t => t[1] === scene)) st.tab = scene;
+  Object.assign(st, extra, { scene, docked: false });
+  To('dock', 0);
+  To('settle', 0);
+  Page();
+}
+function Pick(i, keep) {
+  st.song = (i + SONGS.length) % SONGS.length;
+  st.f = 0;
+  if (!keep) st.queue = [1, 2, 3, 4, 5].map(d => (st.song + d) % SONGS.length);
+  if (st.side === 'queue') Side();
+  lineNow = -1;
+  Page(true);
+}
+function Next() { const old = st.song, n = st.queue.shift(); st.queue.push(old); Pick(n, true); }
+function Move(from, to) {
+  to = Clamp(to, 0, st.queue.length - 1);
+  st.queue.splice(to, 0, ...st.queue.splice(from, 1));
+  Side();
+  return to;
+}
+let grab = null;
+function Grab(n, y) { grab = { n, y, to: n }; st.held = st.queue[n]; S.qy.x = S.qy.to = 0; QA('.qrow')[n].classList.add('held'); Q('.side .body').classList.add('dragging'); To('up', 1); }
+function Drag(y) {
+  const dy = y - grab.y, rows = QA('.qrow');
+  S.qy.x = S.qy.to = dy;
+  grab.to = Clamp(grab.n + Math.round(dy / 72), 0, rows.length - 1);
+  rows.forEach((el, i) => { if (i !== grab.n) el.style.translate = `0 ${i > grab.n && i <= grab.to ? -72 : i < grab.n && i >= grab.to ? 72 : 0}px`; });
+  Render();
+}
+function Drop() {
+  const { n, to } = grab;
+  grab = null;
+  Q('.side .body').classList.remove('dragging');
+  const rest = S.qy.x - (to - n) * 72;
+  Move(n, to);
+  S.qy.x = rest;
+  To('qy', 0);
+  To('up', 0);
+}
+function Play(v) { st.playing = v; To('bleed', v ? 1 : 0); Paint(); Wake(); }
+function Open(v) { To('open', v ? 1 : 0); if (!v) To('view', 0), st.view = 'now'; Paint(); }
+function View(v) { st.view = v; if (v !== 'now') { st.side = v; Side(); } To('view', v === 'now' ? 0 : 1); Paint(); }
+let opener = null;
+const SongMenu = i => {
+  const [title, artist] = SONGS[i], Done = text => () => Snack(text);
+  return { title, summary: `${artist} · ${SONGS[i][3]}`, art: SONGS[i][2], why: st.scene === 'home' && S.open.to !== 1 ? WHY[i] : null,
+    primary: [['Play next', 'queue_play_next', Done(`${title} plays next.`)], ['Queue', 'add_to_queue', Done(`${title} is in the queue.`)]],
+    actions: [['Start radio', 'radio', () => { Pick(i); Play(true); }], ['Add to liked songs', 'favorite_outline', Done('Added to liked songs.')], ['Add to playlist', 'playlist_add', Done('This part is not in the mockup.')], ['Download', 'download', Done(`Downloading ${title}.`)], ...st.scene === 'home' && S.open.to !== 1 && WHY[i] ? [['Not interested', 'remove', Done(`${title} is hidden from suggestions.`), true], [`Suggest less from ${artist}`, 'close', Done(`You see less from ${artist}.`), true]] : []] };
+};
+const ListMenu = () => ({ title: st.cur.name, summary: st.cur.sub, icon: 'queue_music',
+  primary: [['Play next', 'queue_play_next', () => Snack(`${st.cur.name} plays next.`)]],
+  actions: [['Rename', 'edit', () => Dialog('rename')], ['Download all', 'download', () => Snack(`Downloading ${st.cur.name}.`)], ['Delete', 'delete', () => Dialog('delete'), true]] });
+let sheetActions = [];
+function Menu(m) {
+  if (m) {
+    const all = [...m.primary, ...m.actions], But = a => `<button data-act="pick" data-i="${all.indexOf(a)}"${a[3] ? ' class="bad"' : ''}>${Svg(a[1])}<span class="clip1">${a[0]}</span></button>`;
+    const safe = (on.kit ? m.actions : all).filter(a => !a[3]), bad = m.actions.filter(a => a[3]);
+    sheetActions = all;
+    $('sheet').setAttribute('aria-label', `Menu for ${m.title}`);
+    $('sheet').innerHTML = `<div class="hd${m.art == null ? '' : ' song'}">${m.art == null ? Svg(m.icon) : `<span class="art a${m.art}"></span>`}<div class="txt"><h2>${Esc(m.title)}</h2><p>${Esc(m.summary)}</p></div></div>${m.why ? `<div class="why"><b>Why you see this</b>${[['queue_music', m.why[0]], [m.why[1].includes('yet') ? 'music_note' : 'history', m.why[1]]].map(([ic, x]) => `<span>${Svg(ic)}<span>${x}</span></span>`).join('')}</div>` : ''}${on.kit ? `<div class="pri">${m.primary.map(But).join('')}</div>` : ''}<div class="rows">${safe.map(But).join('')}</div>${bad.length ? `<div class="rows">${bad.map(But).join('')}</div>` : ''}`;
+    opener = document.activeElement;
+  }
+  st.menu = m;
+  To('menu', m ? 1 : 0);
+  Paint();
+  if (m) Q('#sheet button').focus({ preventScroll: true }); else if (opener?.isConnected) opener.focus({ preventScroll: true });
+}
+function Dialog(kind) {
+  st.dlg = kind;
+  const box = $('dlg'), acts = (label, bad) => `<div class="acts"><button type="button" class="btn text" data-act="canceldlg">Cancel</button><button class="btn ${bad ? 'bad' : 'fill'}" id="ok">${label}</button></div>`;
+  if (kind === 'delete') box.innerHTML = `<h2 id="dlgt">Delete "${Esc(st.cur.name)}"?</h2><p>The songs stay in your liked songs and downloads.</p>${acts('Delete', true)}`;
+  else if (kind) box.innerHTML = `<h2 id="dlgt">${kind === 'new' ? 'New playlist' : 'Rename playlist'}</h2><div class="inp"><input id="name" placeholder=" " autocomplete="off" aria-describedby="count" value="${kind === 'new' ? '' : Esc(st.cur.name)}"><label for="name">Name</label><button type="button" class="ib" data-act="clear" aria-label="Clear">${Svg('close')}</button></div><div class="count" id="count"><span id="nerr" role="status"></span><span id="num"></span></div>${acts(kind === 'new' ? 'Create' : 'Save')}`;
+  box.classList.remove('over');
+  if (kind && kind !== 'delete') NameState();
+  To('dlg', kind ? 1 : 0);
+  Paint();
+  if (kind === 'delete') Q('.acts .text', box).focus({ preventScroll: true });
+  else if (kind) { $('name').focus({ preventScroll: true }); $('name').select(); }
+}
+const CleanName = () => $('name').value.trim();
+function NameState() {
+  const n = CleanName().length, over = n > 100;
+  $('ok').disabled = !n || over;
+  $('dlg').classList.toggle('over', over);
+  $('name').setAttribute('aria-invalid', over);
+  $('num').textContent = `${n} / 100`;
+  $('nerr').textContent = over ? 'Use 100 characters or fewer' : '';
+}
+$('dlg').addEventListener('input', NameState);
+$('dlg').addEventListener('submit', e => {
+  e.preventDefault();
+  if ($('ok').disabled) return;
+  const kind = st.dlg;
+  if (kind === 'delete') { st.lists = st.lists.filter(l => l !== st.cur); Dialog(null); Go('library'); Snack('Playlist deleted.'); return; }
+  if (kind === 'new') st.lists.unshift({ name: CleanName(), sub: '0 songs' }); else st.cur.name = CleanName();
+  Dialog(null);
+  Page(true);
+});
+function Explode(v) { st.x = v; To('e', v ? 1 : 0); $('layers').setAttribute('aria-pressed', v); $('layers').textContent = v ? 'Put the layers together' : 'Pull the layers apart'; $('legend').hidden = !v; Scrolled(); }
+let snackT = 0;
+function Snack(text) { $('snack').textContent = text; $('snack').classList.add('on'); clearTimeout(snackT); snackT = setTimeout(() => $('snack').classList.remove('on'), 2500); }
+
+let drag = null, moved = false;
+player.addEventListener('pointerdown', e => {
+  if (e.target.closest('.seek, .side .body, .trans, .low3, .ttl') || st.x) return;
+  drag = { y: e.clientY, p: S.open.x, id: e.pointerId, t: e.timeStamp, last: e.clientY };
+  moved = false;
+});
+addEventListener('pointermove', e => {
+  if (grab && e.pointerId === grab.id) { Drag(e.clientY); return; }
+  if (!drag || e.pointerId !== drag.id) return;
+  const dy = e.clientY - drag.y;
+  if (!moved && Math.abs(dy) < 6) return;
+  moved = true;
+  drag.v = (e.clientY - drag.last) / Math.max(1, e.timeStamp - drag.t);
+  drag.last = e.clientY; drag.t = e.timeStamp;
+  To('open', Clamp(drag.p - dy / (H - 180)), true);
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const v = drag.v ?? 0;
+  drag = null;
+  if (!moved) return;
+  Open(Math.abs(v) > .4 ? v < 0 : S.open.x > .5);
+  setTimeout(() => { moved = false; });
+});
+player.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.grip');
+  if (!el || st.x || grab) return;
+  Grab(+el.dataset.q, e.clientY);
+  grab.id = e.pointerId;
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (grab && e.pointerId === grab.id) Drop(); });
+player.addEventListener('keydown', e => {
+  const el = e.target.closest('.grip'), d = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (!el || !d) return;
+  e.preventDefault();
+  const to = Move(+el.dataset.q, +el.dataset.q + d);
+  QA('.grip')[to].focus();
+});
+
+const ACTS = {
+  tab: d => { if (st.docked) Dock(false); else Go(d.tab); },
+  back: () => Go(st.tab),
+  album: () => Go('album'),
+  artist: () => Go('artist'),
+  playlist: d => { const m = MIXES[d.i]; Go('playlist', { cur: m ? { name: m[0], sub: `Mix · ${m[1]}`, art: m[2], b: m[3] } : st.lists[d.list] }); },
+  song: d => { Pick(+d.i); Play(true); },
+  playall: () => { Pick(0); Play(true); },
+  shuffle: () => { Pick(st.song + 2); Play(true); },
+  toggle: () => Play(!st.playing),
+  next: Next,
+  prev: () => Pick(st.song - 1),
+  open: () => Open(true),
+  close: () => Open(false),
+  view: d => View(st.view === d.v ? 'now' : d.v),
+  line: d => { st.f = .04 + .9 * (+d.i + .02) / LYRICS.length; Q('.ly').classList.remove('touch'); lineNow = -1; Render(); },
+  like: () => { st.liked = !st.liked; Paint(); },
+  menu: d => Menu(SongMenu(d.i === 'now' ? st.song : +d.i)),
+  listmenu: () => Menu(ListMenu()),
+  pick: d => { const a = sheetActions[d.i]; Menu(null); a[2](); },
+  scrim: () => { if (st.dlg) Dialog(null); else Menu(null); },
+  new: () => Dialog('new'),
+  clear: () => { $('name').value = ''; NameState(); $('name').focus({ preventScroll: true }); },
+  canceldlg: () => Dialog(null),
+  none: () => Snack('This part is not in the mockup.'),
+};
+phone.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !moved) ACTS[el.dataset.act](el.dataset); });
+phone.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (st.dlg) Dialog(null); else if (st.menu != null) Menu(null); else if (st.view !== 'now') View('now'); else if (S.open.to === 1) Open(false); });
+
+function Reset(scene) {
+  if (st.dlg) Dialog(null);
+  if (st.menu != null) Menu(null);
+  if (S.open.to !== 0) Open(false);
+  if (st.scene !== scene) Go(scene); else { $('scroll').scrollTop = 0; Dock(false); }
+}
+const Glide = (el, prop, to) => calm.matches ? el[prop] = to : el.scrollTo({ [prop === 'scrollTop' ? 'top' : 'left']: to, behavior: 'smooth' });
+const List = () => { if (!st.lists.length) st.lists.push({ name: 'Road trip', sub: '7 songs · 25 min' }); return st.lists[0]; };
+const SHOW = {
+  stack: () => Reset('home'),
+  slide: () => { Reset('home'); const c = Q('.car'); Glide(c, 'scrollLeft', c.scrollLeft > 40 ? 0 : 999); },
+  sheet: () => { Reset('album'); setTimeout(() => Glide($('scroll'), 'scrollTop', 170), 250); },
+  deep: () => { Reset('home'); Hold(.45); },
+  high: () => { Reset('home'); $('scroll').scrollTop = $('recent').offsetTop - 440; lastY = $('scroll').scrollTop; Dock(false); setTimeout(() => Dock(false), 80); },
+  kit: () => { st.cur = List(); Reset('playlist'); Menu(ListMenu()); },
+  pick: () => { if (st.menu) Menu(null); Open(true); if (st.view !== 'queue') View('queue'); if (!grab) { Grab(1, 0); Drag(40); setTimeout(() => { if (grab?.id == null) Drop(); }, 1600); } },
+};
+function Hold(v) { To('open', v, true); S.open.to = v; $('hold').value = v * 100; Paint(); }
+const OPTS = { deep: '<label for="hold">Open the player</label><input type="range" id="hold" min="0" max="100" value="0">' };
+const Item = ([k, t, d]) => `<div class="chg"><div><label class="t"><input type="checkbox" data-change="${k}"><span><b>${t}</b><span class="muted">${d}</span></span></label><button data-show="${k}" aria-label="Show: ${t}">Show</button></div>${OPTS[k] ? `<div class="opts">${OPTS[k]}</div>` : ''}</div>`;
+$('changes').innerHTML = CHANGES.map(Item).join('');
+
+function Sync() {
+  for (const x of document.querySelectorAll('[data-change]')) x.checked = !!on[x.dataset.change];
+  const n = CHANGES.filter(c => on[c[0]]).length, now = n === 0 ? 'today' : n === CHANGES.length ? 'rec' : '';
+  for (const x of document.getElementsByName('set')) x.checked = x.value === now;
+}
+function SetTo(f) { for (const c of CHANGES) on[c[0]] = !!f(c); if (page.firstChild) { Page(true); if (st.menu) Menu(st.menu); } Sync(); }
+const Preset = v => SetTo(() => v === 'rec');
+function Set1(k, v) { SetTo(c => c[0] === k ? v : on[c[0]]); }
+const panel = document.querySelector('.panel');
+panel.addEventListener('input', e => {
+  const x = e.target;
+  if (x.id === 'hold') { if (st.menu != null) Menu(null); Hold(x.value / 100); }
+  else if (x.dataset.change) Set1(x.dataset.change, x.checked);
+  else if (x.name === 'set') Preset(x.value);
+  else if (x.name === 'theme') { phone.dataset.theme = x.value; Render(); }
+  else if (x.name === 'k') { st.k = +x.value; Page(true); }
+});
+panel.addEventListener('change', e => { if (e.target.id === 'hold') Open(e.target.value > 50); });
+panel.addEventListener('click', e => {
+  const k = e.target.dataset.show;
+  if (k) { if (!on[k]) Set1(k, true); SHOW[k](); phone.scrollIntoView({ block: 'nearest' }); }
+  if (e.target.id === 'layers') Explode(!st.x);
+});
+function Size() { W = phone.clientWidth; H = phone.clientHeight; }
+addEventListener('resize', () => { Size(); Page(true); });
+
+function SelfTest() {
+  const Check = (ok, msg) => { if (!ok) throw new Error('selftest failed: ' + msg); };
+  const Css = (sel, p) => getComputedStyle(Q(sel))[p], Var = n => parseFloat(phone.style.getPropertyValue(n)), Click = sel => { Check(Q(sel), 'no ' + sel); Q(sel).click(); };
+  for (const set of ['today', 'rec']) for (const theme of ['dark', 'light']) {
+    Preset(set); phone.dataset.theme = theme;
+    for (const s of Object.keys(PAGES)) {
+      Go(s);
+      Check(QA('svg[data-icon]').every(x => ICONS[x.dataset.icon]), `${s}: unknown icon`);
+      Check(QA('button').every(x => x.textContent.trim() || x.getAttribute('aria-label')), `${s}: a button has no name`);
+      Check($('scroll').scrollWidth <= W, `${s}: page is wider than the phone`);
+      Check(QA('.row').every(r => getComputedStyle(r).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(r).boxShadow === 'none'), `${s}: song rows stay flat`);
+    }
+  }
+  phone.dataset.theme = 'dark';
+  Preset('today'); Go('home');
+  Check(Css('.mix .win', 'boxShadow') === 'none' && Css('.edge', 'display') === 'none', 'today: flat covers');
+  Check(Q('.mix .win .art').style.transform.endsWith('scale(1)'), 'today: pictures do not move');
+  Hold(.5); Check(Var('--sc1') === 1 && Var('--dim') === 0, 'today: the page stays'); Open(false);
+  Menu(SongMenu(0)); Check(!Q('.pri') && Css('#sheet .rows button', 'backgroundColor') === 'rgba(0, 0, 0, 0)', 'today: plain menu'); Check(Var('--ms') === .32 && Var('--sc1') === 1, 'today: scrim only'); Menu(null);
+  Set1('stack', true); Check(Css('.edge', 'display') === 'block' && QA('.mix .edge').length === 4, 'stack');
+  Set1('slide', true); Check(!Q('.mix .win .art').style.transform.endsWith('scale(1)') && Q('.cards .art').style.transform, 'slide');
+  Go('album'); Check(!Q('.songs') && Css('#behind', 'display') === 'none', 'today: album header');
+  Set1('sheet', true); Check(Q('.songs') && Css('#behind', 'display') === 'block', 'sheet');
+  $('scroll').scrollTop = 200; Scrolled(); Check(Q('.behind').style.transform === `translateY(-${calm.matches ? 200 : 100}px)`, 'sheet: the cover moves at half speed');
+  $('scroll').scrollTop = 600; Scrolled(); Check(!Q('.rp').classList.contains('off') && $('top').style.getPropertyValue('--tb') === '1', 'sheet: the title and Play move to the bar');
+  Go('artist'); Check(Q('.songs .name') && Css('#behind', 'display') === 'block', 'sheet: artist'); Set1('sheet', false); Check(Q('.photo .name'), 'today: artist'); Set1('sheet', true);
+  Click('.topbar .back'); Check(st.scene === 'home', 'back');
+  Set1('deep', true); Hold(.5); Check((calm.matches || Var('--sc1') === .985) && Var('--dim') === .12, 'deep: the page follows the player'); Open(false);
+  Menu(SongMenu(1)); Check($('pagel').inert && document.activeElement.closest('#sheet'), 'menu: focus'); phone.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); Check(st.menu == null, 'menu: Escape');
+  const bar = Css('.nav', 'backgroundColor'); Set1('high', true); Check(Css('.nav', 'backgroundColor') !== bar, 'high: tone');
+  Open(true); Check(Math.round(cover.offsetWidth) === W && Q('.minirow').inert, 'player: the cover fills the top');
+  Play(false); Check(cover.offsetWidth < W - 32, 'player: a paused cover is a card');
+  S.open.x = .9985; S.open.to = 1; Render(); {
+    const Near = (a, b) => ['left', 'top', 'width', 'height'].every(k => Math.abs(a.getBoundingClientRect()[k] - b.getBoundingClientRect()[k]) < 3), real = [Q('.ttl b'), Q('.ttl .txt > span'), ...QA('.trans button')];
+    [...$('morph').children].forEach((el, i) => Check(i < 2 ? Math.abs(el.getBoundingClientRect().top - real[i].getBoundingClientRect().top) < 3 : Near(el, real[i]), 'player: moving part ' + i + ' lands on the real one'));
+    S.open.x = .0011; Render();
+    const mini = [Q('.minirow .txt b'), Q('.minirow .txt > span'), ...QA('.minirow .ib')];
+    [...$('morph').children].forEach((el, i) => Check(i < 2 ? Math.abs(el.getBoundingClientRect().top - mini[i].getBoundingClientRect().top) < 3 : Near(el, mini[i]), 'player: moving part ' + i + ' starts at the mini player'));
+  }
+  To('open', 1, true); Check(!phone.classList.contains('morphing'), 'player: the real controls return');
+  View('lyrics'); Check(cover.offsetWidth === 48 && Q('.ly [aria-current]') && QA('.ly button').every(b => getComputedStyle(b).filter === 'none'), 'lyrics stay sharp');
+  View('queue'); Set1('pick', true); const q0 = [...st.queue];
+  Grab(0, 0); Drag(150); Check(Css('.qrow.held .art', 'boxShadow') !== 'none' && Css('.qrow.held', 'boxShadow') === 'none' && (calm.matches || Css('.qrow.held .art', 'scale') === '1.06'), 'queue: only the cover lifts');
+  Set1('pick', false); Check(Css('.qrow.held', 'boxShadow') !== 'none', 'today: the row lifts'); Set1('pick', true);
+  Drop(); Check(st.queue[2] === q0[0] && st.queue[0] === q0[1], 'queue: drop moves the song');
+  QA('.grip')[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); Check(st.queue[1] === q0[0] && document.activeElement.dataset.q === '1', 'queue: arrow keys move the song');
+  const n0 = st.queue[0]; Next(); Check(st.song === n0 && st.queue.length === 5, 'queue: Next plays the first song');
+  Open(false); Check(st.view === 'now' && !Q('.minirow').inert, 'player closes');
+  Dock(true); Check(Math.round(player.offsetWidth) === 216, 'docked'); Click('.tab[aria-current]'); Check(!st.docked, 'undocked');
+  Set1('kit', true); st.cur = List(); Go('playlist'); Click('[data-act=listmenu]');
+  Check(QA('.pri button').length === 1 && QA('#sheet .rows').length === 2 && Q('#sheet .rows + .rows .bad'), 'kit: one main action, Delete apart');
+  Click('#sheet .rows button'); Check(st.menu == null && st.dlg === 'rename' && $('name').selectionEnd === 9 && $('pagel').inert, 'kit: Rename opens the dialog');
+  const Type = v => { $('name').value = v; $('name').dispatchEvent(new Event('input', { bubbles: true })); };
+  Type('x'.repeat(101)); Check($('ok').disabled && $('nerr').textContent, 'kit: name too long'); Click('[data-act=clear]'); Check($('ok').disabled, 'kit: clear');
+  Type(' <b>Rain</b> '); $('ok').click(); Check(st.dlg == null && Q('.head h2').textContent === '<b>Rain</b>', 'kit: rename'); st.lists[0].name = 'Road trip'; Page();
+  Click('[data-act=listmenu]'); Click('#sheet .bad'); Check(st.dlg === 'delete', 'kit: Delete asks first'); Click('[data-act=canceldlg]'); Check(st.lists.length === 2 && st.dlg == null, 'kit: cancel keeps the playlist');
+  Check(!Q('.edge'), 'stack: a playlist keeps one cover');
+  Go('home'); Menu(SongMenu(5)); Check(Q('.why') && Q('#sheet .song .art') && QA('.pri button').length === 2, 'song menu keeps its cover and reason'); Menu(null);
+  Go('home'); Explode(true); Check(phone.classList.contains('x') && $('legend').children.length === 3, 'layers'); Explode(false); Check(!phone.classList.contains('x') && !phone.style.transform, 'layers back');
+  document.title = 'selftest ok';
+}
+
+Size();
+st.cur = st.lists[0];
+Preset('rec');
+Shell();
+Side();
+Page();
+const args = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(a => a.split('=')));
+const Has = k => k in args;
+if (Has('light')) { phone.dataset.theme = 'light'; Q('input[name="theme"][value="light"]', panel).checked = true; }
+if (Has('today')) Preset('today');
+for (const [k] of CHANGES) if (Has(k)) Set1(k, true);
+for (const s of Object.keys(PAGES)) if (Has(s)) Go(s);
+if (Has('soft') || Has('strong')) { st.k = Has('soft') ? .6 : 1.4; Q(`input[name="k"][value="${st.k}"]`, panel).checked = true; Page(true); }
+if (Has('scroll')) { $('scroll').scrollTop = +args.scroll; lastY = $('scroll').scrollTop; Scrolled(); if (Has('docked')) Dock(true); }
+if (Has('swipe') && Q('.car')) { Q('.car').style.scrollSnapType = 'none'; Q('.car').scrollLeft = +args.swipe; Carousel(); }
+if (Has('paused')) Play(false);
+if (Has('player') || Has('lyrics') || Has('queue')) Open(true);
+for (const v of ['lyrics', 'queue']) if (Has(v)) View(v);
+if (Has('hold')) Hold(args.hold / 100);
+if (Has('menu')) Menu(st.scene === 'playlist' ? ListMenu() : SongMenu(+(args.menu ?? st.song)));
+if (Has('drag')) { Open(true); View('queue'); Grab(1, 0); Drag(+(args.drag ?? 40)); }
+for (const d of ['rename', 'delete']) if (Has(d)) { Go('playlist'); Dialog(d); }
+if (Has('layers')) Explode(true);
+if (Has('selftest')) try { SelfTest(); } catch (e) { document.title = e.message; }
+requestAnimationFrame(() => requestAnimationFrame(() => { phone.classList.remove('boot'); Render(); Wake(); }));
+})();
+</script>
+</html>
