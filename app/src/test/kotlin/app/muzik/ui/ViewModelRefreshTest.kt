@@ -490,12 +490,15 @@ class ViewModelRefreshTest {
         MuzikViewModel(app).apply {
             assertEquals(ThemeMode.System, themeMode.value)
             assertTrue(dynamicColor.value)
+            assertFalse(tiltCover.value)
+            setTiltCover(true)
             setThemeMode(ThemeMode.Dark)
             setDynamicColor(false)
         }
         MuzikViewModel(app).apply {
             assertEquals(ThemeMode.Dark, themeMode.value)
             assertFalse(dynamicColor.value)
+            assertTrue(tiltCover.value)
         }
         app.getSharedPreferences("appearance", 0).edit().putString("theme_mode", "Amoled").commit()
         assertEquals(ThemeMode.System, MuzikViewModel(app).themeMode.value)

@@ -70,6 +70,8 @@
     <string name="theme_dark">Dark</string>
     <string name="dynamic_color">Dynamic color</string>
     <string name="dynamic_color_summary">Use colors from your wallpaper</string>
+    <string name="tilt_cover">Tilt the cover</string>
+    <string name="tilt_cover_summary">The player cover moves when you tilt the phone. This uses some battery.</string>
     <plurals name="open_source_components">
         <item quantity="one">%d open-source component</item>
         <item quantity="other">%d open-source components</item>

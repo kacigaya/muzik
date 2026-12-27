@@ -2,6 +2,10 @@
 
 package app.muzik.ui
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.AnimationVector1D
 import app.kit.ui.ActionSheet
@@ -334,7 +338,12 @@ fun PlayerSheet(
     val lineHeight = animateDpAsState(if (state.playing) 4.dp else 2.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "line height")
     val lineAlpha = animateFloatAsState(if (state.playing) 1f else 0.55f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "line alpha")
     val loading = animateFloatAsState(if (state.buffering) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "line loading")
-    val morph = remember { SheetMorph({ progress.value.coerceIn(0f, 1f) }, lineHeight, lineAlpha, loading, dock) }
+    val tiltCover by model.tiltCover.collectAsStateWithLifecycle()
+    val motion = rememberMotion()
+    val leans = tiltCover && open && !moving && motion()
+    val tilt = rememberTilt(leans)
+    val leaning = animateFloatAsState(if (leans) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "leaning")
+    val morph = remember { SheetMorph({ progress.value.coerceIn(0f, 1f) }, lineHeight, lineAlpha, loading, dock, tilt, leaning) }
     val sweeping by remember { derivedStateOf { loading.value > 0f } }
     val waving = state.playing && showFull
     val sweepRuns = sweeping || state.buffering
@@ -381,7 +390,13 @@ fun PlayerSheet(
                 CoverBackdrop(
                     state.current?.thumbnail,
                     if (dark) Color.Black.copy(alpha = 0.55f) else lerp(Color.White, tinted.primaryContainer, 0.5f).copy(alpha = 0.85f),
-                    Modifier.matchParentSize().graphicsLayer { alpha = coverFade(progress.value) },
+                    Modifier.matchParentSize().graphicsLayer {
+                        alpha = coverFade(progress.value)
+                        scaleX = 1f + TILT_BACKDROP_ZOOM * morph.leanAmount
+                        scaleY = scaleX
+                        translationX = morph.lean.x * TILT_BACKDROP_REACH.toPx()
+                        translationY = morph.lean.y * TILT_BACKDROP_REACH.toPx()
+                    },
                 )
                 if (moving) SeekMorphLine(model, morph, state, tinted.onPrimaryContainer)
                 if (moving) CoverMorph(morph, state)
@@ -427,9 +442,11 @@ private fun CoverBackdrop(url: String?, scrim: Color, modifier: Modifier) {
 
 fun coverFade(progress: Float): Float = (progress / 0.5f).coerceIn(0f, 1f)
 
-private class SheetMorph(val progress: () -> Float, val lineHeight: State<Dp>, val lineAlpha: State<Float>, val loading: State<Float>, private val dock: State<Float>) {
+private class SheetMorph(val progress: () -> Float, val lineHeight: State<Dp>, val lineAlpha: State<Float>, val loading: State<Float>, private val dock: State<Float>, private val tilt: State<Offset>, private val leaning: State<Float>) {
     val docked: Float get() = dock.value.coerceIn(0f, 1f)
     val coverCorner: Dp get() = lerp(12.dp, 24.dp, docked)
+    val lean: Offset get() = tilt.value * leaning.value
+    val leanAmount: Float get() = leaning.value
     var sheet: LayoutCoordinates? = null
     val phase = mutableFloatStateOf(0f)
     val sweep = mutableFloatStateOf(0f)
@@ -579,11 +596,11 @@ private fun CoverMorph(morph: SheetMorph, state: PlayerState) {
                         val visible = bounds.width * lerp(1f, rest, p)
                         val scale = visible / side
                         val corner = lerp(morph.coverCorner.toPx(), minOf(to.width / 4f, 32.dp.toPx()) * rest * (1f - bleed), p)
-                        transformOrigin = TransformOrigin(0f, 0f)
                         scaleX = scale
                         scaleY = scale
-                        translationX = bounds.center.x - visible / 2f
-                        translationY = bounds.center.y - visible / 2f
+                        translationX = bounds.center.x - side / 2f
+                        translationY = bounds.center.y - side / 2f
+                        leanCover(morph, bleed, p)
                         shape = RoundedCornerShape(corner / scale)
                         clip = true
                         compositingStrategy = if (bleed > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
@@ -1227,6 +1244,32 @@ private class BleedShape(private val card: Float, private val full: Float) : Sha
         RoundedCornerShape(minOf(size.minDimension / 4, with(density) { 32.dp.toPx() }) * (1f - grown(size))).createOutline(size, layoutDirection, density)
 }
 
+private val TILT_REACH = 11.dp
+private val TILT_BACKDROP_REACH = 26.dp
+private const val TILT_ZOOM = 0.07f
+private const val TILT_BACKDROP_ZOOM = 0.14f
+private const val TILT_DEGREES = 9f
+
+private fun GraphicsLayerScope.leanCover(morph: SheetMorph, bleed: Float, amount: Float = 1f) {
+    val lean = morph.lean * amount
+    translationX -= lean.x * TILT_REACH.toPx() * bleed
+    translationY -= lean.y * TILT_REACH.toPx() * bleed
+    rotationY = lean.x * TILT_DEGREES * (1f - bleed)
+    rotationX = -lean.y * TILT_DEGREES * (1f - bleed)
+}
+
+private fun DrawScope.drawSheen(lean: Offset, amount: Float) {
+    if (amount <= 0f) return
+    drawRect(
+        Brush.radialGradient(
+            listOf(Color.White.copy(alpha = 0.32f * amount), Color.Transparent),
+            center = Offset(size.width * (0.5f + 0.45f * lean.x), size.height * (0.35f + 0.45f * lean.y)),
+            radius = size.width * 0.6f,
+        ),
+        blendMode = BlendMode.SrcAtop,
+    )
+}
+
 private object PlayerArtworkShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
         RoundedCornerShape(minOf(size.minDimension / 4, with(density) { 32.dp.toPx() })).createOutline(size, layoutDirection, density)
@@ -1339,14 +1382,17 @@ private fun Playing(
                             }
                         }
                         .then(artwork(page.track))
-                        .morphSlot(morph, "cover", mini = false, active = active && page.track.id == track.id, scale = { rest.value }, bleed = shape::grown)
+                        .morphSlot(morph, "cover", mini = false, active = active && page.track.id == track.id, scale = { rest.value * (1f + TILT_ZOOM * morph.leanAmount * bleed.value.coerceIn(0f, 1f)) }, bleed = shape::grown)
                         .graphicsLayer {
-                            scaleX = rest.value
-                            scaleY = rest.value
-                            compositingStrategy = if (shape.grown(size) > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                            val grown = shape.grown(size)
+                            scaleX = rest.value * (1f + TILT_ZOOM * morph.leanAmount * grown)
+                            scaleY = scaleX
+                            leanCover(morph, grown)
+                            compositingStrategy = if (grown > 0f || morph.leanAmount > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                         }
                         .drawWithContent {
                             drawContent()
+                            drawSheen(morph.lean, morph.leanAmount * (1f - shape.grown(size)))
                             fadeLowerEdge(shape.grown(size))
                         },
                     maxPx = PLAYER_COVER_PX,
@@ -1686,7 +1732,13 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState, timing: Boolea
                     val progress = ((position - start).toFloat() / (end - start).coerceAtLeast(1L)).coerceIn(0f, 1f)
                     SideEffect { sung.value = active to progress }
                     val list = rememberLazyListState()
-                    LaunchedEffect(active) { if (active > 2) list.animateScrollToItem(active - 2) }
+                    val dragged by list.interactionSource.collectIsDraggedAsState()
+                    var browsing by remember { mutableStateOf(false) }
+                    LaunchedEffect(dragged) { if (dragged) browsing = true }
+                    LaunchedEffect(active) {
+                        browsing = false
+                        if (active > 2) list.animateScrollToItem(active - 2)
+                    }
                     LazyColumn(
                         state = list,
                         modifier = Modifier.fadeEdges().padding(horizontal = 24.dp),
@@ -1704,6 +1756,7 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState, timing: Boolea
                                 MaterialTheme.motionScheme.defaultEffectsSpec(),
                                 label = "lyric alpha",
                             )
+                            val focus = animateDpAsState(if (dragged || browsing) 0.dp else lyricBlur(index, active), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "lyric focus")
                             Column(
                                 Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Play from this line") { model.seek((line.timeMs + offset).coerceAtLeast(0)) }
                                     .padding(vertical = 8.dp)
@@ -1711,6 +1764,8 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState, timing: Boolea
                                         scaleX = scale.value
                                         scaleY = scale.value
                                         transformOrigin = TransformOrigin(0f, 0.5f)
+                                        val radius = focus.value.toPx()
+                                        renderEffect = if (radius > 0.5f) BlurEffect(radius, radius, TileMode.Decal) else null
                                     },
                             ) {
                                 val text = line.text.ifBlank { "♪" }
@@ -1734,6 +1789,8 @@ private fun LyricsView(model: MuzikViewModel, state: PlayerState, timing: Boolea
         }
     }
 }
+
+internal fun lyricBlur(line: Int, current: Int): Dp = if (current < 0) 0.dp else 0.8.dp * abs(line - current).coerceAtMost(4)
 
 private const val LYRIC_REST_SCALE = 0.86f
 private const val LYRIC_TICK_MS = 500

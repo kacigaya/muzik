@@ -161,6 +161,7 @@ private const val MAX_LYRICS_OFFSET = 30_000L
 private const val APPEARANCE_PREFS = "appearance"
 private const val THEME_MODE = "theme_mode"
 private const val DYNAMIC_COLOR = "dynamic_color"
+private const val TILT_COVER = "tilt_cover"
 
 fun nextRepeatMode(mode: Int): Int = when (mode) {
     Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -245,6 +246,8 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
     private val _dynamicColor = MutableStateFlow(appearance.getBoolean(DYNAMIC_COLOR, true))
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
+    private val _tiltCover = MutableStateFlow(appearance.getBoolean(TILT_COVER, false))
+    val tiltCover: StateFlow<Boolean> = _tiltCover.asStateFlow()
     private val radioCache = object : LinkedHashMap<String, List<Track>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Track>>) = size > 32
     }
@@ -621,6 +624,11 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     fun setDynamicColor(on: Boolean) {
         appearance.edit { putBoolean(DYNAMIC_COLOR, on) }
         _dynamicColor.value = on
+    }
+
+    fun setTiltCover(on: Boolean) {
+        appearance.edit { putBoolean(TILT_COVER, on) }
+        _tiltCover.value = on
     }
 
     suspend fun artistPlaysThisMonth(artist: String): Int =

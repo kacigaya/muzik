@@ -1,5 +1,7 @@
 package app.muzik.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,6 +55,9 @@ internal fun SettingsContent(model: MuzikViewModel, onBack: () -> Unit, openSugg
     val updateCheck by model.updates.lastCheck.collectAsStateWithLifecycle()
     val themeMode by model.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by model.dynamicColor.collectAsStateWithLifecycle()
+    val tiltCover by model.tiltCover.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val canTilt = remember(context) { tiltSensor(context) != null }
     val busy = backup == Loadable.Loading
     val haptics = LocalHapticFeedback.current
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
@@ -77,7 +82,8 @@ internal fun SettingsContent(model: MuzikViewModel, onBack: () -> Unit, openSugg
     ) {
         item(key = "appearance") {
             SettingsGroup(title = stringResource(R.string.settings_appearance)) {
-                val count = if (dynamicColorAvailable) 2 else 1
+                val colorRows = if (dynamicColorAvailable) 1 else 0
+                val count = 1 + colorRows + if (canTilt) 1 else 0
                 ThemePicker(
                     themeMode,
                     {
@@ -115,6 +121,20 @@ internal fun SettingsContent(model: MuzikViewModel, onBack: () -> Unit, openSugg
                     index = 1,
                     count = count,
                 )
+                if (canTilt) {
+                    SettingsRow(
+                        stringResource(R.string.tilt_cover),
+                        summary = stringResource(R.string.tilt_cover_summary),
+                        icon = painterResource(R.drawable.ic_library_music),
+                        index = 1 + colorRows,
+                        count = count,
+                        checked = tiltCover,
+                        onCheckedChange = {
+                            haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                            model.setTiltCover(it)
+                        },
+                    )
+                }
             }
         }
         item(key = "music") {
