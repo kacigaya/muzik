@@ -6,12 +6,14 @@ on:
     paths:
       - site/**
       - assets/logo.svg
+      - docs/mockups/depth/index.html
       - tools/audit_dependencies.mjs
       - .github/workflows/pages.yml
   pull_request:
     paths:
       - site/**
       - assets/logo.svg
+      - docs/mockups/depth/index.html
       - tools/audit_dependencies.mjs
       - .github/workflows/pages.yml
   workflow_run:
