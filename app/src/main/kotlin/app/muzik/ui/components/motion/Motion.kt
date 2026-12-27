@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.scale
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 
