@@ -18,7 +18,7 @@ Open <http://localhost:3000>. The local server uses no base path by default.
 - `app/` holds the single page, its components, the global CSS, and the GitHub release lookup.
 - `app/globals.css` defines the Material 3 baseline tokens as CSS custom properties, light and dark.
 - `app/release.ts` turns the GitHub releases API into the download card data. The card refetches on the client.
-- `public/` holds files copied into the static export: the social card, the font of the live demo phone (`phone/`), `.nojekyll`, and the generated logo and demo page.
+- `public/` holds files copied into the static export: the social card, the app screenshots (`screens/`), `.nojekyll`, and the generated logo.
 
 ## Checks and static export
 
@@ -36,8 +36,7 @@ export below a subpath. GitHub Pages uses `/muzik`; a root-hosted deployment can
 unset.
 
 `public/muzik-og.png` is the 1200x630 social card. `public/logo.svg` is generated from
-`assets/logo.svg` by the `predev`/`prebuild` scripts and is gitignored. The same scripts copy
-`docs/mockups/depth/index.html` to `public/phone/index.html`, the live demo phone.
+`assets/logo.svg` by the `predev`/`prebuild` scripts and is gitignored.
 
 ## Deployment
 

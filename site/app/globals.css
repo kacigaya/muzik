@@ -1096,106 +1096,52 @@ main > section.install {
   background: var(--md-sys-color-surface-container);
 }
 
-.shots p {
-  max-width: 34em;
-  margin-top: 16px;
-  font-size: 1.1rem;
-  line-height: 1.6;
-}
-
-.demo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-  margin-top: 32px;
-}
-
-.demo-list {
+.strip {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 24px;
+  margin: 40px calc(-1 * var(--pad)) 0;
+  padding: 4px var(--pad) 16px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--pad);
 }
 
-.demo-list button {
-  min-height: 48px;
-  padding: 8px 20px;
-  border-radius: 24px;
-  background: var(--md-sys-color-surface-container-highest);
-  color: var(--md-sys-color-on-surface);
-  text-align: left;
-  transition: border-radius var(--fs-ms) var(--fs);
+.strip:focus-visible {
+  outline-offset: -3px;
 }
 
-.demo-list button:active {
-  border-radius: 12px;
+.strip figure {
+  flex: none;
+  width: min(272px, 72vw);
+  margin: 0;
+  scroll-snap-align: start;
 }
 
-.demo-list button[aria-pressed="true"] {
-  border-radius: 16px;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-}
-
-.demo-list span {
-  display: none;
-}
-
-.demo-phone {
-  justify-self: center;
-  width: min(378px, 100%);
-  padding: 9px;
-  border-radius: 13.75% / 6.75%;
+.strip picture {
+  display: block;
+  padding: 7px;
+  border-radius: 36px;
   background: #1b1b1d;
   box-shadow: inset 0 0 0 2px #46464a;
 }
 
-.demo-glass {
-  position: relative;
-  aspect-ratio: 411 / 860;
-  overflow: hidden;
-  border-radius: 12% / 5.75%;
+.strip img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 29px;
 }
 
-.demo-glass iframe {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 411px;
-  height: 860px;
-  border: 0;
-  transform: scale(var(--fit, 0.876));
-  transform-origin: 0 0;
+.strip figcaption {
+  margin-top: 16px;
+  padding-inline: 8px;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
-@media (min-width: 900px) {
-  .demo {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 64px;
-    align-items: center;
-  }
-
-  .demo-list {
-    flex-direction: column;
-    max-width: 460px;
-  }
-
-  .demo-list button {
-    padding: 14px 24px;
-    border-radius: 32px;
-  }
-
-  .demo-list b,
-  .demo-list span {
-    display: block;
-  }
-
-  .demo-list b {
-    font-size: 1.15rem;
-  }
-
-  .demo-phone {
-    width: 378px;
-  }
+.strip b {
+  display: block;
+  color: var(--md-sys-color-on-surface);
+  font-size: 1.15rem;
 }
 
 /* Features */
