@@ -39,6 +39,8 @@ import app.muzik.download.fetchInChunks
 import app.muzik.ui.nextRepeatMode
 import app.muzik.ui.playbackMessage
 import app.muzik.ui.neighborIndex
+import app.muzik.ui.panAmount
+import app.muzik.ui.queueShift
 import app.muzik.ui.queueTarget
 import app.muzik.ui.skipDirection
 import app.muzik.ui.swipeFadeAmount
@@ -174,6 +176,21 @@ class MuzikTest {
         assertEquals(1, queueTarget(1, 20f, 64, 5))
         assertEquals(0, queueTarget(2, -500f, 64, 5))
         assertEquals(4, queueTarget(2, 900f, 64, 5))
+    }
+
+    @Test
+    fun rowsMakeRoomForADraggedQueueItem() {
+        assertEquals(listOf(0f, 0f, -1f, -1f, 0f), (0..4).map { queueShift(it, from = 1, to = 3) })
+        assertEquals(listOf(1f, 1f, 1f, 0f, 0f), (0..4).map { queueShift(it, from = 3, to = 0) })
+        assertEquals(List(5) { 0f }, (0..4).map { queueShift(it, from = 2, to = 2) })
+    }
+
+    @Test
+    fun picturesMoveAgainstTheirCard() {
+        assertEquals(0f, panAmount(200f, 0f, 400f), 0f)
+        assertEquals(-0.5f, panAmount(300f, 0f, 400f), 0f)
+        assertEquals(1f, panAmount(-900f, 0f, 400f), 0f)
+        assertEquals(0f, panAmount(10f, 0f, 0f), 0f)
     }
 
     @Test

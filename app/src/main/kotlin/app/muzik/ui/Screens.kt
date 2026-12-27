@@ -2,6 +2,17 @@
 
 package app.muzik.ui
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.runtime.State
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.animation.core.Animatable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.sign
 import androidx.compose.material3.LoadingIndicator
@@ -136,7 +147,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -231,6 +241,7 @@ import app.kit.ui.BackCardPage
 import app.kit.ui.BackCardTransform
 import app.kit.ui.rememberBackCard
 import app.kit.ui.LoadingPane
+import app.kit.ui.ActionSheet
 import app.kit.ui.Bone
 import androidx.compose.ui.res.stringResource
 import app.muzik.R
@@ -256,9 +267,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -327,9 +335,12 @@ fun dockAfterScroll(docked: Boolean, consumed: Float, available: Float): Boolean
 @Composable
 private fun listPadding() = PaddingValues(bottom = 16.dp + LocalMiniPlayerInset.current)
 
+@Composable
+fun MuzikRoot(model: MuzikViewModel) = CompositionLocalProvider(LocalRecede provides remember { Recede() }) { MuzikContent(model) }
+
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun MuzikRoot(model: MuzikViewModel) {
+private fun MuzikContent(model: MuzikViewModel) {
     val backStack = rememberNavBackStack(HomeKey)
     val currentScreen = backStack.lastOrNull()
     val currentTab = backStack.lastOrNull { it in TOP_LEVEL }
@@ -473,7 +484,31 @@ fun MuzikRoot(model: MuzikViewModel) {
             }
         }
     }
-    LaunchedEffect(player.current == null) { if (player.current == null) nowPlaying = false }
+    val sheetProgress = remember { Animatable(if (nowPlaying) 1f else 0f) }
+    LaunchedEffect(player.current == null) {
+        if (player.current == null) {
+            nowPlaying = false
+            sheetProgress.snapTo(0f)
+        }
+    }
+    val recede = LocalRecede.current
+    val modal = animateFloatAsState(if (recede.modals > 0) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "modal")
+    val motion = rememberMotion()
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val behind = if (dark) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceDim
+    val page = Modifier
+        .drawWithContent {
+            drawContent()
+            val open = sheetProgress.value.coerceIn(0f, 1f)
+            if (open > 0f) drawRect(Color.Black.copy(alpha = PLAYER_DIM * open))
+        }
+        .graphicsLayer {
+            val amount = if (motion()) maxOf(sheetProgress.value, modal.value).coerceIn(0f, 1f) else 0f
+            stepBack(amount)
+            clip = amount > 0f
+            shape = RoundedCornerShape(RECEDE_CORNER * amount)
+        }
+        .onPlaced { recede.page = it }
     var docked by remember { mutableStateOf(false) }
     LaunchedEffect(currentScreen) { docked = false }
     val context = LocalContext.current
@@ -490,12 +525,12 @@ fun MuzikRoot(model: MuzikViewModel) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(behind)) {
         NavigationSuiteScaffold(
             modifier = if (nowPlaying) {
-                Modifier.clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+                page.clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
             } else {
-                Modifier
+                page
             },
             navigationSuiteItems = {
                 for ((key, label, icon) in TABS) {
@@ -588,7 +623,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 ArtistScreen(model, key.artist, actions, back, notify = { scope.launch { snackbar.showSnackbar(it) } }) { backStack.add(CollectionKey(it)) }
                             }
                             entry<PlaylistKey>(metadata = detail) { key ->
-                                PlaylistScreen(model, key.id, actions, back) { backStack.remove(key) }
+                                PlaylistScreen(model, key.id, actions, back, notify = { scope.launch { snackbar.showSnackbar(it) } }) { backStack.remove(key) }
                             }
                             entry<ImportPlaylistKey>(metadata = detail) {
                                 PlaylistImportScreen(model, back) {
@@ -611,7 +646,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                                 val placeable = measurable.measure(Constraints.fixed((constraints.maxWidth - start - end).coerceAtLeast(0), MINI_PLAYER_HEIGHT.roundToPx()))
                                 layout(constraints.maxWidth, placeable.height + bottom) { placeable.place(start, 0) }
                             }
-                            .onGloballyPositioned { miniSlot = it.boundsInRoot() },
+                            .onGloballyPositioned { miniSlot = recede.page?.takeIf { it.isAttached }?.localBoundingBoxOf(it, clipBounds = false) ?: it.boundsInRoot() },
                     )
                 }
                 if (!nowPlaying) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = miniSpace + barSpace))
@@ -619,6 +654,7 @@ fun MuzikRoot(model: MuzikViewModel) {
                     FloatingNavBar(
                         currentTab,
                         compact = dockOn,
+                        dock = dock,
                         onSelect = { key ->
                             if (!dockOn) selectTab(key)
                             docked = false
@@ -637,12 +673,13 @@ fun MuzikRoot(model: MuzikViewModel) {
             }
         }
         miniSlot?.takeIf { player.current != null }?.let { slot ->
-            PlayerSheet(model, actions, slot, dock, nowPlaying, openArtist) { nowPlaying = it }
+            PlayerSheet(model, actions, slot, dock, sheetProgress, { if (motion()) modal.value.coerceIn(0f, 1f) else 0f }, nowPlaying, openArtist) { nowPlaying = it }
             if (nowPlaying) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
         }
     }
     val updateState by model.updates.state.collectAsStateWithLifecycle()
     val updateVisible by model.updates.visible.collectAsStateWithLifecycle()
+    if (updateVisible) RecedePage()
     UpdateOffer(updateState, updateVisible, model.updates::install, model.updates::cancel, model.updates::hide)
     addToPlaylist?.let { tracks ->
         AddToPlaylistDialog(
@@ -653,6 +690,8 @@ fun MuzikRoot(model: MuzikViewModel) {
         )
     }
 }
+
+private const val PLAYER_DIM = 0.24f
 
 @Composable
 private fun BarFade(height: () -> Dp, docked: () -> Float, modifier: Modifier) {
@@ -685,8 +724,22 @@ private fun PaneCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun FloatingNavBar(selected: NavKey?, compact: Boolean, onSelect: (NavKey) -> Unit, modifier: Modifier) {
-    HorizontalFloatingToolbar(expanded = true, modifier = modifier, colors = FloatingToolbarDefaults.standardFloatingToolbarColors(), expandedShadowElevation = 3.dp) {
+private fun FloatingNavBar(selected: NavKey?, compact: Boolean, dock: State<Float>, onSelect: (NavKey) -> Unit, modifier: Modifier) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    HorizontalFloatingToolbar(
+        expanded = true,
+        modifier = modifier
+            .graphicsLayer {
+                shape = CircleShape
+                shadowElevation = barElevation(dock.value).toPx()
+            }
+            .then(if (dark) Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape) else Modifier),
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+            toolbarContainerColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLowest,
+        ),
+        expandedShadowElevation = 0.dp,
+        collapsedShadowElevation = 0.dp,
+    ) {
         val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
         val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val scheme = MaterialTheme.colorScheme
@@ -813,7 +866,7 @@ private fun LazyGridScope.tracks(
 private val MusicCollection.owner get() = subtitle.substringBefore(" · ")
 
 @Composable
-private fun PageHeader(title: String, subtitle: String, titleModifier: Modifier = Modifier, cover: @Composable () -> Unit) {
+private fun PageHeader(title: String, subtitle: String, titleModifier: Modifier = Modifier, cover: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         cover()
         Text(
@@ -1484,6 +1537,7 @@ private fun HomeScreen(
     openDownloads: () -> Unit,
     openCollection: (MusicCollection) -> Unit,
 ) {
+    val motion = rememberMotion()
     val recent by model.recentlyPlayed.collectAsStateWithLifecycle()
     val online by model.online.collectAsStateWithLifecycle()
     val most by model.mostPlayed.collectAsStateWithLifecycle()
@@ -1576,7 +1630,7 @@ private fun HomeScreen(
                     }
                     LazyRow(state = recentRow, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         itemsIndexed(recentCards, key = { _, (_, key) -> key }) { index, (track) ->
-                            TrackCard(track, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recentCards.map { it.first }, index, source = PlaySource.LIBRARY) }
+                            TrackCard(track, { if (motion()) recentRow.place(index) else 0f }, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recentCards.map { it.first }, index, source = PlaySource.LIBRARY) }
                         }
                     }
                 }
@@ -1735,9 +1789,9 @@ private fun MixSkeleton() {
             itemSpacing = 8.dp,
             contentPadding = PaddingValues(horizontal = 16.dp),
             userScrollEnabled = false,
-            modifier = Modifier.fillMaxWidth().height(220.dp),
+            modifier = Modifier.fillMaxWidth().height(220.dp + STACK_PEEK),
         ) {
-            Box(Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            Box(Modifier.padding(top = STACK_PEEK).fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                     BoneLine(MaterialTheme.typography.titleLargeEmphasized) { Bone(Modifier.fillMaxWidth(0.7f).height(18.dp), color = label) }
                     BoneLine(MaterialTheme.typography.bodySmall) { Bone(Modifier.fillMaxWidth(0.45f).height(10.dp), color = label) }
@@ -1827,21 +1881,35 @@ private fun RecentSkeleton() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Unit) {
+    val motion = rememberMotion()
     key(mixes.map { it.seed.track.id }) {
         HorizontalMultiBrowseCarousel(
             state = rememberCarouselState { mixes.size },
             preferredItemWidth = 220.dp,
             itemSpacing = 8.dp,
             contentPadding = PaddingValues(horizontal = 16.dp),
-            modifier = Modifier.fillMaxWidth().height(220.dp),
+            modifier = Modifier.fillMaxWidth().height(220.dp + STACK_PEEK),
         ) { index ->
             val mix = mixes[index]
+            val front = mix.seed.track.thumbnail
+            val rear = mix.picks.firstNotNullOfOrNull { pick -> pick.track.thumbnail.takeIf { it != front } }
+            if (rear != null) {
+                Box(Modifier.fillMaxWidth().height(60.dp).maskClip(StackEdge)) {
+                    Artwork(rear, 220.dp, Modifier.fillMaxSize(), shape = RectangleShape)
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.4f)))
+                }
+            }
             Box(
-                Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge)
+                Modifier.padding(top = STACK_PEEK).fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge)
                     .clickable(role = Role.Button) { open(mix.seed) }
                     .semantics { if (mix.seed.track.id == selected) stateDescription = "Open" },
             ) {
-                Artwork(mix.seed.track.thumbnail, 220.dp, Modifier.fillMaxSize(), shape = RectangleShape)
+                Artwork(
+                    front,
+                    220.dp,
+                    Modifier.fillMaxSize().pan { carouselItemDrawInfo.run { if (motion() && maxSize > 0f) 2f * size / maxSize - 1f else 0f } },
+                    shape = RectangleShape,
+                )
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
                 if (mix.seed.track.id == selected) Box(Modifier.fillMaxSize().border(4.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
@@ -1851,6 +1919,13 @@ private fun MixCarousel(mixes: List<Mix>, selected: String?, open: (Seed) -> Uni
             }
         }
     }
+}
+
+private val STACK_PEEK = 6.dp
+
+private object StackEdge : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rounded(RoundRect(size.width * 0.04f, 0f, size.width * 0.96f, size.height, CornerRadius(with(density) { 24.dp.toPx() })))
 }
 
 private data class WholeWords(val max: TextUnit, val min: TextUnit) : TextAutoSize {
@@ -1995,11 +2070,27 @@ private fun Logo() {
 }
 
 @Composable
-private fun TrackCard(track: Track, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun CardCover(url: String?, pan: () -> Float) {
+    Box(Modifier.size(144.dp).clip(artworkShape(144.dp))) { Artwork(url, 144.dp, Modifier.pan(pan), RectangleShape) }
+}
+
+private fun LazyListState.place(index: Int): Float {
+    val info = layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return 0f
+    return panAmount(item.offset + item.size / 2f, info.viewportStartOffset.toFloat(), info.viewportEndOffset.toFloat())
+}
+
+fun panAmount(center: Float, start: Float, end: Float): Float {
+    val half = (end - start) / 2f
+    return if (half <= 0f) 0f else ((start + half - center) / half).coerceIn(-1f, 1f)
+}
+
+@Composable
+private fun TrackCard(track: Track, pan: () -> Float, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier.width(144.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "Play", onClick = onClick).padding(bottom = 8.dp),
     ) {
-        Artwork(track.thumbnail, 144.dp)
+        CardCover(track.thumbnail, pan)
         CardText(track.title, track.artist)
     }
 }
@@ -2019,11 +2110,11 @@ private fun CardText(title: String, subtitle: String) {
 }
 
 @Composable
-private fun CollectionCard(collection: MusicCollection, onClick: () -> Unit) {
+private fun CollectionCard(collection: MusicCollection, pan: () -> Float, onClick: () -> Unit) {
     Column(
         Modifier.width(144.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(bottom = 8.dp),
     ) {
-        Artwork(collection.thumbnail, 144.dp)
+        CardCover(collection.thumbnail, pan)
         CardText(collection.title, collection.subtitle)
     }
 }
@@ -2049,16 +2140,33 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
     val downloads by model.downloads.collectAsStateWithLifecycle()
     val player by model.player.collectAsStateWithLifecycle()
     val grid = rememberLazyGridState()
-    val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 } }
+    val hero = heroHeight()
+    val motion = rememberMotion()
+    val covering = remember { SheetEdge() }
+    val covered by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || covering.top < covering.bar } }
     val bar by animateColorAsState(
-        if (scrolled) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
+        if (covered) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
         MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "artist bar",
     )
     val follow = @Composable { FollowIconButton(model, artist.toCollection(), "Following ${artist.name}. New releases download on Wi-Fi.", notify) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        HeroBackdrop(grid, hero) { ArtistPhoto(artist) }
         LazyVerticalGrid(PAGE, Modifier.fillMaxSize(), grid, contentPadding = listPadding()) {
-            full("header") { ArtistHero(artist) }
+            full("header") {
+                Column(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.fillMaxWidth().height(hero).onGloballyPositioned { covering.top = it.boundsInWindow().bottom })
+                    Text(
+                        artist.name,
+                        style = MaterialTheme.typography.displayMediumEmphasized,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp).semantics { heading() },
+                    )
+                }
+            }
             when (val current = state) {
                 Loadable.Idle, Loadable.Loading -> artistSkeleton()
                 is Loadable.Failed -> {
@@ -2085,8 +2193,9 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                     if (page.albums.isNotEmpty()) {
                         artistSection("Albums")
                         full("row-albums") {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                items(page.albums, key = { it.id }) { album -> CollectionCard(album) { open(album) } }
+                            val row = rememberLazyListState()
+                            LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                itemsIndexed(page.albums, key = { _, album -> album.id }) { index, album -> CollectionCard(album, { if (motion()) row.place(index) else 0f }) { open(album) } }
                             }
                         }
                     }
@@ -2094,21 +2203,11 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
             }
         }
         Row(
-            Modifier.fillMaxWidth().background(bar).windowInsetsPadding(WindowInsets.statusBars).height(64.dp).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().onGloballyPositioned { covering.bar = it.boundsInWindow().bottom }
+                .background(bar).windowInsetsPadding(WindowInsets.statusBars).height(64.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) {
-                val container by animateColorAsState(
-                    if (scrolled) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer,
-                    MaterialTheme.motionScheme.fastEffectsSpec(),
-                    label = "artist back",
-                )
-                WithTooltip("Back", below = true) {
-                    FilledTonalIconButton(onBack, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = container)) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), "Back")
-                    }
-                }
-            }
+            if (onBack != null) HeroButton(R.drawable.ic_arrow_back, "Back", covered, onClick = onBack)
         }
     }
 }
@@ -2170,33 +2269,86 @@ private fun FollowIconButton(model: MuzikViewModel, collection: MusicCollection,
     }
 }
 
+private val SHEET_CORNER = 28.dp
+private val SHEET_SHADOW = 16.dp
+private const val HERO_SHARE = 0.36f
+private const val HERO_DIM = 0.24f
+private const val HERO_SPEED = 0.5f
+
+private class SheetEdge {
+    var top by mutableFloatStateOf(Float.MAX_VALUE)
+    var bar by mutableFloatStateOf(0f)
+}
+
 @Composable
-private fun ArtistHero(artist: Artist) {
+private fun heroHeight(): Dp =
+    (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * HERO_SHARE).coerceAtLeast(200.dp)
+
+private fun LazyGridState.scrolled(limit: Float) =
+    if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset.toFloat().coerceAtMost(limit) else limit
+
+@Composable
+private fun HeroBackdrop(grid: LazyGridState, height: Dp, picture: @Composable () -> Unit) {
     val surface = MaterialTheme.colorScheme.surface
-    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val height = (if (artist.thumbnail == null) 320.dp else 400.dp).coerceAtMost(window * 0.6f)
-    Box(Modifier.fillMaxWidth().height(height)) {
-        if (artist.thumbnail != null) {
-            Artwork(artist.thumbnail, 400.dp, Modifier.fillMaxSize(), shape = RectangleShape)
-        } else {
-            Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer).windowInsetsPadding(WindowInsets.statusBars).padding(top = 32.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Box(Modifier.size(120.dp).background(MaterialTheme.colorScheme.primary, MaterialShapes.Cookie12Sided.toShape()), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_music_note), null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
+    val motion = rememberMotion()
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(
+        Modifier.fillMaxWidth().height(height + SHEET_CORNER)
+            .graphicsLayer { translationY = -grid.scrolled((height + SHEET_CORNER).toPx()) * if (motion()) HERO_SPEED else 1f }
+            .drawWithContent {
+                drawContent()
+                val limit = height.toPx()
+                drawRect(Color.Black.copy(alpha = HERO_DIM * grid.scrolled(limit) / limit))
+                val scrim = (statusBar + 24.dp).toPx()
+                drawRect(Brush.verticalGradient(listOf(surface.copy(alpha = 0.6f), surface.copy(alpha = 0f)), endY = scrim), size = Size(size.width, scrim))
+            },
+    ) { picture() }
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            val corner = SHEET_CORNER.toPx()
+            val top = height.toPx() - grid.scrolled(height.toPx() + corner)
+            val reach = SHEET_SHADOW.toPx()
+            val shadow = Color.Black.copy(alpha = 0.16f)
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, shadow), startY = top - reach, endY = top), Offset(0f, top - reach), Size(size.width, reach))
+            drawRect(shadow, Offset(0f, top), Size(size.width, corner))
+            val sheet = Size(size.width, size.height - top + corner)
+            drawRoundRect(lerp(surface, Color.White, 0.08f), Offset(0f, top), sheet, CornerRadius(corner))
+            drawRoundRect(surface, Offset(0f, top + 1.dp.toPx()), sheet, CornerRadius(corner))
+        },
+    )
+}
+
+@Composable
+private fun HeroButton(icon: Int, label: String, covered: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    val container by animateColorAsState(
+        if (covered) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer,
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "hero button",
+    )
+    WithTooltip(label, below = true) {
+        FilledTonalIconButton(
+            onClick,
+            enabled = enabled,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = container, disabledContainerColor = container),
+        ) {
+            Icon(painterResource(icon), label)
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to surface.copy(alpha = 0f), 0.75f to surface.copy(alpha = 0.6f), 1f to surface)))
-        Text(
-            artist.name,
-            style = MaterialTheme.typography.displayMediumEmphasized,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp).semantics { heading() },
-        )
+    }
+}
+
+@Composable
+private fun ArtistPhoto(artist: Artist) {
+    if (artist.thumbnail != null) {
+        Artwork(artist.thumbnail, 400.dp, Modifier.fillMaxSize(), shape = RectangleShape)
+        return
+    }
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer).windowInsetsPadding(WindowInsets.statusBars).padding(bottom = SHEET_CORNER),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(120.dp).background(MaterialTheme.colorScheme.primary, MaterialShapes.Cookie12Sided.toShape()), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_music_note), null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onPrimary)
+        }
     }
 }
 
@@ -2503,26 +2655,25 @@ private fun TrackListScreen(
         }
     }
     if (menu) {
+        RecedePage()
         ActionSheet(
+            title,
+            listOf(sheetAction("Remove all downloads", R.drawable.ic_delete, destructive = true) { removing = true }),
             onDismiss = { menu = false },
-            header = { SheetTitle(title) },
-            actions = listOf(SheetAction("Remove all downloads", R.drawable.ic_delete, destructive = true) { removing = true }),
+            summary = count(tracks.size, "song"),
+            icon = painterResource(R.drawable.ic_download_done),
         )
     }
     if (removing) {
-        AlertDialog(
-            onDismissRequest = { removing = false },
-            title = { Text("Remove all downloads?") },
-            text = { Text("This deletes ${count(tracks.size, "song")} from this phone. They stay in your liked songs and playlists.") },
-            confirmButton = {
-                TextButton({
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    removing = false
-                    model.removeDownloads(tracks)
-                }) { Text("Remove") }
-            },
-            dismissButton = { TextButton({ removing = false }) { Text("Cancel") } },
-        )
+        ConfirmDialog(
+            "Remove all downloads?",
+            "This deletes ${count(tracks.size, "song")} from this phone. They stay in your liked songs and playlists.",
+            "Remove",
+            { removing = false },
+        ) {
+            removing = false
+            model.removeDownloads(tracks)
+        }
     }
 }
 
@@ -2635,50 +2786,34 @@ private fun CollectionScreen(
     MaterialTheme(colorScheme = rememberArtworkScheme(collection.thumbnail)) {
         val scheme = MaterialTheme.colorScheme
         val grid = rememberLazyGridState()
-        var barBottom by remember { mutableFloatStateOf(0f) }
+        val hero = heroHeight()
+        val edge = remember { SheetEdge() }
         var titleBottom by remember { mutableFloatStateOf(Float.MAX_VALUE) }
         var playBottom by remember { mutableFloatStateOf(Float.MAX_VALUE) }
-        val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 } }
-        val titled by remember { derivedStateOf { titleBottom < barBottom } }
-        val played by remember { derivedStateOf { playBottom < barBottom } }
+        val covered by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || edge.top < edge.bar } }
+        val titled by remember { derivedStateOf { titleBottom < edge.bar } }
+        val played by remember { derivedStateOf { playBottom < edge.bar } }
         val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val pop = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
         val barColor by animateColorAsState(
-            if (scrolled) scheme.primaryContainer else scheme.primaryContainer.copy(alpha = 0f),
+            if (covered) scheme.primaryContainer else scheme.primaryContainer.copy(alpha = 0f),
             MaterialTheme.motionScheme.defaultEffectsSpec(),
             label = "bar color",
         )
         val barTitle = animateFloatAsState(if (titled) 1f else 0f, pop, label = "bar title")
         Box(Modifier.fillMaxSize().background(scheme.background)) {
+            HeroBackdrop(grid, hero) { Artwork(collection.thumbnail, 400.dp, Modifier.fillMaxSize(), shape = RectangleShape) }
             LazyVerticalGrid(PAGE, Modifier.fillMaxSize(), state = grid, contentPadding = listPadding()) {
                 full("header") {
                     val length = if (online) lengthLabel(tracks) else "${tracks.count { downloads[it.id] == DownloadState.DONE }} downloaded"
                     val songs = if (state is Loadable.Ready) listOfNotNull(count(tracks.size, "song"), length) else emptyList()
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.background)))
-                            .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top))
-                            .padding(top = TopAppBarDefaults.TopAppBarExpandedHeight),
-                    ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Spacer(Modifier.fillMaxWidth().height(hero).onGloballyPositioned { edge.top = it.boundsInWindow().bottom })
                         PageHeader(
                             collection.title,
                             (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · "),
                             Modifier.onGloballyPositioned { titleBottom = it.boundsInWindow().bottom },
-                        ) {
-                            Artwork(
-                                collection.thumbnail,
-                                240.dp,
-                                Modifier.graphicsLayer {
-                                    val y = if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset.toFloat() else Float.MAX_VALUE
-                                    val shrink = 1f - 0.3f * (y / 220.dp.toPx()).coerceIn(0f, 1f)
-                                    scaleX = shrink
-                                    scaleY = shrink
-                                    alpha = 1f - ((y - 90.dp.toPx()) / 130.dp.toPx()).coerceIn(0f, 1f)
-                                    translationY = minOf(y, 220.dp.toPx()) * 0.3f
-                                    transformOrigin = TransformOrigin(0.5f, 1f)
-                                },
-                            )
-                        }
+                        )
                     }
                 }
                 when (val current = state) {
@@ -2738,14 +2873,12 @@ private fun CollectionScreen(
                     )
                 },
                 navigationIcon = {
-                    if (onBack != null) WithTooltip("Back", below = true) { IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") } }
+                    if (onBack != null) HeroButton(R.drawable.ic_arrow_back, "Back", covered, onClick = onBack)
                 },
                 actions = {
                     AnimatedVisibility(!titled, enter = fadeIn(effects), exit = fadeOut(effects)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            WithTooltip("Add all to a playlist", below = true) {
-                                IconButton({ onAddAll(tracks) }, enabled = tracks.isNotEmpty()) { Icon(painterResource(R.drawable.ic_playlist_add), "Add all to a playlist") }
-                            }
+                            HeroButton(R.drawable.ic_playlist_add, "Add all to a playlist", covered, enabled = tracks.isNotEmpty()) { onAddAll(tracks) }
                             FollowButton(
                                 model,
                                 collection,
@@ -2768,7 +2901,7 @@ private fun CollectionScreen(
                     titleContentColor = scheme.onPrimaryContainer,
                     actionIconContentColor = scheme.onPrimaryContainer,
                 ),
-                modifier = Modifier.onGloballyPositioned { barBottom = it.boundsInWindow().bottom },
+                modifier = Modifier.onGloballyPositioned { edge.bar = it.boundsInWindow().bottom },
             )
         }
     }
@@ -2915,24 +3048,15 @@ private fun PlaylistEditor(name: String, tracks: List<Track>, onCancel: () -> Un
         renaming = false
     }
     if (discarding) {
-        AlertDialog(
-            onDismissRequest = { discarding = false },
-            title = { Text("Discard changes?") },
-            text = { Text("Your changes to $name are not saved.") },
-            confirmButton = {
-                TextButton({
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    discarding = false
-                    onCancel()
-                }) { Text("Discard") }
-            },
-            dismissButton = { TextButton({ discarding = false }) { Text("Keep editing") } },
-        )
+        ConfirmDialog("Discard changes?", "Your changes to $name are not saved.", "Discard", { discarding = false }, cancel = "Keep editing") {
+            discarding = false
+            onCancel()
+        }
     }
 }
 
 @Composable
-private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackActions, onBack: (() -> Unit)?, onDeleted: () -> Unit) {
+private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackActions, onBack: (() -> Unit)?, notify: (String) -> Unit, onDeleted: () -> Unit) {
     val tracks by remember(id) { model.playlistTracks(id) }.collectAsStateWithLifecycle(emptyList())
     val playlists by model.playlists.collectAsStateWithLifecycle()
     val liked by model.likedIds.collectAsStateWithLifecycle()
@@ -2941,6 +3065,7 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
     val name = playlists.find { it.id == id }?.name ?: "Playlist"
     var menu by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     if (editing) {
@@ -2972,35 +3097,36 @@ private fun PlaylistScreen(model: MuzikViewModel, id: Long, actions: TrackAction
         }
     }
     if (menu) {
+        RecedePage()
         ActionSheet(
-            onDismiss = { menu = false },
-            header = { SheetTitle(name) },
-            actions = listOfNotNull(
-                SheetAction("Edit playlist", R.drawable.ic_edit) { editing = true },
-                if (tracks.isNotEmpty()) {
-                    SheetAction("Download all", R.drawable.ic_download) {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        model.download(tracks)
-                    }
-                } else null,
-                SheetAction("Delete playlist", R.drawable.ic_delete, destructive = true) { deleting = true },
+            name,
+            listOf(
+                sheetAction("Rename", R.drawable.ic_edit) { renaming = true },
+                sheetAction("Edit playlist", R.drawable.ic_drag_handle) { editing = true },
+                sheetAction("Download all", R.drawable.ic_download, enabled = tracks.isNotEmpty()) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    model.download(tracks)
+                },
+                sheetAction("Delete playlist", R.drawable.ic_delete, destructive = true) { deleting = true },
             ),
+            onDismiss = { menu = false },
+            summary = listOfNotNull(count(tracks.size, "song"), lengthLabel(tracks)).joinToString(" · "),
+            icon = painterResource(R.drawable.ic_queue_music),
+            primary = listOf(sheetAction("Play next", R.drawable.ic_queue_play_next, enabled = tracks.isNotEmpty()) {
+                model.playNext(tracks)
+                notify("$name plays next")
+            }),
         )
     }
+    if (renaming) NameDialog("Rename playlist", name, "Save", { renaming = false }) {
+        model.renamePlaylist(id, it)
+        renaming = false
+    }
     if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text("Delete \"$name\"?") },
-            text = { Text("The songs stay in your liked songs and downloads.") },
-            confirmButton = {
-                TextButton({
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    deleting = false
-                    model.deletePlaylist(id)
-                    onDeleted()
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
-        )
+        ConfirmDialog("Delete \"$name\"?", "The songs stay in your liked songs and downloads.", "Delete", { deleting = false }) {
+            deleting = false
+            model.deletePlaylist(id)
+            onDeleted()
+        }
     }
 }

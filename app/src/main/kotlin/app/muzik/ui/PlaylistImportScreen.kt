@@ -20,7 +20,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -267,7 +269,7 @@ private fun ImportSources(link: String, onLinkChange: (String) -> Unit, error: S
             )
         }
         SourceCard(MaterialShapes.Clover4Leaf.toShape(), R.drawable.ic_playlist_add, "From a link", "YouTube or a public Spotify playlist") {
-            OutlinedTextField(
+            TextField(
                 value = link,
                 onValueChange = onLinkChange,
                 label = { Text("Playlist link") },
@@ -281,7 +283,8 @@ private fun ImportSources(link: String, onLinkChange: (String) -> Unit, error: S
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { onLoad() }),
-                shape = RoundedCornerShape(16.dp),
+                shape = TextFieldDefaults.roundedShape,
+                colors = inputColors(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -431,14 +434,17 @@ private fun FindSongSheet(model: MuzikViewModel, song: SongQuery, onDismiss: () 
     }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = LocalHapticFeedback.current
+    if (sheet.targetValue != SheetValue.Hidden) RecedePage()
     ModalBottomSheet(onDismiss, sheetState = sheet) {
         SheetTitle("Find a song")
-        OutlinedTextField(
+        TextField(
             value = query,
             onValueChange = { query = it.take(200) },
             label = { Text("Song and artist") },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
             singleLine = true,
+            shape = TextFieldDefaults.roundedShape,
+            colors = inputColors(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { submitted = query.trim() }),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

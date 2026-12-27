@@ -1,5 +1,18 @@
 package app.muzik.ui
 
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.SheetValue
+import app.kit.ui.SheetAction
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -31,12 +44,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import app.kit.ui.Skeleton
 import app.kit.ui.Bone
 import app.kit.ui.NameLimit
+import app.kit.ui.ConfirmDialog as KitConfirmDialog
 import app.kit.ui.NameDialog as KitNameDialog
 import androidx.compose.ui.res.stringResource
 import app.kit.ui.StatusMessage
@@ -277,7 +289,7 @@ private fun WhyCard(pick: Pick, artistPlays: suspend (String) -> Int) {
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Why you see this", style = MaterialTheme.typography.titleSmallEmphasized, modifier = Modifier.semantics { heading() })
@@ -286,7 +298,6 @@ private fun WhyCard(pick: Pick, artistPlays: suspend (String) -> Int) {
             else if (mixes.isNotEmpty()) WhyLine(R.drawable.ic_queue_music, "From your ${mixes.single()} mix")
             if (plays > 0) WhyLine(R.drawable.ic_history, "You played ${pick.track.artist} ${if (plays == 1) "once" else "$plays times"} this month")
             if (pick.newArtist) WhyLine(R.drawable.ic_music_note, "You haven't played ${pick.track.artist} yet")
-            WhyLine(R.drawable.ic_info, "Worked out on this phone. YouTube doesn't see your plays.")
         }
     }
 }
@@ -438,45 +449,47 @@ fun TrackRow(
         )
     }
     if (menu) {
-        ActionSheet(
+        SongSheet(
             onDismiss = { menu = false },
             header = {
                 TrackSheetHeader(track)
                 if (pick != null) WhyCard(pick, actions.artistPlays)
             },
+            primary = listOf(
+                sheetAction("Play next", R.drawable.ic_queue_play_next) { actions.onPlayNext(track) },
+                sheetAction("Queue", R.drawable.ic_add_to_queue) { actions.onEnqueue(track) },
+            ),
             actions = buildList {
                 add(actions.radioAction(track))
-                add(SheetAction("Play next", R.drawable.ic_queue_play_next) { actions.onPlayNext(track) })
-                add(SheetAction("Add to queue", R.drawable.ic_add_to_queue) { actions.onEnqueue(track) })
                 add(
-                    if (liked) SheetAction("Remove from liked songs", R.drawable.ic_favorite) {
+                    if (liked) sheetAction("Remove from liked songs", R.drawable.ic_favorite) {
                         haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
                         actions.onLike(track)
-                    } else SheetAction("Add to liked songs", R.drawable.ic_favorite_outline) {
+                    } else sheetAction("Add to liked songs", R.drawable.ic_favorite_outline) {
                         haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                         actions.onLike(track)
                     },
                 )
-                add(SheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
-                if (download == null) add(SheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
-                if (download == DownloadState.FAILED) add(SheetAction("Try download again", R.drawable.ic_download) { actions.onDownload(track) })
-                if (download == DownloadState.DONE) add(SheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
+                add(sheetAction("Add to playlist", R.drawable.ic_playlist_add) { actions.onAddToPlaylist(track) })
+                if (download == null) add(sheetAction("Download", R.drawable.ic_download) { actions.onDownload(track) })
+                if (download == DownloadState.FAILED) add(sheetAction("Try download again", R.drawable.ic_download) { actions.onDownload(track) })
+                if (download == DownloadState.DONE) add(sheetAction("Export song", R.drawable.ic_ios_share) { actions.onExport(track) })
                 if (download == DownloadState.DONE || download == DownloadState.QUEUED) {
-                    add(SheetAction("Remove download", R.drawable.ic_delete, destructive = true) {
+                    add(sheetAction("Remove download", R.drawable.ic_delete, destructive = true) {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         actions.onRemoveDownload(track)
                     })
                 }
-                if (onRemove != null) add(SheetAction(removeLabel, R.drawable.ic_remove, destructive = true) {
+                if (onRemove != null) add(sheetAction(removeLabel, R.drawable.ic_remove, destructive = true) {
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     onRemove()
                 })
                 if (pick != null) {
-                    add(SheetAction("Not interested", R.drawable.ic_remove, destructive = true) {
+                    add(sheetAction("Not interested", R.drawable.ic_remove, destructive = true) {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         actions.onNotInterested(track)
                     })
-                    add(SheetAction("Suggest less from ${track.artist}", R.drawable.ic_close, destructive = true) {
+                    add(sheetAction("Suggest less from ${track.artist}", R.drawable.ic_close, destructive = true) {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         actions.onSuggestLess(track)
                     })
@@ -487,6 +500,12 @@ fun TrackRow(
 }
 
 internal const val ANIMATION_FRAME_MS = 25L
+
+@Composable
+internal fun rememberMotion(): () -> Boolean {
+    val context = rememberCoroutineScope().coroutineContext
+    return remember(context) { { (context[MotionDurationScale]?.scaleFactor ?: 1f) > 0f } }
+}
 
 internal suspend fun awaitMotion(): Boolean {
     val scale = currentCoroutineContext()[MotionDurationScale] ?: return false
@@ -530,14 +549,52 @@ private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier, o
 
 private val BARS = listOf(0.011f to 0f, 0.017f to 1.3f, 0.013f to 2.4f)
 
-internal fun TrackActions.radioAction(track: Track) =
-    SheetAction(if (online) "Start radio" else "Start radio · Needs a connection", R.drawable.ic_radio, enabled = online) { onRadio(track) }
+class Recede {
+    var modals by mutableIntStateOf(0)
+    var page: LayoutCoordinates? = null
+}
 
-class SheetAction(val label: String, val icon: Int, val destructive: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
+val LocalRecede = staticCompositionLocalOf { Recede() }
+
+@Composable
+fun RecedePage() {
+    val recede = LocalRecede.current
+    DisposableEffect(recede) {
+        recede.modals++
+        onDispose { recede.modals-- }
+    }
+}
+
+private const val RECEDE_SCALE = 0.03f
+internal val RECEDE_CORNER = 28.dp
+
+internal fun GraphicsLayerScope.stepBack(amount: Float) {
+    scaleX = 1f - RECEDE_SCALE * amount
+    scaleY = scaleX
+}
+
+internal fun barElevation(dock: Float): Dp = lerp(6.dp, 3.dp, dock.coerceIn(0f, 1f))
+
+private val PAN_REACH = 5.dp
+private const val PAN_SCALE = 1.08f
+
+fun Modifier.pan(amount: () -> Float): Modifier = graphicsLayer {
+    translationX = amount() * PAN_REACH.toPx()
+    scaleX = PAN_SCALE
+    scaleY = PAN_SCALE
+}
+
+@Composable
+internal fun TrackActions.radioAction(track: Track) =
+    sheetAction("Start radio", R.drawable.ic_radio, summary = "Needs a connection".takeUnless { online }, enabled = online) { onRadio(track) }
+
+@Composable
+fun sheetAction(label: String, icon: Int, summary: String? = null, enabled: Boolean = true, destructive: Boolean = false, onClick: () -> Unit) =
+    SheetAction(label, painterResource(icon), summary, enabled, destructive, onClick)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActionSheet(onDismiss: () -> Unit, actions: List<SheetAction>, header: @Composable () -> Unit) {
+fun SongSheet(onDismiss: () -> Unit, actions: List<SheetAction>, primary: List<SheetAction> = emptyList(), header: @Composable () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf(false) }
@@ -547,39 +604,97 @@ fun ActionSheet(onDismiss: () -> Unit, actions: List<SheetAction>, header: @Comp
             scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); action.onClick() }
         }
     }
+    if (sheet.targetValue != SheetValue.Hidden) RecedePage()
     ModalBottomSheet(onDismiss, sheetState = sheet) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             header()
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            val (safe, destructive) = actions.partition { !it.destructive }
-            for (action in safe) SheetItem(action) { choose(action) }
-            if (destructive.isNotEmpty()) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                for (action in destructive) SheetItem(action) { choose(action) }
+            if (primary.isNotEmpty()) PrimaryActions(primary, choose)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (group in actions.partition { !it.destructive }.toList().filter { it.isNotEmpty() }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        group.forEachIndexed { index, action -> SheetRow(action, index, group.size) { choose(action) } }
+                    }
+                }
             }
-            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PrimaryActions(actions: List<SheetAction>, choose: (SheetAction) -> Unit) {
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            actions.forEachIndexed { index, action ->
+                PrimaryAction(action, index == 0, Modifier.fillMaxWidth(), remember { MutableInteractionSource() }) { choose(action) }
+            }
+        }
+        return
+    }
+    ButtonGroup(overflowIndicator = {}, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        actions.forEachIndexed { index, action ->
+            customItem(
+                buttonGroupContent = {
+                    val touch = remember { MutableInteractionSource() }
+                    PrimaryAction(action, index == 0, Modifier.weight(1f).animateWidth(touch), touch) { choose(action) }
+                },
+                menuContent = {},
+            )
         }
     }
 }
 
 @Composable
-private fun SheetItem(action: SheetAction, onClick: () -> Unit) {
-    val color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).alpha(if (action.enabled) 1f else 0.38f)
-            .clickable(enabled = action.enabled, role = Role.Button, onClick = onClick).padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+private fun PrimaryAction(action: SheetAction, filled: Boolean, modifier: Modifier, touch: MutableInteractionSource, onClick: () -> Unit) {
+    val height = ButtonDefaults.MediumContainerHeight
+    Button(
+        onClick,
+        ButtonDefaults.shapesFor(height),
+        modifier.heightIn(height),
+        action.enabled,
+        colors = if (filled) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+        contentPadding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true),
+        interactionSource = touch,
     ) {
-        Icon(painterResource(action.icon), null, tint = if (action.destructive) color else MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(action.label, style = MaterialTheme.typography.bodyLarge, color = color)
+        Icon(action.icon, null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+        Text(
+            action.label,
+            Modifier.padding(start = ButtonDefaults.iconSpacingFor(height)),
+            style = ButtonDefaults.textStyleFor(height),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
+}
+
+@Composable
+private fun SheetRow(action: SheetAction, index: Int, count: Int, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val content = if (action.destructive) scheme.error else scheme.onSurface
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        enabled = action.enabled,
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = scheme.surfaceContainer,
+            contentColor = content,
+            disabledContainerColor = scheme.surfaceContainer,
+        ),
+        leadingContent = {
+            Icon(action.icon, null, Modifier.size(20.dp).alpha(if (action.enabled) 1f else 0.38f), if (action.destructive) content else scheme.onSurfaceVariant)
+        },
+        supportingContent = action.summary?.let { { Text(it) } },
+        content = { Text(action.label) },
+    )
 }
 
 @Composable
 fun TrackSheetHeader(track: Track) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -631,6 +746,7 @@ fun lengthLabel(tracks: List<Track>): String? {
 @Composable
 fun NameDialog(title: String, initial: String = "", confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     val haptics = LocalHapticFeedback.current
+    RecedePage()
     KitNameDialog(
         title = title,
         label = "Name",
@@ -649,6 +765,29 @@ fun NameDialog(title: String, initial: String = "", confirm: String, onDismiss: 
 }
 
 @Composable
+fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () -> Unit, cancel: String = "Cancel", onConfirm: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    RecedePage()
+    KitConfirmDialog(
+        title = title,
+        text = text,
+        confirmLabel = confirm,
+        cancelLabel = cancel,
+        onConfirm = {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            onConfirm()
+        },
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+fun inputColors(): TextFieldColors {
+    val container = MaterialTheme.colorScheme.surfaceContainerLowest
+    return TextFieldDefaults.tonalColors().copy(focusedContainerColor = container, unfocusedContainerColor = container)
+}
+
+@Composable
 fun AddToPlaylistDialog(
     playlists: List<PlaylistSummary>,
     onDismiss: () -> Unit,
@@ -661,6 +800,7 @@ fun AddToPlaylistDialog(
         return
     }
     val haptics = LocalHapticFeedback.current
+    RecedePage()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add to playlist") },
