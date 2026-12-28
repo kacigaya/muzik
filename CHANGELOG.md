@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.8.1
+
+- While a page loads, its placeholder has the same layout as the page, so the content no longer jumps. You see this most in Search, on Home, and on mixes.
+- Recently played and Most played show at once on Home while the mixes load.
+- A new search opens at the top of its results.
+- On an artist page, the Follow bell works while the page loads.
+- The typing preview in Search no longer stays on the screen after you press Enter on a hardware keyboard.
+- Artists you play show faster in Search.
+
+Requires Android 8.0 or later. Install `muzik-2.8.1.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.8.0
 
 - On album and artist pages, the songs slide over a large picture.
