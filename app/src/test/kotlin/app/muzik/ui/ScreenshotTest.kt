@@ -228,14 +228,14 @@ abstract class ScreenshotCase {
 
     protected fun openSearch() = openTab("Search")
 
-    protected fun search(query: String = "harbor") {
+    protected fun search(query: String = "harbor", done: () -> Boolean = { model.search.results.value is Loadable.Ready }) {
         openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().run {
             performTextInput(query)
             performImeAction()
         }
-        compose.waitUntil(5_000) { model.search.results.value is Loadable.Ready }
+        compose.waitUntil(5_000) { done() }
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
     }
 
@@ -697,9 +697,7 @@ class ScreenshotTest : ScreenshotCase() {
     fun searchLoading() {
         model.searchMusic = { awaitCancellation() }
         show()
-        openSearch()
-        model.search.submit("harbor")
-        compose.waitUntil(5_000) { model.search.results.value == Loadable.Loading }
+        search { model.search.results.value == Loadable.Loading }
         compose.onNodeWithContentDescription("See all songs").assertIsNotEnabled()
         capture("search_loading")
     }
