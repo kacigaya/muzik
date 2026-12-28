@@ -541,7 +541,7 @@ class ScreenshotTest : ScreenshotCase() {
         show()
         search { model.search.results.value == Loadable.Loading }
         compose.onNodeWithContentDescription("See all songs").assertIsNotEnabled()
-        capture("search_loading")
+        capture("search/search_loading")
     }
 
     @Test
@@ -554,7 +554,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().performTextInput("harbor")
         awaitRoom { model.search.preview.value.library is Loadable.Ready }
-        capture("search_preview_loading")
+        capture("search/search_preview_loading")
     }
 
     @Test
@@ -577,7 +577,7 @@ class ScreenshotTest : ScreenshotCase() {
         model.refreshSuggestions()
         compose.onNodeWithText("Mix · Your last song").performSemanticsAction(SemanticsActions.OnClick)
         awaitRoom { model.mix.value == Loadable.Loading }
-        capture("mix_loading")
+        capture("home/mix_loading")
     }
 
     @Test
@@ -588,7 +588,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithContentDescription("Import playlist").performClick()
         model.imports.loadLink("https://www.youtube.com/playlist?list=PLplaylist000001")
         compose.waitUntil(5_000) { model.imports.review.value == Loadable.Loading }
-        capture("import_loading")
+        capture("library/import_loading")
     }
 
     @Test
@@ -599,7 +599,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Morning Light").performClick()
         compose.onNodeWithText("Lyrics").performClick()
         compose.waitUntil(5_000) { model.lyrics.value == Loadable.Loading }
-        capture("lyrics_loading", wholeScreen = true)
+        capture("player/lyrics_loading", wholeScreen = true)
     }
 
     @Test
