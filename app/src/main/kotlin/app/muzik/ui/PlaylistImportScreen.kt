@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
@@ -42,7 +43,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import app.muzik.data.Track
 import app.muzik.data.SongQuery
-import app.kit.ui.LoadingPane
+import app.kit.ui.Bone
+import app.kit.ui.Skeleton
+import app.kit.ui.TextBone
 import androidx.compose.ui.res.stringResource
 import app.muzik.R
 import androidx.compose.ui.text.style.TextOverflow
@@ -159,19 +162,19 @@ internal fun PlaylistImportScreen(model: MuzikViewModel, onBack: (() -> Unit)?, 
                 Loadable.Loading -> {
                     item { ImportProgressCard(progress, model.imports::reset) }
                     val found = progress?.found.orEmpty()
-                    if (found.isNotEmpty()) {
-                        item { ImportSection("Found so far") }
-                        itemsIndexed(found) { index, track ->
-                            SegmentedListItem(
-                                shapes = ListItemDefaults.segmentedShapes(index, found.size),
-                                colors = segmentColors(),
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
-                                leadingContent = { Artwork(track.thumbnail, 56.dp) },
-                                supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            ) { Text(track.title, style = MaterialTheme.typography.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        }
+                    val pending = (progress?.run { total - done } ?: 3).coerceIn(0, 3)
+                    val rows = found.size + pending
+                    item { if (progress != null) ImportSection("Found so far") else Spacer(Modifier.height(16.dp)) }
+                    itemsIndexed(found) { index, track ->
+                        SegmentedListItem(
+                            shapes = ListItemDefaults.segmentedShapes(index, rows),
+                            colors = segmentColors(),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
+                            leadingContent = { Artwork(track.thumbnail, 56.dp) },
+                            supportingContent = { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        ) { Text(track.title, style = MaterialTheme.typography.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
-                    item { TrackSkeleton(3, Modifier.padding(top = 8.dp)) }
+                    if (pending > 0) item(key = "found-loading") { ImportSkeleton(found.size, pending) }
                 }
                 is Loadable.Ready -> {
                     val matches = value.value.matches
@@ -365,6 +368,23 @@ private fun ImportProgressCard(progress: ImportProgress?, onCancel: () -> Unit) 
 }
 
 @Composable
+private fun ImportSkeleton(start: Int, count: Int) {
+    Skeleton(stringResource(R.string.loading)) {
+        Column {
+            repeat(count) { index ->
+                SegmentedListItem(
+                    shapes = ListItemDefaults.segmentedShapes(start + index, start + count),
+                    colors = segmentColors(),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
+                    leadingContent = { Bone(Modifier.size(56.dp), artworkShape(56.dp)) },
+                    supportingContent = { TextBone(LocalTextStyle.current, Modifier.fillMaxWidth(0.4f)) },
+                ) { TextBone(MaterialTheme.typography.rowTitle, Modifier.fillMaxWidth(BONE_WIDTHS[index])) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun NoMatchRow(match: ImportMatch, position: Int, count: Int, enabled: Boolean, onFind: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val title = match.song.title.ifBlank { "Missing title" }
@@ -450,7 +470,7 @@ private fun FindSongSheet(model: MuzikViewModel, song: SongQuery, onDismiss: () 
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
         when (val state = results) {
-            Loadable.Idle, Loadable.Loading -> LoadingPane(stringResource(R.string.loading))
+            Loadable.Idle, Loadable.Loading -> TrackSkeleton(6)
             is Loadable.Failed -> Message(state.message, "Try again") { attempt++ }
             is Loadable.Ready -> if (state.value.isEmpty()) Message("No songs found. Try other words.") else LazyColumn {
                 items(state.value, key = { it.id }) { track ->

@@ -228,7 +228,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.util.lerp
 import androidx.graphics.shapes.Morph
 import app.kit.ui.Skeleton
-import app.kit.ui.Bone
+import app.kit.ui.TextBone
 import androidx.compose.ui.res.stringResource
 import app.kit.theme.KitEasing
 import app.muzik.R
@@ -1811,8 +1811,10 @@ private fun lyricFill(fill: Float, sung: Color, rest: Color): Brush {
 private fun LyricsSkeleton() {
     val color = LocalContentColor.current.copy(alpha = 0.14f)
     Skeleton(stringResource(R.string.loading), Modifier.fillMaxWidth().padding(24.dp)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            for (width in listOf(0.72f, 0.5f, 0.84f, 0.6f, 0.42f, 0.68f)) Bone(Modifier.fillMaxWidth(width).height(20.dp), color = color)
+        Column(Modifier.fillMaxWidth()) {
+            for (width in listOf(0.72f, 0.5f, 0.84f, 0.6f, 0.42f, 0.68f, 0.54f, 0.76f)) {
+                TextBone(MaterialTheme.typography.headlineSmallEmphasized, Modifier.padding(vertical = 8.dp).fillMaxWidth(width), color)
+            }
         }
     }
 }

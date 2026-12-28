@@ -26,12 +26,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kit.ui.Bone
+import app.kit.ui.Skeleton
 import app.muzik.R
 import app.muzik.data.Artist
 import app.muzik.data.DownloadState
@@ -84,6 +87,7 @@ internal fun SearchPreview(
     val preview = loaded.takeIf { it.query == query } ?: SearchPreviewState(
         query, library = Loadable.Loading, songs = Loadable.Loading, albums = Loadable.Loading, artists = Loadable.Loading,
     )
+    LaunchedEffect(loaded.query) { if (loaded.query != query) model.search.suggest(query) }
     val library = (preview.library as? Loadable.Ready)?.value.orEmpty()
     val online = (preview.songs as? Loadable.Ready)?.value.orEmpty()
     val songs = online.distinctBy { it.id }.filter { song -> library.none { it.id == song.id } }.take(3)
@@ -165,7 +169,7 @@ internal fun SearchPreview(
                                     coverShape = CircleShape, actionLabel = "Open artist",
                                 ) { openArtist(artist) }
                             } else if (artistPending) {
-                                PreviewSkeleton(rowHeight)
+                                PreviewSkeleton(rowHeight, CircleShape)
                             }
                         }
                     }
@@ -260,16 +264,20 @@ private fun MusicPreviewRow(
 }
 
 @Composable
-private fun PreviewSkeleton(height: Dp) {
-    Row(
-        Modifier.fillMaxWidth().height(height).padding(horizontal = 12.dp).clearAndSetSemantics {},
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.small))
-        Column(Modifier.widthIn(max = 136.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Bone(Modifier.fillMaxWidth(1f).height(12.dp))
-            Bone(Modifier.fillMaxWidth(0.7f).height(8.dp))
+private fun PreviewSkeleton(height: Dp, coverShape: Shape = artworkShape(40.dp)) {
+    Box(Modifier.clearAndSetSemantics {}) {
+        Skeleton(stringResource(R.string.loading)) {
+            Row(
+                Modifier.fillMaxWidth().height(height).padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Bone(Modifier.size(40.dp), coverShape)
+                Column(Modifier.widthIn(max = 136.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Bone(Modifier.fillMaxWidth().height(14.dp))
+                    Bone(Modifier.fillMaxWidth(0.7f).height(10.dp))
+                }
+            }
         }
     }
 }

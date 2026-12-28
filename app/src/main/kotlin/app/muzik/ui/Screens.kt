@@ -240,7 +240,6 @@ import app.kit.ui.Skeleton
 import app.kit.ui.BackCardPage
 import app.kit.ui.BackCardTransform
 import app.kit.ui.rememberBackCard
-import app.kit.ui.LoadingPane
 import app.kit.ui.ActionSheet
 import app.kit.ui.Bone
 import androidx.compose.ui.res.stringResource
@@ -1088,7 +1087,7 @@ private fun SearchResultList(
     LazyVerticalGrid(GRID, modifier.fillMaxSize(), contentPadding = listPadding()) {
         when (search) {
             Loadable.Idle -> Unit
-            Loadable.Loading -> full("loading") { TrackSkeleton(6, Modifier.padding(top = 8.dp)) }
+            Loadable.Loading -> searchSkeleton()
             is Loadable.Failed -> {
                 full("failed") { SearchFailed(search.message) { model.search.submit(query) } }
                 if (downloadMatches.isNotEmpty()) {
@@ -1115,23 +1114,7 @@ private fun SearchResultList(
                     return@LazyVerticalGrid
                 }
                 full("filters") {
-                    val haptics = LocalHapticFeedback.current
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SearchFilter.entries.filter { it == SearchFilter.All || (counts[it] ?: 0) > 0 }.forEach { option ->
-                            ToggleButton(
-                                checked = filter == option,
-                                onCheckedChange = {
-                                    if (filter != option) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    onFilter(option)
-                                },
-                                contentPadding = ButtonDefaults.SmallContentPadding,
-                                modifier = Modifier.heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
-                            ) { Text(option.label) }
-                        }
-                    }
+                    SearchFilters(SearchFilter.entries.filter { it == SearchFilter.All || (counts[it] ?: 0) > 0 }, filter, onFilter = onFilter)
                 }
                 when (filter) {
                     SearchFilter.All -> {
@@ -1218,7 +1201,63 @@ private fun SearchResultList(
     }
 }
 
-private fun LazyGridScope.searchSection(title: String, more: Boolean, onMore: () -> Unit) = full("title-$title") {
+@Composable
+private fun SearchFilters(options: List<SearchFilter>, selected: SearchFilter, loading: Boolean = false, onFilter: (SearchFilter) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val face = if (loading) Modifier.boneFace(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { option ->
+            ToggleButton(
+                checked = selected == option,
+                onCheckedChange = {
+                    if (selected != option) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onFilter(option)
+                },
+                enabled = !loading,
+                contentPadding = ButtonDefaults.SmallContentPadding,
+                modifier = Modifier.heightIn(40.dp, 40.dp * LocalDensity.current.fontScale).then(face),
+            ) { Text(option.label) }
+        }
+    }
+}
+
+private fun LazyGridScope.searchSkeleton() {
+    full("filters-loading") {
+        Skeleton(stringResource(R.string.loading)) { SearchFilters(SearchFilter.entries, SearchFilter.All, loading = true) {} }
+    }
+    full("top-loading") { TopResultSkeleton() }
+    searchSection("Songs", more = true, enabled = false) {}
+    full("songs-loading") { SongSkeleton(TOP_SONG_BONES.take(4)) }
+    searchSection("Albums", more = true, enabled = false) {}
+    full("albums-loading") { CarouselSkeleton(8, 196.dp, 12.dp, MaterialTheme.typography.titleMediumEmphasized) }
+}
+
+@Composable
+private fun TopResultSkeleton() {
+    Skeleton(stringResource(R.string.loading)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(32.dp))
+                .padding(top = 20.dp, bottom = 4.dp),
+        ) {
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Bone(Modifier.size(96.dp), RoundedCornerShape(20.dp))
+                Column(Modifier.weight(1f)) {
+                    BoneLine(MaterialTheme.typography.labelLarge) { Bone(Modifier.fillMaxWidth(0.5f).height(12.dp)) }
+                    BoneLine(MaterialTheme.typography.headlineMediumEmphasized) { Bone(Modifier.fillMaxWidth(0.8f).height(24.dp)) }
+                }
+            }
+            Row(Modifier.align(Alignment.CenterHorizontally).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(2) { Bone(Modifier.weight(1f, fill = false).size(136.dp, ButtonDefaults.MediumContainerHeight)) }
+            }
+        }
+    }
+}
+
+private fun LazyGridScope.searchSection(title: String, more: Boolean, enabled: Boolean = true, onMore: () -> Unit) = full("title-$title") {
     val haptics = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
@@ -1226,7 +1265,7 @@ private fun LazyGridScope.searchSection(title: String, more: Boolean, onMore: ()
             TextButton({
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onMore()
-            }, Modifier.semantics { contentDescription = "See all ${title.lowercase()}" }) { Text("See all") }
+            }, Modifier.semantics { contentDescription = "See all ${title.lowercase()}" }, enabled) { Text("See all") }
         }
     }
 }
@@ -1556,10 +1595,6 @@ private fun HomeScreen(
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     Screen("", null, leading = { Logo() }, contentScroll = bar) { modifier ->
-        if (!historyLoaded) {
-            Box(modifier.padding(listPadding()), contentAlignment = Alignment.Center) { LoadingPane(stringResource(R.string.loading)) }
-            return@Screen
-        }
         if (!online) {
             OfflineHome(model, modifier.nestedScroll(bar.nestedScrollConnection), openDownloads, openCollection)
             return@Screen
@@ -1573,16 +1608,12 @@ private fun HomeScreen(
             indicator = { PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter)) },
         ) {
             LazyVerticalGrid(GRID, Modifier.fillMaxSize().nestedScroll(bar.nestedScrollConnection), contentPadding = listPadding()) {
-                if (recent.isEmpty()) {
+                if (historyLoaded && recent.isEmpty()) {
                     full("empty") { FirstStart(onSearch, onImport, onRestore) }
                     return@LazyVerticalGrid
                 }
-                if (suggestions == Loadable.Idle || suggestions == Loadable.Loading) {
-                    homeSkeleton()
-                    return@LazyVerticalGrid
-                }
                 when (val state = suggestions) {
-                    Loadable.Idle, Loadable.Loading -> Unit
+                    Loadable.Idle, Loadable.Loading -> homeSkeleton()
                     is Loadable.Failed -> {
                         sectionTitle("Suggested for you", "title-suggestions-failed")
                         full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }
@@ -1623,7 +1654,7 @@ private fun HomeScreen(
                     }
                 }
                 sectionTitle("Recently played")
-                full("row-recent") {
+                if (!historyLoaded) full("recent-loading") { RecentSkeleton() } else full("row-recent") {
                     DisposableEffect(recentCards) {
                         if (recentRow.firstVisibleItemIndex == 0) recentRow.requestScrollToItem(0)
                         onDispose {}
@@ -1753,8 +1784,8 @@ private fun SuggestedTitle(action: @Composable (compact: Boolean) -> Unit) {
 }
 
 private fun LazyGridScope.homeSkeleton() {
-    sectionTitle("Your mixes", "title-mixes-loading")
-    full("mixes-loading") { MixSkeleton() }
+    sectionTitle("Your mixes")
+    full("mixes-loading") { CarouselSkeleton(MIX_TARGET, 220.dp, 16.dp, MaterialTheme.typography.titleLargeEmphasized, STACK_PEEK) }
     full("title-suggestions-loading") {
         SuggestedTitle { compact ->
             val width = if (compact) 40.dp else 112.dp
@@ -1766,8 +1797,6 @@ private fun LazyGridScope.homeSkeleton() {
         }
     }
     full("suggestions-loading") { PickSkeleton() }
-    sectionTitle("Recently played", "title-recent-loading")
-    full("recent-loading") { RecentSkeleton() }
 }
 
 @Composable
@@ -1780,20 +1809,20 @@ private fun BoneLine(style: TextStyle, bone: @Composable () -> Unit = {}) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MixSkeleton() {
+private fun CarouselSkeleton(count: Int, size: Dp, inset: Dp, title: TextStyle, peek: Dp = 0.dp) {
     val label = MaterialTheme.colorScheme.surfaceContainerLow
     Skeleton(stringResource(R.string.loading)) {
         HorizontalMultiBrowseCarousel(
-            state = rememberCarouselState { MIX_TARGET },
-            preferredItemWidth = 220.dp,
+            state = rememberCarouselState { count },
+            preferredItemWidth = size,
             itemSpacing = 8.dp,
             contentPadding = PaddingValues(horizontal = 16.dp),
             userScrollEnabled = false,
-            modifier = Modifier.fillMaxWidth().height(220.dp + STACK_PEEK),
+            modifier = Modifier.fillMaxWidth().height(size + peek),
         ) {
-            Box(Modifier.padding(top = STACK_PEEK).fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    BoneLine(MaterialTheme.typography.titleLargeEmphasized) { Bone(Modifier.fillMaxWidth(0.7f).height(18.dp), color = label) }
+            Box(Modifier.padding(top = peek).fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                Column(Modifier.align(Alignment.BottomStart).padding(inset)) {
+                    BoneLine(title) { Bone(Modifier.fillMaxWidth(0.7f).height(18.dp), color = label) }
                     BoneLine(MaterialTheme.typography.bodySmall) { Bone(Modifier.fillMaxWidth(0.45f).height(10.dp), color = label) }
                 }
             }
@@ -1812,7 +1841,7 @@ private fun SongSkeleton(widths: List<Float>, numbered: Boolean = false) {
                 ListItem(
                     headlineContent = { BoneLine(MaterialTheme.typography.titleMedium) { Bone(Modifier.fillMaxWidth(width).height(16.dp), color = bone) } },
                     supportingContent = {
-                        BoneLine(LocalTextStyle.current) { Bone(Modifier.fillMaxWidth(0.5f).height(12.dp), color = bone) }
+                        BoneLine(LocalTextStyle.current) { Bone(Modifier.fillMaxWidth(if (numbered) 0.14f else 0.5f).height(12.dp), color = bone) }
                     },
                     leadingContent = {
                         if (numbered) {
@@ -1862,9 +1891,9 @@ private val PICK_CHIP_BONES = listOf(0.62f, 0.5f, 0.34f)
 @Composable
 private fun RecentSkeleton() {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    Skeleton(stringResource(R.string.loading), Modifier.padding(horizontal = 16.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            repeat(3) {
+    Skeleton(stringResource(R.string.loading)) {
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), userScrollEnabled = false) {
+            items(8) {
                 Column(Modifier.width(144.dp).padding(bottom = 8.dp)) {
                     Box(Modifier.size(144.dp).background(bone, artworkShape(144.dp)))
                     Column(Modifier.padding(top = 8.dp)) {
@@ -1986,7 +2015,7 @@ private fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions, 
                         modifier = Modifier.padding(top = 20.dp).semantics { heading() },
                     )
                     Text(
-                        listOfNotNull("Built from ${seed.track.title} by ${seed.track.artist}", mix?.let { count(it.picks.size, "song") }).joinToString("\n"),
+                        "Built from ${seed.track.title} by ${seed.track.artist}\n${mix?.let { count(it.picks.size, "song") } ?: " "}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -1997,7 +2026,13 @@ private fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions, 
             val failed = state as? Loadable.Failed
             when {
                 failed != null -> full("failed") { Message(failed.message, "Try again") { model.openMix(seed) } }
-                mix == null -> full("loading") { TrackSkeleton(5) }
+                mix == null -> {
+                    full("actions-loading") {
+                        PlayButtons({}, {}, loading = true) { PlayExtra(R.drawable.ic_playlist_add, "Save as playlist", enabled = false) {} }
+                    }
+                    sectionTitle("Up next in this mix")
+                    full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
+                }
                 else -> {
                     full("actions") {
                         PlayButtons(onPlay = { model.play(tracks, source = PlaySource.MIX) }, onShuffle = { model.play(tracks.shuffled(), source = PlaySource.MIX) }, enabled = tracks.isNotEmpty()) {
@@ -2168,7 +2203,7 @@ private fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackAc
                 }
             }
             when (val current = state) {
-                Loadable.Idle, Loadable.Loading -> artistSkeleton()
+                Loadable.Idle, Loadable.Loading -> artistSkeleton(follow)
                 is Loadable.Failed -> {
                     full("actions") { PlayButtons({}, {}, enabled = false, extra = follow) }
                     full("failed") { Message(current.message, "Try again") { model.openArtist(artist) } }
@@ -2360,10 +2395,8 @@ private fun LazyGridScope.artistSection(title: String, top: Dp = 20.dp) = full("
     )
 }
 
-private fun LazyGridScope.artistSkeleton() {
-    full("actions-loading") {
-        PlayButtons({}, {}, loading = true) { PlayExtra(R.drawable.ic_notifications_outline, "Follow", enabled = false) {} }
-    }
+private fun LazyGridScope.artistSkeleton(follow: @Composable () -> Unit) {
+    full("actions-loading") { PlayButtons({}, {}, loading = true, extra = follow) }
     artistSection("Top songs", top = 8.dp)
     full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
     artistSection("Albums")
@@ -2719,6 +2752,8 @@ private fun PlayButton(onPlay: () -> Unit, modifier: Modifier = Modifier, enable
     }
 }
 
+private fun Modifier.boneFace(color: Color) = drawWithContent { drawRoundRect(color, cornerRadius = CornerRadius(size.height / 2)) }
+
 @Composable
 private fun PlayButtons(
     onPlay: () -> Unit,
@@ -2727,10 +2762,7 @@ private fun PlayButtons(
     loading: Boolean = false,
     extra: @Composable () -> Unit = {},
 ) {
-    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    val face = Modifier.drawWithContent {
-        if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
-    }
+    val face = if (loading) Modifier.boneFace(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier
     val buttons = @Composable {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
@@ -2811,7 +2843,7 @@ private fun CollectionScreen(
                         Spacer(Modifier.fillMaxWidth().height(hero).onGloballyPositioned { edge.top = it.boundsInWindow().bottom })
                         PageHeader(
                             collection.title,
-                            (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · "),
+                            (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · ").ifEmpty { " " },
                             Modifier.onGloballyPositioned { titleBottom = it.boundsInWindow().bottom },
                         )
                     }
