@@ -45,14 +45,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kit.ui.LoadingPane
 import app.muzik.R
 import app.muzik.data.model.MusicCollection
 import app.muzik.data.model.PlaySource
@@ -63,6 +61,7 @@ import app.muzik.ui.components.artwork.TrackCard
 import app.muzik.ui.components.artwork.place
 import app.muzik.ui.components.layout.GRID
 import app.muzik.ui.components.layout.Message
+import app.muzik.ui.components.layout.RecentSkeleton
 import app.muzik.ui.components.layout.Screen
 import app.muzik.ui.components.layout.WithTooltip
 import app.muzik.ui.components.layout.full
@@ -104,10 +103,6 @@ internal fun HomeScreen(
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     Screen("", null, leading = { Logo() }, contentScroll = bar) { modifier ->
-        if (!historyLoaded) {
-            Box(modifier.padding(listPadding()), contentAlignment = Alignment.Center) { LoadingPane(stringResource(R.string.loading)) }
-            return@Screen
-        }
         if (!online) {
             OfflineHome(model, modifier.nestedScroll(bar.nestedScrollConnection), openDownloads, openCollection)
             return@Screen
@@ -121,15 +116,12 @@ internal fun HomeScreen(
             indicator = { PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter)) },
         ) {
             LazyVerticalGrid(GRID, Modifier.fillMaxSize().nestedScroll(bar.nestedScrollConnection), contentPadding = listPadding()) {
-                if (recent.isEmpty()) {
+                if (historyLoaded && recent.isEmpty()) {
                     full("empty") { FirstStart(onSearch, onImport, onRestore) }
                     return@LazyVerticalGrid
                 }
                 when (val state = suggestions) {
-                    Loadable.Idle, Loadable.Loading -> {
-                        homeSkeleton()
-                        return@LazyVerticalGrid
-                    }
+                    Loadable.Idle, Loadable.Loading -> homeSkeleton()
                     is Loadable.Failed -> {
                         sectionTitle("Suggested for you", "title-suggestions-failed")
                         full("suggestions-failed") { Message(state.message, "Try again") { model.loadSuggestions(recent) } }
@@ -170,7 +162,7 @@ internal fun HomeScreen(
                     }
                 }
                 sectionTitle("Recently played")
-                full("row-recent") {
+                if (!historyLoaded) full("recent-loading") { RecentSkeleton() } else full("row-recent") {
                     DisposableEffect(recentCards) {
                         if (recentRow.firstVisibleItemIndex == 0) recentRow.requestScrollToItem(0)
                         onDispose {}

@@ -68,7 +68,6 @@ import app.muzik.ui.components.layout.full
 import app.muzik.ui.components.layout.listPadding
 import app.muzik.ui.components.motion.rememberMotion
 import app.muzik.ui.components.tracks.PlayButtons
-import app.muzik.ui.components.tracks.PlayExtra
 import app.muzik.ui.components.tracks.SongGroup
 import app.muzik.ui.components.tracks.TrackActions
 
@@ -110,7 +109,7 @@ internal fun ArtistScreen(model: MuzikViewModel, artist: Artist, actions: TrackA
                 }
             }
             when (val current = state) {
-                Loadable.Idle, Loadable.Loading -> artistSkeleton()
+                Loadable.Idle, Loadable.Loading -> artistSkeleton(follow)
                 is Loadable.Failed -> {
                     full("actions") { PlayButtons({}, {}, enabled = false, extra = follow) }
                     full("failed") { Message(current.message, "Try again") { model.openArtist(artist) } }
@@ -178,10 +177,8 @@ private fun LazyGridScope.artistSection(title: String, top: Dp = 20.dp) = full("
     )
 }
 
-private fun LazyGridScope.artistSkeleton() {
-    full("actions-loading") {
-        PlayButtons({}, {}, loading = true) { PlayExtra(R.drawable.ic_notifications_outline, "Follow", enabled = false) {} }
-    }
+private fun LazyGridScope.artistSkeleton(follow: @Composable () -> Unit) {
+    full("actions-loading") { PlayButtons({}, {}, loading = true, extra = follow) }
     artistSection("Top songs", top = 8.dp)
     full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
     artistSection("Albums")

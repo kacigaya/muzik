@@ -13,13 +13,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,8 +47,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kit.ui.Bone
 import app.kit.ui.Skeleton
+import app.kit.ui.TextBone
 import app.muzik.R
 import app.muzik.data.remote.currentLine
 import app.muzik.data.remote.romanize
@@ -178,8 +176,10 @@ private fun lyricFill(fill: Float, sung: Color, rest: Color): Brush {
 private fun LyricsSkeleton() {
     val color = LocalContentColor.current.copy(alpha = 0.14f)
     Skeleton(stringResource(R.string.loading), Modifier.fillMaxWidth().padding(24.dp)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            for (width in listOf(0.72f, 0.5f, 0.84f, 0.6f, 0.42f, 0.68f)) Bone(Modifier.fillMaxWidth(width).height(20.dp), color = color)
+        Column(Modifier.fillMaxWidth()) {
+            for (width in listOf(0.72f, 0.5f, 0.84f, 0.6f, 0.42f, 0.68f, 0.54f, 0.76f)) {
+                TextBone(MaterialTheme.typography.headlineSmallEmphasized, Modifier.padding(vertical = 8.dp).fillMaxWidth(width), color)
+            }
         }
     }
 }

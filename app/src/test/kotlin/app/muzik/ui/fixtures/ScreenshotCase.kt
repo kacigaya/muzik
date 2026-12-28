@@ -47,6 +47,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertTrue
@@ -87,6 +88,7 @@ abstract class ScreenshotCase {
     protected lateinit var model: MuzikViewModel
     protected var dark by mutableStateOf(false)
     private lateinit var navigation: NavigationEventDispatcher
+    private val homeShown = CompletableDeferred<Unit>()
 
     @Before
     fun setUp() {
@@ -110,7 +112,10 @@ abstract class ScreenshotCase {
             findLyrics = { sampleLyrics }
             artistPage = { ArtistPage(tracks.take(2), listOf(album)) }
             relatedTracks = { tracks.drop(2) }
-            nextDraw = { null }
+            nextDraw = {
+                homeShown.await()
+                null
+            }
         }.keepFlowsActive()
 
     protected fun show(overlay: @Composable () -> Unit = {}) {
@@ -125,6 +130,8 @@ abstract class ScreenshotCase {
             }
         }
         awaitRoom { model.historyLoaded.value }
+        compose.waitForIdle()
+        homeShown.complete(Unit)
     }
 
     protected fun backGesture(vararg steps: Float): DirectNavigationEventInput {
@@ -159,14 +166,14 @@ abstract class ScreenshotCase {
 
     protected fun openSearch() = openTab("Search")
 
-    protected fun search(query: String = "harbor") {
+    protected fun search(query: String = "harbor", done: () -> Boolean = { model.search.results.value is Loadable.Ready }) {
         openSearch()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().run {
             performTextInput(query)
             performImeAction()
         }
-        compose.waitUntil(5_000) { model.search.results.value is Loadable.Ready }
+        compose.waitUntil(5_000) { done() }
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
     }
 

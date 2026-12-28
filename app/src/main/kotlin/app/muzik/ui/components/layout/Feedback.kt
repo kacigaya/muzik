@@ -24,7 +24,7 @@ import app.muzik.ui.components.artwork.artworkShape
 @Composable
 fun Message(text: String, action: String? = null, onAction: () -> Unit = {}) = StatusMessage(text, actionLabel = action, onAction = onAction)
 
-private val BONE_WIDTHS = listOf(0.62f, 0.48f, 0.7f, 0.54f, 0.66f, 0.44f)
+internal val BONE_WIDTHS = listOf(0.62f, 0.48f, 0.7f, 0.54f, 0.66f, 0.44f)
 
 @Composable
 fun TrackSkeleton(count: Int, modifier: Modifier = Modifier) {

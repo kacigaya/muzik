@@ -31,7 +31,8 @@ import app.muzik.ui.components.artwork.Artwork
 import app.muzik.ui.components.layout.Message
 import app.muzik.ui.components.layout.PAGE
 import app.muzik.ui.components.layout.Screen
-import app.muzik.ui.components.layout.TrackSkeleton
+import app.muzik.ui.components.layout.SongSkeleton
+import app.muzik.ui.components.layout.TOP_SONG_BONES
 import app.muzik.ui.components.layout.count
 import app.muzik.ui.components.layout.full
 import app.muzik.ui.components.layout.listPadding
@@ -62,7 +63,7 @@ internal fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions,
                         modifier = Modifier.padding(top = 20.dp).semantics { heading() },
                     )
                     Text(
-                        listOfNotNull("Built from ${seed.track.title} by ${seed.track.artist}", mix?.let { count(it.picks.size, "song") }).joinToString("\n"),
+                        "Built from ${seed.track.title} by ${seed.track.artist}\n${mix?.let { count(it.picks.size, "song") } ?: " "}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -73,7 +74,13 @@ internal fun MixScreen(model: MuzikViewModel, seed: Seed, actions: TrackActions,
             val failed = state as? Loadable.Failed
             when {
                 failed != null -> full("failed") { Message(failed.message, "Try again") { model.openMix(seed) } }
-                mix == null -> full("loading") { TrackSkeleton(5) }
+                mix == null -> {
+                    full("actions-loading") {
+                        PlayButtons({}, {}, loading = true) { PlayExtra(R.drawable.ic_playlist_add, "Save as playlist", enabled = false) {} }
+                    }
+                    sectionTitle("Up next in this mix")
+                    full("songs-loading") { SongSkeleton(TOP_SONG_BONES) }
+                }
                 else -> {
                     full("actions") {
                         PlayButtons(onPlay = { model.play(tracks, source = PlaySource.MIX) }, onShuffle = { model.play(tracks.shuffled(), source = PlaySource.MIX) }, enabled = tracks.isNotEmpty()) {

@@ -20,6 +20,9 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -35,12 +39,14 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -531,7 +537,88 @@ class ScreenshotTest : ScreenshotCase() {
         openArtist()
         compose.waitUntil(5_000) { model.artist.value == Loadable.Loading }
         assertTrue(compose.onAllNodesWithContentDescription("Loading").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithContentDescription("Follow").assertIsOff()
         capture("collection/artist_loading")
+    }
+
+    @Test
+    fun searchLoading() {
+        model.searchMusic = { awaitCancellation() }
+        show()
+        search { model.search.results.value == Loadable.Loading }
+        compose.onNodeWithContentDescription("See all songs").assertIsNotEnabled()
+        capture("search/search_loading")
+    }
+
+    @Test
+    fun newSearchStartsAtTheTop() {
+        show()
+        search()
+        val top = compose.onNodeWithText("Top result", substring = true)
+        top.assertIsDisplayed()
+        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(8)
+        top.assertIsNotDisplayed()
+        compose.runOnIdle { model.search.submit("tide") }
+        compose.waitUntil(5_000) { model.search.query.value == "tide" && model.search.results.value is Loadable.Ready }
+        compose.onNodeWithText("Top result", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun searchPreviewLoading() {
+        model.searchSongs = { awaitCancellation() }
+        model.searchAlbums = { awaitCancellation() }
+        model.findArtists = { awaitCancellation() }
+        show()
+        openSearch()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().performTextInput("harbor")
+        awaitRoom { model.search.preview.value.library is Loadable.Ready }
+        capture("search/search_preview_loading")
+    }
+
+    @Test
+    fun searchPreviewLoadsAgainAfterAReset() {
+        show()
+        openSearch()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(hasSetTextAction() and isFocused()).onLast().performTextInput("harbor")
+        awaitRoom { model.search.preview.value.songs is Loadable.Ready }
+        compose.runOnIdle { model.search.suggest("") }
+        awaitRoom { model.search.preview.value.run { query == "harbor" && songs is Loadable.Ready } }
+    }
+
+    @Test
+    fun mixLoading() {
+        seedMixes()
+        show()
+        awaitRoom { (model.suggestions.value as? Loadable.Ready)?.value?.mixes?.size == 2 }
+        model.relatedTracks = { awaitCancellation() }
+        model.refreshSuggestions()
+        compose.onNodeWithText("Mix · Your last song").performSemanticsAction(SemanticsActions.OnClick)
+        awaitRoom { model.mix.value == Loadable.Loading }
+        capture("home/mix_loading")
+    }
+
+    @Test
+    fun importLoading() {
+        model.importYouTube = { awaitCancellation() }
+        show()
+        openTab("Library")
+        compose.onNodeWithContentDescription("Import playlist").performClick()
+        model.imports.loadLink("https://www.youtube.com/playlist?list=PLplaylist000001")
+        compose.waitUntil(5_000) { model.imports.review.value == Loadable.Loading }
+        capture("library/import_loading")
+    }
+
+    @Test
+    fun lyricsLoading() {
+        model.findLyrics = { awaitCancellation() }
+        model.showPlayer(PlayerState(queue = tracks, index = 0, playing = false, positionMs = 62_000, durationMs = 215_000, hasNext = true))
+        show()
+        compose.onNodeWithText("Morning Light").performClick()
+        compose.onNodeWithText("Lyrics").performClick()
+        compose.waitUntil(5_000) { model.lyrics.value == Loadable.Loading }
+        capture("player/lyrics_loading", wholeScreen = true)
     }
 
     @Test

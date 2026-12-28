@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -49,6 +50,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -58,6 +60,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -67,6 +70,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.kit.ui.Bone
+import app.kit.ui.Skeleton
 import app.muzik.R
 import app.muzik.data.discovery.TopResult
 import app.muzik.data.discovery.songsBy
@@ -80,10 +85,14 @@ import app.muzik.ui.MuzikViewModel
 import app.muzik.ui.components.artwork.ArtistCard
 import app.muzik.ui.components.artwork.Artwork
 import app.muzik.ui.components.artwork.artworkShape
+import app.muzik.ui.components.layout.BoneLine
+import app.muzik.ui.components.layout.CarouselSkeleton
 import app.muzik.ui.components.layout.GRID
 import app.muzik.ui.components.layout.Message
-import app.muzik.ui.components.layout.TrackSkeleton
+import app.muzik.ui.components.layout.SongSkeleton
+import app.muzik.ui.components.layout.TOP_SONG_BONES
 import app.muzik.ui.components.layout.WholeWords
+import app.muzik.ui.components.layout.boneFace
 import app.muzik.ui.components.layout.count
 import app.muzik.ui.components.layout.full
 import app.muzik.ui.components.layout.listPadding
@@ -113,10 +122,11 @@ internal fun SearchResultList(
     val player by model.player.collectAsStateWithLifecycle()
     val current = player.current?.id
     val paused = !player.playing
-    LazyVerticalGrid(GRID, modifier.fillMaxSize(), contentPadding = listPadding()) {
+    val grid = rememberSaveable(query, saver = LazyGridState.Saver) { LazyGridState() }
+    LazyVerticalGrid(GRID, modifier.fillMaxSize(), grid, contentPadding = listPadding()) {
         when (search) {
             Loadable.Idle -> Unit
-            Loadable.Loading -> full("loading") { TrackSkeleton(6, Modifier.padding(top = 8.dp)) }
+            Loadable.Loading -> searchSkeleton()
             is Loadable.Failed -> {
                 full("failed") { SearchFailed(search.message) { model.search.submit(query) } }
                 if (downloadMatches.isNotEmpty()) {
@@ -143,23 +153,7 @@ internal fun SearchResultList(
                     return@LazyVerticalGrid
                 }
                 full("filters") {
-                    val haptics = LocalHapticFeedback.current
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SearchFilter.entries.filter { it == SearchFilter.All || (counts[it] ?: 0) > 0 }.forEach { option ->
-                            ToggleButton(
-                                checked = filter == option,
-                                onCheckedChange = {
-                                    if (filter != option) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    onFilter(option)
-                                },
-                                contentPadding = ButtonDefaults.SmallContentPadding,
-                                modifier = Modifier.heightIn(40.dp, 40.dp * LocalDensity.current.fontScale),
-                            ) { Text(option.label) }
-                        }
-                    }
+                    SearchFilters(SearchFilter.entries.filter { it == SearchFilter.All || (counts[it] ?: 0) > 0 }, filter, onFilter = onFilter)
                 }
                 when (filter) {
                     SearchFilter.All -> {
@@ -245,7 +239,63 @@ internal fun SearchResultList(
     }
 }
 
-private fun LazyGridScope.searchSection(title: String, more: Boolean, onMore: () -> Unit) = full("title-$title") {
+@Composable
+private fun SearchFilters(options: List<SearchFilter>, selected: SearchFilter, loading: Boolean = false, onFilter: (SearchFilter) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val face = if (loading) Modifier.boneFace(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { option ->
+            ToggleButton(
+                checked = selected == option,
+                onCheckedChange = {
+                    if (selected != option) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onFilter(option)
+                },
+                enabled = !loading,
+                contentPadding = ButtonDefaults.SmallContentPadding,
+                modifier = Modifier.heightIn(40.dp, 40.dp * LocalDensity.current.fontScale).then(face),
+            ) { Text(option.label) }
+        }
+    }
+}
+
+private fun LazyGridScope.searchSkeleton() {
+    full("filters-loading") {
+        Skeleton(stringResource(R.string.loading)) { SearchFilters(SearchFilter.entries, SearchFilter.All, loading = true) {} }
+    }
+    full("top-loading") { TopResultSkeleton() }
+    searchSection("Songs", more = true, enabled = false) {}
+    full("songs-loading") { SongSkeleton(TOP_SONG_BONES.take(4)) }
+    searchSection("Albums", more = true, enabled = false) {}
+    full("albums-loading") { CarouselSkeleton(8, 196.dp, 12.dp, MaterialTheme.typography.titleMediumEmphasized) }
+}
+
+@Composable
+private fun TopResultSkeleton() {
+    Skeleton(stringResource(R.string.loading)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(32.dp))
+                .padding(top = 20.dp, bottom = 4.dp),
+        ) {
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Bone(Modifier.size(96.dp), RoundedCornerShape(20.dp))
+                Column(Modifier.weight(1f)) {
+                    BoneLine(MaterialTheme.typography.labelLarge) { Bone(Modifier.fillMaxWidth(0.5f).height(12.dp)) }
+                    BoneLine(MaterialTheme.typography.headlineMediumEmphasized) { Bone(Modifier.fillMaxWidth(0.8f).height(24.dp)) }
+                }
+            }
+            Row(Modifier.align(Alignment.CenterHorizontally).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(2) { Bone(Modifier.weight(1f, fill = false).size(136.dp, ButtonDefaults.MediumContainerHeight)) }
+            }
+        }
+    }
+}
+
+private fun LazyGridScope.searchSection(title: String, more: Boolean, enabled: Boolean = true, onMore: () -> Unit) = full("title-$title") {
     val haptics = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f).semantics { heading() })
@@ -253,7 +303,7 @@ private fun LazyGridScope.searchSection(title: String, more: Boolean, onMore: ()
             TextButton({
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onMore()
-            }, Modifier.semantics { contentDescription = "See all ${title.lowercase()}" }) { Text("See all") }
+            }, Modifier.semantics { contentDescription = "See all ${title.lowercase()}" }, enabled) { Text("See all") }
         }
     }
 }

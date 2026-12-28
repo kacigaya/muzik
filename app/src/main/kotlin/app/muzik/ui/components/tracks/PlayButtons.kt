@@ -21,8 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -33,6 +31,7 @@ import app.kit.ui.Skeleton
 import app.muzik.R
 import app.muzik.ui.components.layout.WholeWords
 import app.muzik.ui.components.layout.WithTooltip
+import app.muzik.ui.components.layout.boneFace
 
 @Composable
 internal fun PlayButton(onPlay: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
@@ -58,22 +57,22 @@ internal fun PlayButtons(
     loading: Boolean = false,
     extra: @Composable () -> Unit = {},
 ) {
-    val bone = MaterialTheme.colorScheme.surfaceContainerHighest
-    val face = Modifier.drawWithContent {
-        if (loading) drawRoundRect(bone, cornerRadius = CornerRadius(size.height / 2)) else drawContent()
-    }
-    val buttons = @Composable {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlayExtra(R.drawable.ic_shuffle, "Shuffle", enabled = enabled && !loading, onClick = onShuffle)
-            PlayButton(onPlay, Modifier.weight(1f, fill = false).widthIn(min = 132.dp).then(face), enabled && !loading)
-            Box(Modifier.size(ButtonDefaults.MediumContainerHeight)) { extra() }
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlayExtra(R.drawable.ic_shuffle, "Shuffle", enabled = enabled && !loading, onClick = onShuffle)
+        val play = Modifier.weight(1f, fill = false)
+        if (loading) {
+            Skeleton(stringResource(R.string.loading), play) {
+                PlayButton({}, Modifier.widthIn(min = 132.dp).boneFace(MaterialTheme.colorScheme.surfaceContainerHighest), enabled = false)
+            }
+        } else {
+            PlayButton(onPlay, play.widthIn(min = 132.dp), enabled)
         }
+        Box(Modifier.size(ButtonDefaults.MediumContainerHeight)) { extra() }
     }
-    if (loading) Skeleton(stringResource(R.string.loading)) { buttons() } else buttons()
 }
 
 @Composable

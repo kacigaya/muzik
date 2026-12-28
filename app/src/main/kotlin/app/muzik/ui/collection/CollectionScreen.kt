@@ -126,7 +126,7 @@ internal fun CollectionScreen(
                         Spacer(Modifier.fillMaxWidth().height(hero).onGloballyPositioned { edge.top = it.boundsInWindow().bottom })
                         PageHeader(
                             collection.title,
-                            (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · "),
+                            (listOf(collection.owner).filter { it.isNotEmpty() } + songs).joinToString(" · ").ifEmpty { " " },
                             Modifier.onGloballyPositioned { titleBottom = it.boundsInWindow().bottom },
                         )
                     }
