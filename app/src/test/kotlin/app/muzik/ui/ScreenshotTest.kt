@@ -736,7 +736,7 @@ class ScreenshotTest : ScreenshotCase() {
         model.relatedTracks = { awaitCancellation() }
         model.refreshSuggestions()
         compose.onNodeWithText("Mix · Your last song").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { model.mix.value == Loadable.Loading }
+        awaitRoom { model.mix.value == Loadable.Loading }
         capture("mix_loading")
     }
 
