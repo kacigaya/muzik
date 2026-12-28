@@ -532,6 +532,7 @@ class ScreenshotTest : ScreenshotCase() {
         openArtist()
         compose.waitUntil(5_000) { model.artist.value == Loadable.Loading }
         assertTrue(compose.onAllNodesWithContentDescription("Loading").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithContentDescription("Follow").assertIsOff()
         capture("collection/artist_loading")
     }
 

@@ -279,7 +279,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     @VisibleForTesting internal var artistPage: suspend (Artist) -> ArtistPage = YouTube::artist
     @VisibleForTesting internal var findArtists: suspend (String) -> List<Artist> = YouTube::searchArtists
     @VisibleForTesting internal var now: () -> Long = SystemClock::elapsedRealtime
-    @VisibleForTesting internal var nextDraw: () -> Long? = { Random.nextLong() }
+    @VisibleForTesting internal var nextDraw: suspend () -> Long? = { Random.nextLong() }
     @VisibleForTesting internal var relatedTracks: suspend (Track) -> List<Track> = YouTube::radio
     @VisibleForTesting internal var findLyrics: suspend (Track) -> Lyrics? = app.lyrics::lyrics
     @VisibleForTesting internal var importYouTube: suspend (String) -> ImportReview = YouTube::importPlaylist

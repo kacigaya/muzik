@@ -57,19 +57,22 @@ internal fun PlayButtons(
     loading: Boolean = false,
     extra: @Composable () -> Unit = {},
 ) {
-    val face = if (loading) Modifier.boneFace(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier
-    val buttons = @Composable {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlayExtra(R.drawable.ic_shuffle, "Shuffle", enabled = enabled && !loading, onClick = onShuffle)
-            PlayButton(onPlay, Modifier.weight(1f, fill = false).widthIn(min = 132.dp).then(face), enabled && !loading)
-            Box(Modifier.size(ButtonDefaults.MediumContainerHeight)) { extra() }
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlayExtra(R.drawable.ic_shuffle, "Shuffle", enabled = enabled && !loading, onClick = onShuffle)
+        val play = Modifier.weight(1f, fill = false)
+        if (loading) {
+            Skeleton(stringResource(R.string.loading), play) {
+                PlayButton({}, Modifier.widthIn(min = 132.dp).boneFace(MaterialTheme.colorScheme.surfaceContainerHighest), enabled = false)
+            }
+        } else {
+            PlayButton(onPlay, play.widthIn(min = 132.dp), enabled)
         }
+        Box(Modifier.size(ButtonDefaults.MediumContainerHeight)) { extra() }
     }
-    if (loading) Skeleton(stringResource(R.string.loading)) { buttons() } else buttons()
 }
 
 @Composable
