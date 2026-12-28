@@ -477,7 +477,7 @@ private fun MarqueeText(text: String, style: TextStyle, color: Color = Color.Uns
             maxLines = 1,
             softWrap = false,
             modifier = if (overflows) {
-                Modifier.fadeSides(16.dp).basicMarquee(initialDelayMillis = 2000, spacing = MarqueeSpacing(48.dp))
+                Modifier.fadeSides(16.dp).basicMarquee(initialDelayMillis = 2000, spacing = MarqueeSpacing(48.dp)).padding(start = 16.dp)
             } else {
                 Modifier
             },
