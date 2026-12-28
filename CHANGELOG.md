@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.2
+
+- In the player, a long title or artist name scrolls three times and then rests. Before, it scrolled without end, also while playback was paused, and used battery.
+- The start of a long title no longer looks faded in the player.
+
+Requires Android 8.0 or later. Install `muzik-2.8.2.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.8.1
 
 - While a page loads, its placeholder has the same layout as the page, so the content no longer jumps. You see this most in Search, on Home, and on mixes.
