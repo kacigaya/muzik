@@ -477,7 +477,11 @@ private fun MarqueeText(text: String, style: TextStyle, color: Color = Color.Uns
             maxLines = 1,
             softWrap = false,
             modifier = if (overflows) {
-                Modifier.fadeSides(16.dp).basicMarquee(Int.MAX_VALUE, initialDelayMillis = 2000, spacing = MarqueeSpacing(48.dp))
+                Modifier.layout { measurable, constraints ->
+                    val bleed = 16.dp.roundToPx()
+                    val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + bleed))
+                    layout(placeable.width - bleed, placeable.height) { placeable.placeRelative(-bleed, 0) }
+                }.fadeSides(16.dp).basicMarquee(initialDelayMillis = 2000, spacing = MarqueeSpacing(48.dp)).padding(start = 16.dp)
             } else {
                 Modifier
             },
