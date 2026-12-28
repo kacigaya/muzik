@@ -1,55 +1,54 @@
 package app.muzik
 
-import app.muzik.data.LyricLine
-import app.muzik.data.Artist
-import app.muzik.data.ArtworkCrop
-import app.muzik.data.isDarkBand
-import app.muzik.data.CollectionKind
-import app.muzik.data.MusicCollection
-import app.muzik.data.SearchResults
-import app.muzik.data.TopResult
-import app.muzik.data.Track
-import app.muzik.data.artworkCandidates
-import app.muzik.data.artworkCrop
-import org.junit.Assert.assertTrue
-import app.muzik.data.isVideoFrame
-import app.muzik.data.mediaArtworkUrl
-import app.muzik.data.mergeSearchSuggestions
-import app.muzik.data.recentSearchHistory
-import app.muzik.data.songsBy
-import app.muzik.data.topResult
-import app.muzik.data.trustedArtworkUrl
-import app.muzik.data.artworkUrl
-import app.muzik.data.bestAudio
-import app.muzik.data.channelId
-import app.muzik.data.AlbumHit
-import app.muzik.data.albumResults
-import app.muzik.data.artistAlbums
-import app.muzik.data.newReleases
-import app.muzik.data.namesSong
-import app.muzik.data.alternatePicks
-import app.muzik.data.currentLine
-import app.muzik.data.parseLrc
+import androidx.media3.common.Player
+import app.muzik.data.artwork.ArtworkCrop
+import app.muzik.data.artwork.artworkCandidates
+import app.muzik.data.artwork.artworkCrop
+import app.muzik.data.artwork.artworkUrl
+import app.muzik.data.artwork.isDarkBand
+import app.muzik.data.artwork.isVideoFrame
+import app.muzik.data.artwork.mediaArtworkUrl
+import app.muzik.data.artwork.trustedArtworkUrl
+import app.muzik.data.discovery.TopResult
+import app.muzik.data.discovery.mergeSearchSuggestions
+import app.muzik.data.discovery.recentSearchHistory
+import app.muzik.data.discovery.songsBy
+import app.muzik.data.discovery.topResult
+import app.muzik.data.model.Artist
+import app.muzik.data.model.CollectionKind
+import app.muzik.data.model.MusicCollection
+import app.muzik.data.model.Track
+import app.muzik.data.remote.LyricLine
+import app.muzik.data.remote.currentLine
+import app.muzik.data.remote.parseLrc
+import app.muzik.data.remote.youtube.AlbumHit
+import app.muzik.data.remote.youtube.SearchResults
+import app.muzik.data.remote.youtube.albumResults
+import app.muzik.data.remote.youtube.alternatePicks
+import app.muzik.data.remote.youtube.artistAlbums
+import app.muzik.data.remote.youtube.bestAudio
+import app.muzik.data.remote.youtube.channelId
+import app.muzik.data.remote.youtube.namesSong
+import app.muzik.data.remote.youtube.newReleases
 import app.muzik.download.FollowStatus
-import org.schabi.newpipe.extractor.stream.StreamInfoItem
-import org.schabi.newpipe.extractor.stream.StreamType
-import app.muzik.download.contentRangeTotal
+import app.muzik.download.fetch.contentRangeTotal
+import app.muzik.download.fetch.downloadFailure
+import app.muzik.download.fetch.fetchInChunks
 import app.muzik.download.followStatus
-import app.muzik.download.fetchInChunks
+import app.muzik.playback.session.Sleep
+import app.muzik.playback.session.playbackFailure
+import app.muzik.playback.session.runSleepTimer
+import app.muzik.ui.components.artwork.panAmount
+import app.muzik.ui.components.layout.queueShift
+import app.muzik.ui.components.layout.queueTarget
 import app.muzik.ui.nextRepeatMode
-import app.muzik.ui.playbackMessage
-import app.muzik.ui.neighborIndex
-import app.muzik.ui.panAmount
-import app.muzik.ui.queueShift
-import app.muzik.ui.queueTarget
-import app.muzik.ui.skipDirection
-import app.muzik.ui.swipeFadeAmount
+import app.muzik.ui.player.lyrics.offsetLabel
+import app.muzik.ui.player.sheetTarget
+import app.muzik.ui.player.swipeFadeAmount
+import app.muzik.ui.player.transport.neighborIndex
+import app.muzik.ui.player.transport.skipDirection
+import app.muzik.ui.player.transport.sleepLabel
 import app.muzik.ui.restoreOrder
-import app.muzik.ui.offsetLabel
-import app.muzik.ui.sheetTarget
-import app.muzik.ui.sleepLabel
-import app.muzik.playback.Sleep
-import app.muzik.playback.runSleepTimer
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,22 +57,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
-import androidx.media3.common.Player
-import java.io.File
-import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+import java.io.File
+import java.io.IOException
 
 class MuzikTest {
     @Test
@@ -133,6 +134,7 @@ class MuzikTest {
         val error = runCatching { fetchInChunks(client, "https://example.googlevideo.com/videoplayback", target, maxBytes = 8) }.exceptionOrNull()
         val partial = File(target.path + ".part")
         assertEquals("The file is too large.", error?.message)
+        assertEquals("File too large", downloadFailure(error!!).message)
         assertEquals(9L, partial.length())
         assertFalse(target.exists())
         partial.delete()
@@ -159,8 +161,8 @@ class MuzikTest {
     @Test
     fun explainsABlockedNetwork() {
         val blocked = IOException("wrapped", SignInConfirmNotBotException("bot"))
-        assertEquals("YouTube blocked this network. Try another network, such as mobile data.", playbackMessage(RuntimeException(blocked)))
-        assertEquals("Could not play this track. Check your connection and try again.", playbackMessage(IOException("offline")))
+        assertEquals("YouTube blocked this network. Try another network, such as mobile data.", playbackFailure(RuntimeException(blocked)).message)
+        assertEquals("Could not play this track. Check your connection and try again.", playbackFailure(IOException("offline")).message)
     }
 
     @Test

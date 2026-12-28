@@ -1,21 +1,21 @@
 package app.muzik.controls
 
-import androidx.core.graphics.scale
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.annotation.OptIn
+import androidx.core.graphics.scale
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.muzik.MuzikApp
-import app.muzik.data.Track
-import app.muzik.data.VIDEO_ID
-import app.muzik.data.squareArtwork
-import app.muzik.data.trustedArtworkUrl
+import app.muzik.data.artwork.squareArtwork
+import app.muzik.data.artwork.trustedArtworkUrl
+import app.muzik.data.model.Track
+import app.muzik.data.model.VIDEO_ID
 import app.muzik.playback.PlaybackService
-import app.muzik.playback.toTrack
+import app.muzik.playback.queue.toTrack
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult

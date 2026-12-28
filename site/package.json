@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "cp ../assets/logo.svg public/logo.svg",
+    "predev": "cp ../assets/logo.svg public/logo.svg && cp ../docs/mockups/depth/index.html public/phone/index.html",
     "dev": "next dev",
-    "prebuild": "cp ../assets/logo.svg public/logo.svg",
+    "prebuild": "cp ../assets/logo.svg public/logo.svg && cp ../docs/mockups/depth/index.html public/phone/index.html",
     "build": "next build",
     "test": "node --test app/*.test.ts",
     "typecheck": "tsc --noEmit"

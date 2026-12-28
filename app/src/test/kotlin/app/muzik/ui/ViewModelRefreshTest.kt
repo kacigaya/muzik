@@ -3,18 +3,21 @@ package app.muzik.ui
 import androidx.test.core.app.ApplicationProvider
 import app.kit.theme.ThemeMode
 import app.muzik.MuzikApp
-import app.muzik.data.Artist
-import app.muzik.data.Fusion
-import app.muzik.data.HiddenKind
-import app.muzik.data.HitRate
-import app.muzik.data.MixReason
-import app.muzik.data.NEW_ARTIST_REASON
-import app.muzik.data.PlaySource
-import app.muzik.data.Recommendations
-import app.muzik.data.SearchResults
-import app.muzik.data.Seed
-import app.muzik.data.SourceStat
-import app.muzik.data.Track
+import app.muzik.data.model.Artist
+import app.muzik.data.model.Fusion
+import app.muzik.data.model.HiddenKind
+import app.muzik.data.model.HitRate
+import app.muzik.data.model.MixReason
+import app.muzik.data.model.NEW_ARTIST_REASON
+import app.muzik.data.model.PlaySource
+import app.muzik.data.model.Recommendations
+import app.muzik.data.model.Seed
+import app.muzik.data.model.SourceStat
+import app.muzik.data.model.Track
+import app.muzik.data.remote.youtube.SearchResults
+import app.muzik.ui.fixtures.await
+import app.muzik.ui.fixtures.keepFlowsActive
+import app.muzik.ui.search.SearchPreviewState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
@@ -23,7 +26,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -53,22 +55,16 @@ class ViewModelRefreshTest {
         await { (model.suggestions.value as? Loadable.Ready)?.value?.continuation?.contains(radio.last()) == false }
     }
 
-    private fun await(condition: () -> Boolean) {
-        repeat(100) {
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
-            if (condition()) return
-            Thread.sleep(10)
+    private fun modelWithOneFailingRadio(otherId: String): MuzikViewModel {
+        runBlocking { repeat(3) { app.dao.recordPlay(Track(otherId, "Other", "Other artist", null, null, 100)) } }
+        return newModel().apply {
+            relatedTracks = { if (it == songs[0]) throw IOException("offline") else listOf(songs[3], songs[2]) }
         }
-        fail("Condition not met")
     }
 
     @Test
     fun mixesRadiosFromSeveralSeedsAndSkipsASeedThatFails() {
-        val other = Track("bbbbbbbbbb1", "Other", "Other artist", null, null, 100)
-        runBlocking { repeat(3) { app.dao.recordPlay(other) } }
-        val model = newModel().apply {
-            relatedTracks = { if (it == songs[0]) throw IOException("offline") else listOf(songs[3], songs[2]) }
-        }
+        val model = modelWithOneFailingRadio("bbbbbbbbbb1")
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value.picked() == listOf(songs[3], songs[2]) }
     }
@@ -96,11 +92,7 @@ class ViewModelRefreshTest {
 
     @Test
     fun mixFailsWithItsOwnSeedErrorWhenOnlyThatRadioFails() {
-        val other = Track("bbbbbbbbbb3", "Other", "Other artist", null, null, 100)
-        runBlocking { repeat(3) { app.dao.recordPlay(other) } }
-        val model = newModel().apply {
-            relatedTracks = { if (it == songs[0]) throw IOException("offline") else listOf(songs[3], songs[2]) }
-        }
+        val model = modelWithOneFailingRadio("bbbbbbbbbb3")
         model.loadSuggestions(listOf(songs[0]))
         await { model.suggestions.value is Loadable.Ready }
         ShadowLog.reset()

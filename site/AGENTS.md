@@ -7,7 +7,7 @@ app shows without dynamic color — with the Google Sans Flex variable font bund
 `app/release.test.ts` tests it with `node --test`. `public/logo.svg` is generated from
 `assets/logo.svg` by the `predev`/`prebuild` scripts.
 
-The page follows `docs/mockups/site/index.html` with every switch on. `app/theme.ts` holds the
+`app/theme.ts` holds the
 `MotionScheme.expressive()` springs as CSS `linear()` curves, the app's CIELAB `artworkScheme` tones,
 and the five demo songs; `rootStyle()` writes the springs and the first song's colors into a `<style>`
 on the page, so nothing changes color after load. `app/theme.test.ts` checks 4.5:1 contrast for every
@@ -22,22 +22,19 @@ the path data of the app's `ic_*.xml` drawables, plus the GitHub mark from Prime
 hover as an 8% state layer and change shape only on press; round corners use half the button
 height in px, never `9999px`, so the press morph is visible over its whole duration.
 
-The "See the app" section shows the app's screenshot test references in light and dark, following
-the system theme. `SCREENS` in `app/page.tsx` lists them. After a visual change in the app, build
-`public/screens/` again from the repository root:
+The "Try the app here" section is the depth mockup itself, `docs/mockups/depth/index.html`, in an
+iframe. The `predev`/`prebuild` scripts copy it to `public/phone/index.html`, which is gitignored:
+edit the mockup, not the copy. `#embed` hides its panel, follows the system theme, and stops its
+frames while the phone is off screen. `app/demo.tsx` scales the 411 by 860 page to the frame and
+lists the screens. It sends `{ show: <screen> }` with `postMessage`; the phone answers with
+`{ screen: <screen> }` after each change, so the buttons follow taps in the phone. A new screen needs
+an entry in `SCREENS` and in the mockup's `Show()`. `public/phone/allo.woff2` is a Basic Latin subset
+of the app font, because the site does not ship the full font. Build it from the repository root:
 
 ```sh
-uv run --with pillow python - <<'EOF'
-from pathlib import Path
-from PIL import Image
-
-for name in "home_mixes search_results artist lyrics queue library".split():
-    for theme in ("light", "dark"):
-        image = Image.open(f"app/src/test/screenshots/{name}_{theme}.png").convert("RGB")
-        out = Path(f"site/public/screens/{name}_{theme}.webp")
-        out.parent.mkdir(exist_ok=True)
-        image.resize((600, 1301), Image.Resampling.LANCZOS).save(out, quality=85, method=6)
-EOF
+uv run --with fonttools --with brotli pyftsubset app/src/main/res/font/allo_variable.ttf \
+  --unicodes=U+0020-007E,U+00B7 --layout-features='*' --name-IDs='*' --flavor=woff2 \
+  --output-file=site/public/phone/allo.woff2
 ```
 
 <!-- BEGIN:nextjs-agent-rules -->

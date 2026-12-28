@@ -9,9 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kit.theme.SystemBarIcons
 import app.kit.theme.setAppNightMode
-import app.muzik.ui.MuzikRoot
-import app.muzik.ui.MuzikTheme
 import app.muzik.ui.MuzikViewModel
+import app.muzik.ui.navigation.MuzikRoot
+import app.muzik.ui.theme.MuzikTheme
 
 class MainActivity : ComponentActivity() {
     private val model: MuzikViewModel by viewModels()

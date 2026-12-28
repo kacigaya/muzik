@@ -2,6 +2,11 @@ package app.muzik.data;
 
 import android.net.Uri;
 
+import app.muzik.data.model.MusicCollection;
+import app.muzik.data.model.Track;
+import app.muzik.data.remote.youtube.AudioSource;
+import app.muzik.data.remote.youtube.YouTube;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.schabi.newpipe.extractor.NewPipe;

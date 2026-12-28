@@ -1,16 +1,10 @@
 package app.muzik.ui
 
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.callbackFlow
-import android.content.SharedPreferences
-import app.muzik.download.forgetFollowStatus
-import app.muzik.download.followStatus
-import app.muzik.download.FollowStatus
-import app.muzik.download.FOLLOW_STATUS
 import android.app.Application
-import android.content.Context
 import android.content.ComponentName
 import android.content.ContentResolver
+import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -22,69 +16,84 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import app.muzik.MuzikApp
-import app.muzik.data.ARTIST_AFFIX
-import app.muzik.data.BLOCK_WINDOW_MS
-import app.muzik.data.BlockPlays
-import app.muzik.data.FUSION
-import app.muzik.data.Fusion
-import app.muzik.data.HitRate
-import app.muzik.data.NEW_ARTIST_REASON
-import app.muzik.data.PlaySource
-import app.muzik.data.SHOWN_WINDOW_MS
-import app.muzik.data.SHOW_KEEP_MS
-import app.muzik.data.Show
-import app.muzik.data.ShownPick
-import app.muzik.data.SourceStat
-import app.muzik.data.dayBlock
-import app.muzik.data.sessionSkips
-import java.util.TimeZone
-import kotlin.random.Random
-import app.muzik.data.Artist
-import app.muzik.data.ArtistPage
-import app.muzik.data.CHANNEL_ID
-import app.muzik.data.DownloadState
-import app.muzik.data.Hidden
-import app.muzik.data.HiddenKind
-import app.muzik.data.ImportReview
-import app.muzik.data.LEARN_FROM_SKIPS
-import app.muzik.data.Lyrics
-import app.muzik.data.Mix
-import app.muzik.data.MIX_TARGET
-import app.muzik.data.MusicCollection
-import app.muzik.data.NEW_ARTISTS
-import app.muzik.data.Playlist
-import app.muzik.data.PreparedExport
-import app.muzik.data.RECOMMENDATION_PREFS
+import androidx.work.WorkManager
 import app.kit.theme.ThemeMode
+import app.kit.theme.setAppNightMode
 import app.kit.update.UpdateController
 import app.kit.update.UpdateSource
 import app.muzik.BuildConfig
-import app.kit.theme.setAppNightMode
-import app.muzik.data.Recommendations
-import app.muzik.data.SearchResults
-import app.muzik.data.Seed
-import app.muzik.data.Track
-import app.muzik.data.TrackStats
-import app.muzik.data.YouTube
-import app.muzik.data.decodeBackup
-import app.muzik.data.encode
-import app.muzik.data.exportFilename
-import app.muzik.data.prepareExport
-import app.muzik.data.publishExport
-import app.muzik.data.recommend
-import app.muzik.data.recommendationSeeds
-import app.muzik.data.toHidden
-import app.muzik.playback.toMediaItem
-import app.muzik.playback.toTrack
+import app.muzik.MuzikApp
+import app.muzik.data.discovery.BLOCK_WINDOW_MS
+import app.muzik.data.discovery.FUSION
+import app.muzik.data.discovery.LEARN_FROM_SKIPS
+import app.muzik.data.discovery.MIX_TARGET
+import app.muzik.data.discovery.NEW_ARTISTS
+import app.muzik.data.discovery.RECOMMENDATION_PREFS
+import app.muzik.data.discovery.SHOWN_WINDOW_MS
+import app.muzik.data.discovery.SHOW_KEEP_MS
+import app.muzik.data.discovery.dayBlock
+import app.muzik.data.discovery.recommend
+import app.muzik.data.discovery.recommendationSeeds
+import app.muzik.data.discovery.sessionSkips
+import app.muzik.data.discovery.toHidden
+import app.muzik.data.model.Artist
+import app.muzik.data.model.BlockPlays
+import app.muzik.data.model.CHANNEL_ID
+import app.muzik.data.model.DownloadState
+import app.muzik.data.model.Fusion
+import app.muzik.data.model.Hidden
+import app.muzik.data.model.HiddenKind
+import app.muzik.data.model.HitRate
+import app.muzik.data.model.ImportReview
+import app.muzik.data.model.Mix
+import app.muzik.data.model.MusicCollection
+import app.muzik.data.model.NEW_ARTIST_REASON
+import app.muzik.data.model.PlaySource
+import app.muzik.data.model.Playlist
+import app.muzik.data.model.Recommendations
+import app.muzik.data.model.Seed
+import app.muzik.data.model.Show
+import app.muzik.data.model.ShownPick
+import app.muzik.data.model.SourceStat
+import app.muzik.data.model.Track
+import app.muzik.data.model.TrackStats
+import app.muzik.data.remote.Lyrics
+import app.muzik.data.remote.youtube.ARTIST_AFFIX
+import app.muzik.data.remote.youtube.ArtistPage
+import app.muzik.data.remote.youtube.SearchResults
+import app.muzik.data.remote.youtube.YouTube
+import app.muzik.data.transfer.PreparedExport
+import app.muzik.data.transfer.decodeBackup
+import app.muzik.data.transfer.encode
+import app.muzik.data.transfer.exportFilename
+import app.muzik.data.transfer.prepareExport
+import app.muzik.data.transfer.publishExport
+import app.muzik.download.DownloadWorker
+import app.muzik.download.FOLLOW_STATUS
+import app.muzik.download.FollowStatus
+import app.muzik.download.followStatus
+import app.muzik.download.forgetFollowStatus
 import app.muzik.playback.PlaybackService
-import app.muzik.playback.Sleep
+import app.muzik.playback.queue.radioTracks
+import app.muzik.playback.queue.toMediaItem
+import app.muzik.playback.queue.toTrack
+import app.muzik.playback.session.PlaybackFailure
+import app.muzik.playback.session.Sleep
+import app.muzik.playback.session.playbackFailure
+import app.muzik.ui.components.layout.count
+import app.muzik.ui.components.tracks.DownloadBatch
+import app.muzik.ui.components.tracks.DownloadInfo
+import app.muzik.ui.components.tracks.downloadInfo
+import app.muzik.ui.components.tracks.nextBatch
+import app.muzik.ui.library.imports.PlaylistImportModel
+import app.muzik.ui.search.SearchModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -92,21 +101,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.runningFold
-import androidx.work.WorkManager
-import app.muzik.download.DownloadWorker
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import app.muzik.playback.PlaybackFailure
-import app.muzik.playback.playbackFailure
-import app.muzik.playback.radioTracks
+import java.util.TimeZone
+import kotlin.random.Random
 
 sealed interface Loadable<out T> {
     data object Idle : Loadable<Nothing>
@@ -155,7 +162,13 @@ internal suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
     Loadable.Failed("YouTube did not answer. Check your connection and try again.")
 }
 
-fun playbackMessage(error: Throwable): String = playbackFailure(error).message
+internal suspend fun <T> guarded(failure: String, block: suspend () -> Loadable<T>): Loadable<T> = try {
+    block()
+} catch (cause: CancellationException) {
+    throw cause
+} catch (_: Exception) {
+    Loadable.Failed(failure)
+}
 
 private const val MAX_LYRICS_OFFSET = 30_000L
 private const val APPEARANCE_PREFS = "appearance"
@@ -345,13 +358,9 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
         if (_backup.value == Loadable.Loading) return
         _backup.value = Loadable.Loading
         viewModelScope.launch {
-            _backup.value = try {
+            _backup.value = guarded(error) {
                 require(uri.scheme == ContentResolver.SCHEME_CONTENT)
                 Loadable.Ready(withContext(Dispatchers.IO) { action() })
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (_: Exception) {
-                Loadable.Failed(error)
             }
         }
     }
@@ -920,13 +929,7 @@ class MuzikViewModel(application: Application) : AndroidViewModel(application) {
     private fun runExport(action: suspend () -> Loadable<String>) {
         _exportStatus.value = Loadable.Loading
         viewModelScope.launch {
-            _exportStatus.value = try {
-                action()
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (_: Exception) {
-                Loadable.Failed("Could not export this song.")
-            }
+            _exportStatus.value = guarded("Could not export this song.", action)
         }
     }
 
