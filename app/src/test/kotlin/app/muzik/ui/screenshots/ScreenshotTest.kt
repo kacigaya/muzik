@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -36,12 +39,14 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -543,6 +548,19 @@ class ScreenshotTest : ScreenshotCase() {
         search { model.search.results.value == Loadable.Loading }
         compose.onNodeWithContentDescription("See all songs").assertIsNotEnabled()
         capture("search/search_loading")
+    }
+
+    @Test
+    fun newSearchStartsAtTheTop() {
+        show()
+        search()
+        val top = compose.onNodeWithText("Top result", substring = true)
+        top.assertIsDisplayed()
+        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(8)
+        top.assertIsNotDisplayed()
+        compose.runOnIdle { model.search.submit("tide") }
+        compose.waitUntil(5_000) { model.search.query.value == "tide" && model.search.results.value is Loadable.Ready }
+        compose.onNodeWithText("Top result", substring = true).assertIsDisplayed()
     }
 
     @Test

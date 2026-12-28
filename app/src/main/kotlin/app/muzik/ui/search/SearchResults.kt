@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -49,6 +50,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -120,7 +122,8 @@ internal fun SearchResultList(
     val player by model.player.collectAsStateWithLifecycle()
     val current = player.current?.id
     val paused = !player.playing
-    LazyVerticalGrid(GRID, modifier.fillMaxSize(), contentPadding = listPadding()) {
+    val grid = rememberSaveable(query, saver = LazyGridState.Saver) { LazyGridState() }
+    LazyVerticalGrid(GRID, modifier.fillMaxSize(), grid, contentPadding = listPadding()) {
         when (search) {
             Loadable.Idle -> Unit
             Loadable.Loading -> searchSkeleton()
