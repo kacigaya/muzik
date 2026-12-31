@@ -54,6 +54,17 @@ class ArtworkColorsTest {
     }
 
     @Test
+    fun aFewBrightPixelsDoNotColorADullCover() {
+        val beige = Color(0xFF8A8070)
+        for (dull in listOf(beige, gray)) for (stray in listOf(red, teal, Color(0xFF1030D0))) {
+            val plain = scheme(dull to 100)
+            val spotted = scheme(stray to 2, dull to 98)
+            assertEquals("$dull $stray", plain.primary, spotted.primary)
+            assertEquals("$dull $stray", plain.secondaryContainer, spotted.secondaryContainer)
+        }
+    }
+
+    @Test
     fun thePlayIconStaysReadableOnEveryCoverColor() {
         for (hue in 0 until 360 step 15) for (lightness in listOf(0.2f, 0.4f, 0.6f, 0.8f)) for (share in listOf(10, 30, 100)) {
             val scheme = scheme(Color.hsl(hue.toFloat(), 0.9f, lightness) to share, gray to 100 - share)

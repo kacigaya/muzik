@@ -37,6 +37,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private const val GLASS_ALPHA = 0.32f
+private const val MIN_SHARE = 0.03f
 internal const val DARK_SCRIM = 0.55f
 
 private val Color.lab get() = convert(ColorSpaces.CieLab)
@@ -93,20 +94,22 @@ private fun List<Spot>.mean(): Color {
 
 fun coverColors(pixels: IntArray): CoverColors {
     val spots = pixels.map { Spot(Color(it).lab) }
-    val colorful = spots.filter { it.chroma > 10f }
-    val hues = colorful.groupBy { it.hue }
+    val hues = spots.filter { it.chroma > 10f }.groupBy { it.hue }
     fun near(hue: Int) = (-2..2).flatMap { hues[(hue + it).mod(36)].orEmpty() }
-    fun strong(hue: Int) = near(hue).filter { it.chroma > 15f }
-    val hue = (0 until 36).maxBy { strong(it).sumOf { spot -> spot.chroma.toDouble() } }
-    val main = strong(hue).ifEmpty { spots }.mean()
+    fun List<Spot>.isVisible() = size > spots.size * MIN_SHARE
+    val strong = (0 until 36).map { hue -> near(hue).filter { it.chroma > 15f } }
+        .filter { it.isVisible() }
+        .maxByOrNull { group -> group.sumOf { it.chroma.toDouble() } }
+    val counted = if (strong == null) spots.filter { it.chroma <= 15f } else spots
+    val main = (strong ?: counted).mean()
     val center = Spot(main).hue
     val second = (9..27).map { near(center + it) }.maxBy { it.size }
     val behind = pixels.slice(pixels.size * 6 / 10 until pixels.size * 9 / 10).map(::Color)
     fun average(channel: (Color) -> Float) = behind.map(channel).average().toFloat()
     return CoverColors(
         main,
-        if (second.size > colorful.size * 0.03f) second.mean() else main,
-        spots.map { it.chroma }.average().toFloat(),
+        if (second.isVisible()) second.mean() else main,
+        counted.map { it.chroma }.average().toFloat(),
         Color(average { it.red }, average { it.green }, average { it.blue }),
     )
 }
@@ -151,19 +154,19 @@ private suspend fun <T> readCover(context: Context, url: String, read: (Bitmap) 
 }
 
 @Composable
-fun rememberArtworkScheme(url: String?): ColorScheme = rememberCoverScheme(url, ::seedOf, ::artworkScheme)
+fun rememberArtworkScheme(url: String?): ColorScheme = rememberCoverScheme(url, MaterialTheme.colorScheme, ::seedOf, ::artworkScheme)
 
 @Composable
 fun rememberPlayerScheme(url: String?): ColorScheme = rememberCoverScheme(
     url,
+    MaterialTheme.colorScheme.run { copy(secondary = primary) },
     { seedOf(it) to coverColors(IntArray(it.width * it.height).also { pixels -> it.getPixels(pixels, 0, it.width, 0, 0, it.width, it.height) }) },
 ) { (seed, cover), base ->
     if (base.isDark) playerScheme(cover, base) else artworkScheme(seed, base).run { copy(secondary = primary) }
 }
 
 @Composable
-private fun <T> rememberCoverScheme(url: String?, read: (Bitmap) -> T, scheme: (T, ColorScheme) -> ColorScheme): ColorScheme {
-    val base = MaterialTheme.colorScheme
+private fun <T> rememberCoverScheme(url: String?, base: ColorScheme, read: (Bitmap) -> T, scheme: (T, ColorScheme) -> ColorScheme): ColorScheme {
     val context = LocalContext.current
     var cover by remember { mutableStateOf<T?>(null) }
     LaunchedEffect(url) { cover = url?.let { readCover(context, it, read) } }
