@@ -28,6 +28,7 @@ class ArtworkColorsTest {
         assertEquals(Color.White, scheme.onPrimary)
         assertTrue(scheme.secondaryContainer.green > scheme.secondaryContainer.red + 0.2f)
         assertEquals(0.32f, scheme.secondaryContainer.alpha, 0.01f)
+        assertTrue(contrast(scheme.secondary, Color.White) > 1.4f && contrast(scheme.secondary, scheme.primaryContainer) > 7f)
     }
 
     @Test

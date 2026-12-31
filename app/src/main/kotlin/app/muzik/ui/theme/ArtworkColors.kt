@@ -110,7 +110,7 @@ fun playerScheme(cover: CoverColors, base: ColorScheme): ColorScheme {
     return artworkScheme(muted, base).copy(
         primary = play,
         onPrimary = if (deep) Color.White else tone(muted, 18f, 40f * tint),
-        secondary = pale,
+        secondary = tone(muted, 82f, 48f),
         primaryContainer = tone(muted, if (deep) 18f else 26f, 36f),
         secondaryContainer = tint(cover.second, 78f, 42f * (cover.strength / 4f).coerceAtMost(1f)).copy(alpha = GLASS_ALPHA),
     )
