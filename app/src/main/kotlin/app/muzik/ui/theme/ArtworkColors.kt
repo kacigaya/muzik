@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.get
@@ -29,17 +30,28 @@ import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
-private fun tone(seed: Color, lightness: Float, maxChroma: Float): Color {
-    val lab = seed.convert(ColorSpaces.CieLab)
-    val chroma = hypot(lab.green, lab.blue)
-    val scale = if (chroma > maxChroma) maxChroma / chroma else 1f
+private const val GLASS_ALPHA = 0.32f
+
+private val Color.lab get() = convert(ColorSpaces.CieLab)
+private val Color.lightness get() = lab.red
+private val Color.chroma get() = lab.let { hypot(it.green, it.blue) }
+
+internal val ColorScheme.isDark get() = surface.luminance() < 0.5f
+
+private fun tint(seed: Color, lightness: Float, chroma: Float): Color {
+    val lab = seed.lab
+    val scale = chroma / seed.chroma.coerceAtLeast(0.01f)
     return Color(lightness, lab.green * scale, lab.blue * scale, 1f, ColorSpaces.CieLab).convert(ColorSpaces.Srgb)
 }
 
+private fun tone(seed: Color, lightness: Float, maxChroma: Float) = tint(seed, lightness, minOf(seed.chroma, maxChroma))
+
 fun artworkScheme(seed: Color, base: ColorScheme): ColorScheme =
-    if (base.surface.luminance() < 0.5f) {
+    if (base.isDark) {
         base.copy(
             primary = tone(seed, 82f, 48f),
             onPrimary = tone(seed, 18f, 40f),
@@ -63,6 +75,47 @@ fun artworkScheme(seed: Color, base: ColorScheme): ColorScheme =
         )
     }
 
+class CoverColors(val main: Color, val second: Color, val strength: Float)
+
+private class Spot(val lab: Color) {
+    val chroma = lab.chroma
+    val hue = (Math.toDegrees(atan2(lab.blue, lab.green).toDouble()) / 10).roundToInt().mod(36)
+}
+
+private fun List<Spot>.mean(): Color {
+    val total = sumOf { it.chroma + 0.01 }
+    fun part(value: (Color) -> Float) = (sumOf { value(it.lab) * (it.chroma + 0.01) } / total).toFloat()
+    return Color(part { it.red }, part { it.green }, part { it.blue }, 1f, ColorSpaces.CieLab)
+}
+
+fun coverColors(pixels: IntArray): CoverColors {
+    val spots = pixels.map { Spot(Color(it).lab) }
+    val colorful = spots.filter { it.chroma > 10f }
+    val hues = colorful.groupBy { it.hue }
+    fun near(hue: Int) = (-2..2).flatMap { hues[(hue + it).mod(36)].orEmpty() }
+    fun strong(hue: Int) = near(hue).filter { it.chroma > 15f }
+    val hue = (0 until 36).maxBy { strong(it).sumOf { spot -> spot.chroma.toDouble() } }
+    val main = strong(hue).ifEmpty { spots }.mean()
+    val second = (9..27).map { near(hue + it) }.maxBy { it.size }
+    return CoverColors(main, if (second.size > colorful.size * 0.03f) second.mean() else main, spots.map { it.chroma }.average().toFloat())
+}
+
+fun playerScheme(cover: CoverColors, base: ColorScheme): ColorScheme {
+    val tint = (cover.strength / 20f).coerceAtMost(1f)
+    val vivid = ((cover.strength - 10f) / 10f).coerceIn(0f, 1f)
+    val muted = tint(cover.main, cover.main.lightness, cover.main.chroma * tint)
+    val pale = tone(muted, 92f, 20f * tint)
+    val play = lerp(pale, tint(cover.main, cover.main.lightness.coerceAtLeast(50f), cover.main.chroma), vivid)
+    val deep = play.lightness < 60f
+    return artworkScheme(muted, base).copy(
+        primary = play,
+        onPrimary = if (deep) Color.White else tone(muted, 18f, 40f * tint),
+        secondary = pale,
+        primaryContainer = tone(muted, if (deep) 18f else 26f, 36f),
+        secondaryContainer = tint(cover.second, 78f, 42f * (cover.strength / 4f).coerceAtMost(1f)).copy(alpha = GLASS_ALPHA),
+    )
+}
+
 private fun seedOf(bitmap: Bitmap): Color =
     if (Build.VERSION.SDK_INT >= 27) {
         Color(WallpaperColors.fromBitmap(bitmap).primaryColor.toArgb())
@@ -73,28 +126,40 @@ private fun seedOf(bitmap: Bitmap): Color =
 @VisibleForTesting
 internal var artworkColorContext: CoroutineContext = Dispatchers.Default
 
-private suspend fun artworkSeed(context: Context, url: String): Color? {
+private suspend fun <T> readCover(context: Context, url: String, read: (Bitmap) -> T): T? {
     val loader = SingletonImageLoader.get(context)
     val image = artworkCandidates(url, 128).firstNotNullOfOrNull { candidate ->
         val request = artworkRequest(context, candidate, size = 128).newBuilder().allowHardware(false).build()
         (loader.execute(request) as? SuccessResult)?.image
     } ?: return null
-    return withContext(artworkColorContext) { seedOf(image.toBitmap()) }
+    return withContext(artworkColorContext) { read(image.toBitmap()) }
 }
 
 @Composable
-fun rememberArtworkScheme(url: String?): ColorScheme {
+fun rememberArtworkScheme(url: String?): ColorScheme = rememberCoverScheme(url, ::seedOf, ::artworkScheme)
+
+@Composable
+fun rememberPlayerScheme(url: String?): ColorScheme = rememberCoverScheme(
+    url,
+    { seedOf(it) to coverColors(IntArray(it.width * it.height).also { pixels -> it.getPixels(pixels, 0, it.width, 0, 0, it.width, it.height) }) },
+) { (seed, cover), base ->
+    if (base.isDark) playerScheme(cover, base) else artworkScheme(seed, base).run { copy(secondary = primary) }
+}
+
+@Composable
+private fun <T> rememberCoverScheme(url: String?, read: (Bitmap) -> T, scheme: (T, ColorScheme) -> ColorScheme): ColorScheme {
     val base = MaterialTheme.colorScheme
     val context = LocalContext.current
-    var seed by remember { mutableStateOf<Color?>(null) }
-    LaunchedEffect(url) { seed = url?.let { artworkSeed(context, it) } }
-    val target = seed?.let { artworkScheme(it, base) } ?: base
+    var cover by remember { mutableStateOf<T?>(null) }
+    LaunchedEffect(url) { cover = url?.let { readCover(context, it, read) } }
+    val target = cover?.let { scheme(it, base) } ?: base
     val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>()
     @Composable
     fun animate(color: Color) = animateColorAsState(color, spec, label = "artwork color").value
     return target.copy(
         primary = animate(target.primary),
         onPrimary = animate(target.onPrimary),
+        secondary = animate(target.secondary),
         primaryContainer = animate(target.primaryContainer),
         onPrimaryContainer = animate(target.onPrimaryContainer),
         secondaryContainer = animate(target.secondaryContainer),

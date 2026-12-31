@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +54,7 @@ import app.muzik.ui.LibraryKey
 import app.muzik.ui.SearchKey
 import app.muzik.ui.components.motion.barElevation
 import app.muzik.ui.player.DOCKED_MINI_WIDTH
+import app.muzik.ui.theme.isDark
 
 internal val TABS = listOf(
     Triple(HomeKey, "Home", R.drawable.ic_home),
@@ -99,7 +99,7 @@ internal fun BarFade(height: () -> Dp, docked: () -> Float, modifier: Modifier) 
 
 @Composable
 internal fun FloatingNavBar(selected: NavKey?, compact: Boolean, dock: State<Float>, onSelect: (NavKey) -> Unit, modifier: Modifier) {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val dark = MaterialTheme.colorScheme.isDark
     HorizontalFloatingToolbar(
         expanded = true,
         modifier = modifier

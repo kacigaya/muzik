@@ -101,7 +101,7 @@ internal fun QueueView(model: MuzikViewModel, state: PlayerState) {
                 if (upNext.isNotEmpty()) TextButton({
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     model.clearUpNext()
-                }) { Text("Clear", color = MaterialTheme.colorScheme.primary) }
+                }) { Text("Clear", color = MaterialTheme.colorScheme.secondary) }
             }
         }
         if (upNext.isEmpty()) {
@@ -235,7 +235,7 @@ private fun HistoryRow(songs: Int, open: Boolean, onToggle: () -> Unit) {
     ListItem(
         headlineContent = { Text("History · ${count(songs, "song")}", style = MaterialTheme.typography.labelLarge) },
         leadingContent = { Icon(painterResource(R.drawable.ic_history), null) },
-        trailingContent = { Text(if (open) "Hide" else "Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Text(if (open) "Hide" else "Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = content, leadingIconColor = content),
         modifier = Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClickLabel = if (open) "Hide played songs" else "Show played songs") {
