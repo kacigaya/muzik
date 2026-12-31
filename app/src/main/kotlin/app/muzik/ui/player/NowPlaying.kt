@@ -69,7 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -91,7 +91,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -127,13 +126,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private class BleedShape(private val card: Float, private val full: Float) : Shape {
-    fun grown(size: Size): Float = if (full > card) ((size.width - card) / (full - card)).coerceIn(0f, 1f) else 0f
-
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
-        RoundedCornerShape(minOf(size.minDimension / 4, with(density) { 32.dp.toPx() }) * (1f - grown(size))).createOutline(size, layoutDirection, density)
-}
-
 private val TILT_REACH = 11.dp
 
 private const val TILT_ZOOM = 0.07f
@@ -158,11 +150,6 @@ private fun DrawScope.drawSheen(lean: Offset, amount: Float) {
         ),
         blendMode = BlendMode.SrcAtop,
     )
-}
-
-internal object PlayerArtworkShape : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
-        RoundedCornerShape(minOf(size.minDimension / 4, with(density) { 32.dp.toPx() })).createOutline(size, layoutDirection, density)
 }
 
 @Composable
@@ -236,7 +223,7 @@ internal fun Playing(
             val side = minOf(480.dp, maxWidth, maxHeight)
             val card = with(LocalDensity.current) { side.toPx() }
             val edges = 24.dp
-            val shape = remember(card, screen) { BleedShape(card, screen.toFloat()) }
+            fun grown(size: Size) = if (screen > card) ((size.width - card) / (screen - card)).coerceIn(0f, 1f) else 0f
             AnimatedContent(current, transitionSpec = { trackSlide(cover = true) }, contentKey = { it.track.id }, label = "cover") { page ->
                 Artwork(
                     page.track.thumbnail,
@@ -254,21 +241,23 @@ internal fun Playing(
                             }
                         }
                         .then(artwork(page.track))
-                        .morphSlot(morph, "cover", mini = false, active = active && page.track.id == track.id, scale = { rest.value * (1f + TILT_ZOOM * morph.leanAmount * bleed.value.coerceIn(0f, 1f)) }, bleed = shape::grown)
+                        .morphSlot(morph, "cover", mini = false, active = active && page.track.id == track.id, scale = { rest.value * (1f + TILT_ZOOM * morph.leanAmount * bleed.value.coerceIn(0f, 1f)) }, bleed = ::grown)
                         .graphicsLayer {
-                            val grown = shape.grown(size)
-                            scaleX = rest.value * (1f + TILT_ZOOM * morph.leanAmount * grown)
+                            val full = grown(size)
+                            scaleX = rest.value * (1f + TILT_ZOOM * morph.leanAmount * full)
                             scaleY = scaleX
-                            leanCover(morph, grown)
-                            compositingStrategy = if (grown > 0f || morph.leanAmount > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                            leanCover(morph, full)
+                            shape = RoundedCornerShape(COVER_CORNER * (1f - full) / scaleX)
+                            clip = true
+                            compositingStrategy = if (full > 0f || morph.leanAmount > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                         }
                         .drawWithContent {
                             drawContent()
-                            drawSheen(morph.lean, morph.leanAmount * (1f - shape.grown(size)))
-                            fadeLowerEdge(shape.grown(size))
+                            drawSheen(morph.lean, morph.leanAmount * (1f - grown(size)))
+                            fadeLowerEdge(grown(size))
                         },
                     maxPx = PLAYER_COVER_PX,
-                    shape = shape,
+                    shape = RectangleShape,
                 )
             }
         }
