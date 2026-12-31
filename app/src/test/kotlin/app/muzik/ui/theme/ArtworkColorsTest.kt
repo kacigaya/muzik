@@ -84,6 +84,7 @@ class ArtworkColorsTest {
         val backdrop = Color(0xFF737373)
         for (color in listOf(red, Color(0xFF1030D0), teal)) {
             assertTrue("$color", contrast(scheme(color to 40, Color.White to 60).primary, backdrop) > 2.9f)
+            assertTrue("$color", contrast(scheme(Color.White to 40, color to 60).primary, backdrop) > 2.9f)
         }
     }
 

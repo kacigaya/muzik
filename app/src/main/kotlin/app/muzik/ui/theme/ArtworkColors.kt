@@ -79,7 +79,7 @@ fun artworkScheme(seed: Color, base: ColorScheme): ColorScheme =
         )
     }
 
-class CoverColors(val main: Color, val second: Color, val strength: Float, val behindControls: Color)
+class CoverColors(val main: Color, val second: Color, val strength: Float, val behindPlay: Color)
 
 private class Spot(val lab: Color) {
     val chroma = lab.chroma
@@ -104,13 +104,16 @@ fun coverColors(pixels: IntArray): CoverColors {
     val main = (strong ?: counted).mean()
     val center = Spot(main).hue
     val second = (9..27).map { near(center + it) }.maxBy { it.size }
-    val behind = pixels.slice(pixels.size * 6 / 10 until pixels.size * 9 / 10).map(::Color)
-    fun average(channel: (Color) -> Float) = behind.map(channel).average().toFloat()
+    fun band(from: Int, to: Int): Color {
+        val band = pixels.slice(pixels.size * from / 10 until pixels.size * to / 10).map(::Color)
+        fun average(channel: (Color) -> Float) = band.map(channel).average().toFloat()
+        return Color(average { it.red }, average { it.green }, average { it.blue })
+    }
     return CoverColors(
         main,
         if (second.isVisible()) second.mean() else main,
         counted.map { it.chroma }.average().toFloat(),
-        Color(average { it.red }, average { it.green }, average { it.blue }),
+        listOf(band(0, 2), band(6, 9)).maxBy { it.luminance() },
     )
 }
 
@@ -119,7 +122,7 @@ fun playerScheme(cover: CoverColors, base: ColorScheme): ColorScheme {
     val vivid = ((cover.strength - 10f) / 10f).coerceIn(0f, 1f)
     val muted = tint(cover.main, cover.main.lightness, cover.main.chroma * tint)
     val pale = tone(muted, 92f, 20f * tint)
-    val backdrop = Color.Black.copy(alpha = DARK_SCRIM).compositeOver(cover.behindControls).luminance()
+    val backdrop = Color.Black.copy(alpha = DARK_SCRIM).compositeOver(cover.behindPlay).luminance()
     val visible = 116f * cbrt(3f * (backdrop + 0.05f) - 0.05f) - 16f
     val own = cover.main.lightness.coerceIn(50f, 99f)
     val lifted = maxOf(own, visible)
