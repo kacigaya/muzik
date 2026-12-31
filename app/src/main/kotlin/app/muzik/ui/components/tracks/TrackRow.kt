@@ -1,9 +1,5 @@
 package app.muzik.ui.components.tracks
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,11 +21,8 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,17 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size as GeometrySize
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,20 +43,19 @@ import app.muzik.data.model.DownloadState
 import app.muzik.data.model.Pick
 import app.muzik.data.model.Track
 import app.muzik.ui.components.artwork.Artwork
+import app.muzik.ui.components.artwork.PlayingBars
 import app.muzik.ui.components.artwork.artworkShape
+import app.muzik.ui.components.artwork.playingColor
+import app.muzik.ui.components.artwork.playingState
 import app.muzik.ui.components.dialogs.SongSheet
 import app.muzik.ui.components.dialogs.TrackSheetHeader
 import app.muzik.ui.components.dialogs.sheetAction
 import app.muzik.ui.components.layout.WithTooltip
 import app.muzik.ui.components.layout.formatTime
 import app.muzik.ui.components.layout.trackNumberWidth
-import app.muzik.ui.components.motion.ANIMATION_FRAME_MS
-import app.muzik.ui.components.motion.awaitMotion
 import app.muzik.ui.components.motion.thresholdHaptics
 import app.muzik.ui.theme.rowTitle
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.sin
 
 class TrackActions(
     val onPlayNext: (Track) -> Unit,
@@ -113,9 +99,8 @@ fun TrackRow(
         if (showArtist) add(track.artist)
         if (track.durationSeconds > 0) add(formatTime(track.durationSeconds * 1000))
     }.joinToString(" · ")
-    val motion = MaterialTheme.motionScheme
     val scheme = MaterialTheme.colorScheme
-    val headline by animateColorAsState(if (playing) scheme.primary else scheme.onSurface, motion.defaultEffectsSpec(), label = "headline color")
+    val headline by playingColor(playing)
     val haptics = LocalHapticFeedback.current
     val swipe = rememberSwipeToDismissBoxState()
     val scope = rememberCoroutineScope()
@@ -193,9 +178,7 @@ fun TrackRow(
                 }
             },
             colors = ListItemDefaults.colors(containerColor = scheme.surface, headlineColor = headline),
-            modifier = Modifier
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { if (playing) stateDescription = if (paused) "Paused" else "Playing" },
+            modifier = Modifier.clickable(role = Role.Button, onClick = onClick).playingState(playing, paused),
         )
     }
     if (menu) {
@@ -248,41 +231,6 @@ fun TrackRow(
         )
     }
 }
-
-@Composable
-private fun PlayingBars(playing: Boolean, paused: Boolean, modifier: Modifier, onCover: Boolean = true) {
-    val motion = MaterialTheme.motionScheme
-    val shown by animateFloatAsState(if (playing) 1f else 0f, motion.defaultEffectsSpec(), label = "bars fade")
-    val level by animateFloatAsState(if (playing && !paused) 1f else 0f, motion.defaultSpatialSpec(), label = "bars level")
-    val time = remember { mutableLongStateOf(0L) }
-    val moving = playing && !paused
-    LaunchedEffect(moving) {
-        if (!moving) return@LaunchedEffect
-        var start = withInfiniteAnimationFrameMillis { it } - time.longValue
-        while (true) {
-            if (awaitMotion()) start = withInfiniteAnimationFrameMillis { it } - time.longValue
-            withInfiniteAnimationFrameMillis { time.longValue = it - start }
-            delay(ANIMATION_FRAME_MS)
-        }
-    }
-    if (shown <= 0f) return
-    val scrim = MaterialTheme.colorScheme.scrim
-    val color = if (onCover) Color.White else MaterialTheme.colorScheme.primary
-    Canvas(modifier) {
-        if (onCover) drawRect(scrim.copy(alpha = 0.45f * shown))
-        val bar = 4.dp.toPx()
-        val gap = 3.dp.toPx()
-        val max = 20.dp.toPx()
-        BARS.forEachIndexed { index, (speed, phase) ->
-            val wave = (sin(time.longValue * speed + phase) + 1f) / 2f
-            val height = (bar + (max - bar) * wave * level).coerceAtLeast(bar)
-            val x = center.x + (index - 1) * (bar + gap) - bar / 2
-            drawRoundRect(color.copy(alpha = shown), Offset(x, center.y - height / 2), GeometrySize(bar, height), CornerRadius(bar / 2))
-        }
-    }
-}
-
-private val BARS = listOf(0.011f to 0f, 0.017f to 1.3f, 0.013f to 2.4f)
 
 @Composable
 internal fun TrackActions.radioAction(track: Track) =
