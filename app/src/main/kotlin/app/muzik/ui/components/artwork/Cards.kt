@@ -14,6 +14,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,8 +33,11 @@ import app.muzik.ui.components.motion.pan
 import app.muzik.ui.theme.cardTitle
 
 @Composable
-private fun CardCover(url: String?, pan: () -> Float) {
-    Box(Modifier.size(144.dp).clip(artworkShape(144.dp))) { Artwork(url, 144.dp, Modifier.pan(pan), RectangleShape) }
+private fun CardCover(url: String?, pan: () -> Float, playing: Boolean = false, paused: Boolean = false) {
+    Box(Modifier.size(144.dp).clip(artworkShape(144.dp))) {
+        Artwork(url, 144.dp, Modifier.pan(pan), RectangleShape)
+        PlayingBars(playing, paused, Modifier.matchParentSize(), barWidth = 8.dp)
+    }
 }
 
 internal fun LazyListState.place(index: Int): Float {
@@ -47,24 +52,30 @@ fun panAmount(center: Float, start: Float, end: Float): Float {
 }
 
 @Composable
-internal fun TrackCard(track: Track, pan: () -> Float, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun TrackCard(track: Track, playing: Boolean, paused: Boolean, pan: () -> Float, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
-        modifier.width(144.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "Play", onClick = onClick).padding(bottom = 8.dp),
+        modifier
+            .width(144.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClickLabel = "Play", onClick = onClick)
+            .playingState(playing, paused)
+            .padding(bottom = 8.dp),
     ) {
-        CardCover(track.thumbnail, pan)
-        CardText(track.title, track.artist)
+        CardCover(track.thumbnail, pan, playing, paused)
+        CardText(track.title, track.artist, playing)
     }
 }
 
 @Composable
-private fun CardText(title: String, subtitle: String) {
+private fun CardText(title: String, subtitle: String, playing: Boolean = false) {
+    val color by playingColor(playing)
     Box(Modifier.padding(top = 8.dp)) {
         Column(Modifier.alpha(0f).clearAndSetSemantics {}) {
             Text("", style = MaterialTheme.typography.titleSmall, minLines = 2)
             Text("", style = MaterialTheme.typography.bodySmall)
         }
         Column {
-            Text(title, style = MaterialTheme.typography.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = color, fontWeight = if (playing) FontWeight.Bold else null, style = MaterialTheme.typography.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
