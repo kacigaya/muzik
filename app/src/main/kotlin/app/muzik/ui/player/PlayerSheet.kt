@@ -70,6 +70,7 @@ import app.muzik.ui.components.motion.stepBack
 import app.muzik.ui.components.motion.thresholdHaptics
 import app.muzik.ui.components.tracks.TrackActions
 import app.muzik.ui.player.transport.playbackFix
+import app.muzik.ui.theme.DARK_SCRIM
 import app.muzik.ui.theme.isDark
 import app.muzik.ui.theme.rememberPlayerScheme
 import coil3.compose.AsyncImage
@@ -211,7 +212,7 @@ fun PlayerSheet(
             ) {
                 CoverBackdrop(
                     state.current?.thumbnail,
-                    if (dark) Color.Black.copy(alpha = 0.55f) else lerp(Color.White, tinted.primaryContainer, 0.5f).copy(alpha = 0.85f),
+                    if (dark) Color.Black.copy(alpha = DARK_SCRIM) else lerp(Color.White, tinted.primaryContainer, 0.5f).copy(alpha = 0.85f),
                     Modifier.matchParentSize().graphicsLayer {
                         alpha = coverFade(progress.value)
                         scaleX = 1f + TILT_BACKDROP_ZOOM * morph.leanAmount

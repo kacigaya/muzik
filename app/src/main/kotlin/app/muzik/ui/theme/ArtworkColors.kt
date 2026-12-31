@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -31,10 +32,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.atan2
+import kotlin.math.cbrt
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private const val GLASS_ALPHA = 0.32f
+internal const val DARK_SCRIM = 0.55f
 
 private val Color.lab get() = convert(ColorSpaces.CieLab)
 private val Color.lightness get() = lab.red
@@ -75,7 +78,7 @@ fun artworkScheme(seed: Color, base: ColorScheme): ColorScheme =
         )
     }
 
-class CoverColors(val main: Color, val second: Color, val strength: Float)
+class CoverColors(val main: Color, val second: Color, val strength: Float, val behindControls: Color)
 
 private class Spot(val lab: Color) {
     val chroma = lab.chroma
@@ -96,8 +99,16 @@ fun coverColors(pixels: IntArray): CoverColors {
     fun strong(hue: Int) = near(hue).filter { it.chroma > 15f }
     val hue = (0 until 36).maxBy { strong(it).sumOf { spot -> spot.chroma.toDouble() } }
     val main = strong(hue).ifEmpty { spots }.mean()
-    val second = (9..27).map { near(hue + it) }.maxBy { it.size }
-    return CoverColors(main, if (second.size > colorful.size * 0.03f) second.mean() else main, spots.map { it.chroma }.average().toFloat())
+    val center = Spot(main).hue
+    val second = (9..27).map { near(center + it) }.maxBy { it.size }
+    val behind = pixels.slice(pixels.size * 6 / 10 until pixels.size * 9 / 10).map(::Color)
+    fun average(channel: (Color) -> Float) = behind.map(channel).average().toFloat()
+    return CoverColors(
+        main,
+        if (second.size > colorful.size * 0.03f) second.mean() else main,
+        spots.map { it.chroma }.average().toFloat(),
+        Color(average { it.red }, average { it.green }, average { it.blue }),
+    )
 }
 
 fun playerScheme(cover: CoverColors, base: ColorScheme): ColorScheme {
@@ -105,7 +116,11 @@ fun playerScheme(cover: CoverColors, base: ColorScheme): ColorScheme {
     val vivid = ((cover.strength - 10f) / 10f).coerceIn(0f, 1f)
     val muted = tint(cover.main, cover.main.lightness, cover.main.chroma * tint)
     val pale = tone(muted, 92f, 20f * tint)
-    val play = lerp(pale, tint(cover.main, cover.main.lightness.coerceAtLeast(50f), cover.main.chroma), vivid)
+    val backdrop = Color.Black.copy(alpha = DARK_SCRIM).compositeOver(cover.behindControls).luminance()
+    val visible = 116f * cbrt(3f * (backdrop + 0.05f) - 0.05f) - 16f
+    val own = cover.main.lightness.coerceIn(50f, 99f)
+    val lifted = maxOf(own, visible)
+    val play = lerp(pale, tint(cover.main, lifted, cover.main.chroma * (100f - lifted) / (100f - own)), vivid)
     val deep = play.lightness < 60f
     return artworkScheme(muted, base).copy(
         primary = play,

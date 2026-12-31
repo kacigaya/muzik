@@ -63,8 +63,22 @@ class ArtworkColorsTest {
     }
 
     @Test
+    fun aNearbyHueIsNotTheSecondColor() {
+        val cover = coverColors(IntArray(100) { if (it < 60) red.toArgb() else Color(0xFFFFD600).toArgb() })
+        assertEquals(cover.main, cover.second)
+    }
+
+    @Test
+    fun playStaysVisibleOverABrightCover() {
+        val backdrop = Color(0xFF737373)
+        for (color in listOf(red, Color(0xFF1030D0), teal)) {
+            assertTrue("$color", contrast(scheme(color to 40, Color.White to 60).primary, backdrop) > 2.9f)
+        }
+    }
+
+    @Test
     fun hueWrapsAroundZero() {
-        val main = coverColors(intArrayOf(Color(0xFFE0407A).toArgb(), Color(0xFFE04050).toArgb())).main
+        val main = coverColors(IntArray(10) { Color(if (it < 5) 0xFFE0407A else 0xFFE04050).toArgb() }).main
         assertTrue(abs(main.blue) < main.green)
     }
 }
