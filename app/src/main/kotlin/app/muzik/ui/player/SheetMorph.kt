@@ -71,11 +71,13 @@ import kotlin.math.roundToInt
 
 private const val MORPH_TEXT_STEPS = 32
 
+internal val COVER_CORNER = 12.dp
+
 fun coverFade(progress: Float): Float = (progress / 0.5f).coerceIn(0f, 1f)
 
 internal class SheetMorph(val progress: () -> Float, val lineHeight: State<Dp>, val lineAlpha: State<Float>, val loading: State<Float>, private val dock: State<Float>, private val tilt: State<Offset>, private val leaning: State<Float>) {
     val docked: Float get() = dock.value.coerceIn(0f, 1f)
-    val coverCorner: Dp get() = lerp(12.dp, 24.dp, docked)
+    val coverCorner: Dp get() = lerp(COVER_CORNER, 24.dp, docked)
     val lean: Offset get() = tilt.value * leaning.value
     val leanAmount: Float get() = leaning.value
     var sheet: LayoutCoordinates? = null
@@ -179,7 +181,7 @@ internal fun CoverMorph(morph: SheetMorph, state: PlayerState) {
                         val rest = morph.scales["cover"]?.invoke() ?: 1f
                         val visible = bounds.width * lerp(1f, rest, p)
                         val scale = visible / side
-                        val corner = lerp(morph.coverCorner.toPx(), minOf(to.width / 4f, 32.dp.toPx()) * rest * (1f - bleed), p)
+                        val corner = lerp(morph.coverCorner.toPx(), COVER_CORNER.toPx() * (1f - bleed), p)
                         scaleX = scale
                         scaleY = scale
                         translationX = bounds.center.x - side / 2f

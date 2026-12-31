@@ -219,7 +219,7 @@ private fun NowPlayingHeader(state: PlayerState, model: MuzikViewModel, artwork:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Artwork(track.thumbnail, 48.dp, artwork, shape = PlayerArtworkShape)
+        Artwork(track.thumbnail, 48.dp, artwork)
         Column(Modifier.weight(1f)) {
             Text(track.title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
