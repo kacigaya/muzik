@@ -800,10 +800,10 @@ class ScreenshotTest : ScreenshotCase() {
     @Test
     fun updateSheet() {
         val update = AppUpdate(
-            "2.8.3",
-            "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-2.8.3.apk` over the previous version.",
-            "https://github.com/kacigaya/muzik/releases/download/v2.8.3/muzik-2.8.3.apk",
-            "https://github.com/kacigaya/muzik/releases/download/v2.8.3/SHA256SUMS.txt",
+            "2.9.1",
+            "- Bug fixes and small improvements.\n\nRequires Android 8.0 or later. Install `muzik-2.9.1.apk` over the previous version.",
+            "https://github.com/kacigaya/muzik/releases/download/v2.9.1/muzik-2.9.1.apk",
+            "https://github.com/kacigaya/muzik/releases/download/v2.9.1/SHA256SUMS.txt",
         )
         var state by mutableStateOf<UpdateState>(UpdateState.Available(update))
         var visible by mutableStateOf(true)
@@ -814,7 +814,7 @@ class ScreenshotTest : ScreenshotCase() {
         compose.onNodeWithText("Cancel download").performClick()
         compose.onNodeWithText("Later").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Muzik 2.8.3 is ready").assertDoesNotExist()
+        compose.onNodeWithText("Muzik 2.9.1 is ready").assertDoesNotExist()
     }
 
     @Test

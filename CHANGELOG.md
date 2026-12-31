@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.9.0
+
+- Recently played on Home shows which song is playing, with moving bars and a bold title.
+- In the dark theme, Play takes the main color of the cover, and Previous and Next take a tint of its second color. The seek line, the mini player, and the queue match them.
+- The large cover of a paused song has the same corners as the cover in the mini player.
+
+Requires Android 8.0 or later. Install `muzik-2.9.0.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.8.2
 
 - In the player, a long title or artist name scrolls three times and then rests. Before, it scrolled without end, also while playback was paused, and used battery.
