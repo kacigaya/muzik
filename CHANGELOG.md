@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.1
+
+- In the dark theme, Play stays visible in Queue and Lyrics when the top of the cover is bright.
+
+Requires Android 8.0 or later. Install `muzik-2.9.1.apk` over the previous version. Use `SHA256SUMS.txt` to check the file.
+
 ## 2.9.0
 
 - Recently played on Home shows which song is playing, with moving bars and a bold title.
