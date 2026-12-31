@@ -138,7 +138,7 @@ internal fun LyricsView(model: MuzikViewModel, state: PlayerState, timing: Boole
                                 val content = LocalContentColor.current
                                 if (place == 0) {
                                     val fill by animateFloatAsState(sung.value.let { (at, part) -> if (at == index) part else 0f }, tween(LYRIC_TICK_MS, easing = LinearEasing), label = "lyric fill")
-                                    Text(text, style = style.copy(brush = lyricFill(fill, MaterialTheme.colorScheme.primary, content)))
+                                    Text(text, style = style.copy(brush = lyricFill(fill, MaterialTheme.colorScheme.secondary, content)))
                                 } else {
                                     Text(text, style = style, color = content.copy(alpha = dim))
                                 }

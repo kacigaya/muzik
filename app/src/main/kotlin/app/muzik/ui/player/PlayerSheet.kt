@@ -37,7 +37,6 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -71,7 +70,9 @@ import app.muzik.ui.components.motion.stepBack
 import app.muzik.ui.components.motion.thresholdHaptics
 import app.muzik.ui.components.tracks.TrackActions
 import app.muzik.ui.player.transport.playbackFix
-import app.muzik.ui.theme.rememberArtworkScheme
+import app.muzik.ui.theme.DARK_SCRIM
+import app.muzik.ui.theme.isDark
+import app.muzik.ui.theme.rememberPlayerScheme
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -152,13 +153,9 @@ fun PlayerSheet(
             }
         }
     }
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val tinted = rememberArtworkScheme(state.current?.thumbnail)
-    val scheme = if (dark) {
-        tinted.copy(onPrimaryContainer = Color.White)
-    } else {
-        tinted.copy(primaryContainer = tinted.secondaryContainer, onPrimaryContainer = Color(0xFF1D1B20))
-    }
+    val dark = MaterialTheme.colorScheme.isDark
+    val tinted = rememberPlayerScheme(state.current?.thumbnail)
+    val scheme = tinted.copy(primaryContainer = tinted.secondaryContainer, onPrimaryContainer = if (dark) Color.White else Color(0xFF1D1B20))
     val showMini by remember { derivedStateOf { progress.value < 0.25f } }
     val moving by remember { derivedStateOf { progress.value > 0f && progress.value < 1f } }
     val lineHeight = animateDpAsState(if (state.playing) 4.dp else 2.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "line height")
@@ -215,7 +212,7 @@ fun PlayerSheet(
             ) {
                 CoverBackdrop(
                     state.current?.thumbnail,
-                    if (dark) Color.Black.copy(alpha = 0.55f) else lerp(Color.White, tinted.primaryContainer, 0.5f).copy(alpha = 0.85f),
+                    if (dark) Color.Black.copy(alpha = DARK_SCRIM) else lerp(Color.White, tinted.primaryContainer, 0.5f).copy(alpha = 0.85f),
                     Modifier.matchParentSize().graphicsLayer {
                         alpha = coverFade(progress.value)
                         scaleX = 1f + TILT_BACKDROP_ZOOM * morph.leanAmount

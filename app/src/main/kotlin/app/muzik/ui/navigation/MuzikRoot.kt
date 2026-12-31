@@ -66,7 +66,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -143,6 +142,7 @@ import app.muzik.ui.settings.LicensesPage
 import app.muzik.ui.settings.SettingsContent
 import app.muzik.ui.settings.SuggestionSettings
 import app.muzik.ui.settings.UpdateOffer
+import app.muzik.ui.theme.isDark
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
@@ -322,7 +322,7 @@ private fun MuzikContent(model: MuzikViewModel) {
     val recede = LocalRecede.current
     val modal = animateFloatAsState(if (recede.modals > 0) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "modal")
     val motion = rememberMotion()
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val dark = MaterialTheme.colorScheme.isDark
     val behind = if (dark) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceDim
     val page = Modifier
         .drawWithContent {
