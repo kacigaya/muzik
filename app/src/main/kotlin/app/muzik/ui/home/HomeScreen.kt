@@ -169,7 +169,13 @@ internal fun HomeScreen(
                     }
                     LazyRow(state = recentRow, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         itemsIndexed(recentCards, key = { _, (_, key) -> key }) { index, (track) ->
-                            TrackCard(track, { if (motion()) recentRow.place(index) else 0f }, Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade)) { model.play(recentCards.map { it.first }, index, source = PlaySource.LIBRARY) }
+                            TrackCard(
+                                track,
+                                playing = track.id == player.current?.id,
+                                paused = !player.playing,
+                                pan = { if (motion()) recentRow.place(index) else 0f },
+                                modifier = Modifier.animateItem(fadeInSpec = fade, placementSpec = move, fadeOutSpec = fade),
+                            ) { model.play(recentCards.map { it.first }, index, source = PlaySource.LIBRARY) }
                         }
                     }
                 }

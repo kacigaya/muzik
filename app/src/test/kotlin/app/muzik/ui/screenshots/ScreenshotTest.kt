@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -692,6 +693,26 @@ class ScreenshotTest : ScreenshotCase() {
         assertEquals(DOCKED_MINI_WIDTH.value, (mini.right - mini.left).value, 0.5f)
         assertEquals((tab.left - toolbarPadding).value, (screen.right - mini.right).value, 1f)
         capture("player/docked_bar")
+    }
+
+    @Test
+    fun recentlyPlayedMarksTheCurrentSong() {
+        runBlocking { tracks.take(2).forEachIndexed { index, track -> dao.recordPlay(track, index.toLong()) } }
+        val player = PlayerState(queue = tracks, index = 0, playing = true, durationMs = 215_000, hasNext = true)
+        model.showPlayer(player)
+        show()
+        awaitRoom { model.recentlyPlayed.value.size == 2 && model.suggestions.value is Loadable.Ready }
+        fun assertState(title: String, state: String?) {
+            val card = SemanticsMatcher("plays the card") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Play" }
+            assertEquals(state, compose.onNode(card and hasText(title)).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        }
+        assertState("Morning Light", "Playing")
+        assertState("Slow Tide", null)
+        model.showPlayer(player.copy(playing = false))
+        assertState("Morning Light", "Paused")
+        model.showPlayer(player.copy(index = 1))
+        assertState("Morning Light", null)
+        assertState("Slow Tide", "Playing")
     }
 
     @Test
